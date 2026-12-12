@@ -1,10 +1,5 @@
 const mongoose = require("mongoose");
 const { getDateString } = require("../utils/date");
-const {
-    REMINDER_TIME,
-    REMINDER_TIME_ZONE,
-    getNextReminderAt
-} = require("../utils/email-reminder-time");
 const { getUserSearchGrams } = require("../utils/user-search");
 
 const userSchema = new mongoose.Schema(
@@ -62,11 +57,11 @@ const userSchema = new mongoose.Schema(
         emailPreferences: {
             enabled: {
                 type: Boolean,
-                default: true
+                default: false
             },
             dailyExerciseReminder: {
                 type: Boolean,
-                default: true
+                default: false
             },
             productUpdates: {
                 type: Boolean,
@@ -74,11 +69,7 @@ const userSchema = new mongoose.Schema(
             },
             nextReminderAt: {
                 type: Date,
-                default: () => getNextReminderAt(
-                    new Date(),
-                    REMINDER_TIME,
-                    REMINDER_TIME_ZONE
-                )
+                default: null
             }
         },
 
