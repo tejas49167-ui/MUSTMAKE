@@ -1,4 +1,7 @@
-# MustMake
+#                                        MustMake
+<p align="center">
+  <img src="frontend/assets/images/favicon.png" alt="MustMake" width="120">
+</p>
 
 MustMake is a full-stack fitness tracker for logging workouts, following daily consistency, and monitoring exercises with the camera. It combines a static HTML/CSS/JavaScript frontend with an Express and MongoDB backend.
 
@@ -58,13 +61,6 @@ MUSTMAKE/
 ├── SECURITY.md
 └── Readme.md
 ```
-
-## Prerequisites
-
-- Node.js and npm
-- A MongoDB database
-- Python 3 for the simplest static frontend server
-- Optional: Google OAuth credentials, Resend or Gmail credentials, Cloudinary credentials
 
 ## Local Setup
 
@@ -169,3 +165,5 @@ The backend exposes REST endpoints under `/api` for:
 - `/api/cron/exercise-reminders` — authorized reminder scheduler endpoint
 
 `GET /` returns a backend health-style status response.
+
+## Feel free to open pull request
