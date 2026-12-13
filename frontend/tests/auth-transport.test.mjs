@@ -321,17 +321,17 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
     // Concurrent slow requests render only one toast until count returns to 0
     window.MUSTMAKE.networkToast.beginSlowRequest();
     window.MUSTMAKE.networkToast.beginSlowRequest();
-    assert.deepEqual(activeToastTexts(), ["Slow internet connection…"]);
+    assert.deepEqual(activeToastTexts(), ["Wait your internet is slow"]);
 
     window.MUSTMAKE.networkToast.endSlowRequest();
-    assert.deepEqual(activeToastTexts(), ["Slow internet connection…"]);
+    assert.deepEqual(activeToastTexts(), ["Wait your internet is slow"]);
 
     // Going offline overrides message on the single active toast; coming back online restores slow toast
     windowListeners.get("offline").forEach(fn => fn());
     assert.deepEqual(activeToastTexts(), ["No internet connection."]);
 
     windowListeners.get("online").forEach(fn => fn());
-    assert.deepEqual(activeToastTexts(), ["Slow internet connection…"]);
+    assert.deepEqual(activeToastTexts(), ["Wait your internet is slow"]);
 
     window.MUSTMAKE.networkToast.endSlowRequest();
     assert.deepEqual(activeToastTexts(), []);
@@ -361,7 +361,7 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
     const [navId, navTimer] = navEntries[0];
     timers.delete(navId);
     navTimer.callback();
-    assert.deepEqual(activeToastTexts(), ["Slow internet connection…"]);
+    assert.deepEqual(activeToastTexts(), ["Wait your internet is slow"]);
 
     windowListeners.get("pagehide").forEach(fn => fn());
     assert.deepEqual(activeToastTexts(), []);

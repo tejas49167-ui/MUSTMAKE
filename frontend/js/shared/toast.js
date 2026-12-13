@@ -309,7 +309,7 @@
     }
 
     const SLOW_NETWORK_DELAY_MS = 1500;
-    const SLOW_CONNECTION_MESSAGE = "Slow internet connection…";
+    const SLOW_CONNECTION_MESSAGE = "Wait your internet is slow";
     const OFFLINE_MESSAGE = "No internet connection.";
     let activeNetworkToast = null;
     let slowRequestCount = 0;
