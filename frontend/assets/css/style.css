@@ -2528,15 +2528,39 @@ textarea:focus {
     box-shadow: none;
 }
 
+#profileForm #name:focus,
+#profileForm #username:focus,
 #profileForm #age:focus,
 #profileForm #height:focus,
 #profileForm #weight:focus,
+#profileForm #name:focus-visible,
+#profileForm #username:focus-visible,
 #profileForm #age:focus-visible,
 #profileForm #height:focus-visible,
 #profileForm #weight:focus-visible {
     border-color: var(--glass-border);
     outline: none;
     box-shadow: none;
+}
+
+.profile-card .field-hint {
+    display: block;
+    margin-top: 7px;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+#profileForm #username[readonly] {
+    color: var(--text-secondary);
+    cursor: not-allowed;
+    opacity: 0.78;
+}
+
+#profileForm .main-button:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    transform: none;
 }
 
 .workout-item,

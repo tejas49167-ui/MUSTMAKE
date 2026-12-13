@@ -1,30 +1,51 @@
 const profilePictureInput = document.getElementById("profilePicture");
 const photoPreview = document.getElementById("photoPreview");
 const ageInput = document.getElementById("age");
+const heightInput = document.getElementById("height");
+const weightInput = document.getElementById("weight");
 const nameInput = document.getElementById("name");
+const usernameInput = document.getElementById("username");
 const consentInput = document.getElementById("legalConsent");
 const socialLinksContainer = document.getElementById("social-links-container");
 const addSocialLinkButton = document.getElementById("add-social-link");
 const socialLinksCount = document.getElementById("social-links-count");
-const continueButton = document.querySelector("#profileForm .save-button");
+const profileForm = document.getElementById("profileForm");
+const submitButton = profileForm?.querySelector('button[type="submit"]');
+const isFirstSetupPage =
+    document.body.id === "firstSetupPage" || Boolean(consentInput);
 const maxSocialLinks = 10;
 const pendingSignup = sessionStorage.getItem("pendingSignup") === "true";
 let profileLoaded = pendingSignup;
 let profileSaving = false;
 let profileSaved = false;
 
-function updateContinueButton() {
-    if (!nameInput || !consentInput || !continueButton) return;
-    continueButton.disabled = profileSaving ||
+function updateSubmitButton() {
+    if (!submitButton) return;
+    const missingName = Boolean(nameInput && !nameInput.value.trim());
+    const missingConsent = Boolean(consentInput && !consentInput.checked);
+    submitButton.disabled =
+        profileSaving ||
         profileSaved ||
         !profileLoaded ||
-        !nameInput.value.trim() ||
-        !consentInput.checked;
+        missingName ||
+        missingConsent;
 }
 
-nameInput?.addEventListener("input", updateContinueButton);
-consentInput?.addEventListener("change", updateContinueButton);
-updateContinueButton();
+if (!isFirstSetupPage && !pendingSignup) {
+    const cachedUser = window.MUSTMAKE?.readCachedUser?.();
+    if (cachedUser) {
+        if (nameInput && !nameInput.value) {
+            nameInput.value = cachedUser.name || "";
+        }
+        if (usernameInput && !usernameInput.value && cachedUser.username) {
+            usernameInput.value = `@${cachedUser.username}`;
+        }
+    }
+}
+
+nameInput?.addEventListener("input", updateSubmitButton);
+consentInput?.addEventListener("change", updateSubmitButton);
+updateSubmitButton();
 
 function updateSocialLinksCount() {
     if (!socialLinksContainer || !socialLinksCount || !addSocialLinkButton) return;
@@ -105,15 +126,20 @@ async function loadProfile() {
 
         const user = data.user;
 
+        if (usernameInput) {
+            usernameInput.value = user.username ? `@${user.username}` : "";
+        }
+
         if (nameInput) {
-            nameInput.value = user.name === user.username ? "" : user.name || "";
-            updateContinueButton();
+            nameInput.value = isFirstSetupPage && user.name === user.username
+                ? ""
+                : user.name || "";
         }
 
         ageInput.value = user.age ?? "";
 
-        document.getElementById("height").value = user.height || "";
-        document.getElementById("weight").value = user.weight || "";
+        if (heightInput) heightInput.value = user.height ?? "";
+        if (weightInput) weightInput.value = user.weight ?? "";
 
         if (photoPreview) {
             if (user.profilePicture) {
@@ -138,7 +164,7 @@ async function loadProfile() {
             }
         }
         profileLoaded = true;
-        updateContinueButton();
+        updateSubmitButton();
     } catch (error) {
         console.error(error);
         window.showToast("Your profile details could not be loaded.", {
@@ -148,13 +174,11 @@ async function loadProfile() {
     }
 }
 
-const profileForm = document.getElementById("profileForm");
-
 profileForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (profileSaving) return;
+    if (profileSaving || !profileLoaded) return;
     profileSaving = true;
-    updateContinueButton();
+    updateSubmitButton();
     const saveToast = window.showToast("Saving your profile…", { type: "loading" });
 
     try {
@@ -165,10 +189,13 @@ profileForm.addEventListener("submit", async event => {
 
         const payload = {
             age: ageInput.value,
-            height: document.getElementById("height").value,
-            weight: document.getElementById("weight").value,
-            legalConsent: Boolean(consentInput?.checked)
+            height: heightInput ? heightInput.value : "",
+            weight: weightInput ? weightInput.value : ""
         };
+
+        if (consentInput) {
+            payload.legalConsent = Boolean(consentInput.checked);
+        }
 
         if (nameInput) {
             payload.name = name;
@@ -194,7 +221,7 @@ profileForm.addEventListener("submit", async event => {
 
         const profileEndpoint = pendingSignup
             ? "/api/auth/complete-signup"
-            : nameInput
+            : isFirstSetupPage
                 ? "/api/profile/first-details"
                 : "/api/profile";
         const response = await fetch(`${window.backend_url}${profileEndpoint}`, {
@@ -221,13 +248,24 @@ profileForm.addEventListener("submit", async event => {
             sessionStorage.removeItem("pendingSignup");
             window.saveAuthenticatedSession(data.user);
         } else {
-            localStorage.setItem("user", JSON.stringify(data.user));
+            window.clearPrivateCaches?.();
+            const storedUser = window.MUSTMAKE?.readCachedUser?.();
+            const storedId = storedUser?._id ?? storedUser?.id;
+            const updatedId = data.user?._id ?? data.user?.id;
+            const mergedUser =
+                storedUser &&
+                storedId != null &&
+                updatedId != null &&
+                String(storedId) === String(updatedId)
+                    ? { ...storedUser, ...data.user }
+                    : data.user;
+            localStorage.setItem("user", JSON.stringify(mergedUser));
         }
 
         saveToast?.dismiss();
         window.queueToast("Profile saved.", "success");
         setTimeout(() => {
-            if (nameInput && typeof window.redirectAfterFirstDetails === "function") {
+            if (isFirstSetupPage && typeof window.redirectAfterFirstDetails === "function") {
                 window.redirectAfterFirstDetails();
                 return;
             }
@@ -238,7 +276,7 @@ profileForm.addEventListener("submit", async event => {
         saveToast?.update(error.message || "Could not save profile.", { type: "error" });
     } finally {
         profileSaving = false;
-        updateContinueButton();
+        updateSubmitButton();
     }
 });
 
