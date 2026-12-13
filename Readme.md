@@ -79,51 +79,69 @@ The backend exposes REST endpoints under `/api` for:
 ## Feel free to open pull request
 
 <details>
-<summary><h2>Local Setup</h2></summary>
+<summary><strong>Local Setup</strong></summary>
 
 Run the following setup commands from the repository root.
 
 1. Install backend dependencies:
-   `npm --prefix backend install`
+
+```bash
+npm --prefix backend install
+```
 
 2. Create `backend/.env` from `backend/.env.example` and set the required values:
-   - `MONGO_URI=`
-   - `JWT_SECRET=`
 
-   Configure the remaining variables only for the corresponding integrations:
-   - `BACKEND_URL=http://localhost:4000`
-   - `FRONTEND_URL=http://localhost:5500`
-   - `RESEND_API_KEY=`
-   - `EMAIL_FROM=`
-   - `EMAIL_PROVIDER=resend`
-   - `CRON_SECRET=`
-   - `TRUST_PROXY=false`
-   - `GOOGLE_CLIENT_ID=`
-   - `GOOGLE_CLIENT_SECRET=`
-   - `GOOGLE_CALLBACK_URL=http://localhost:4000/api/auth/google/callback`
-   - `CLOUDINARY_URL=`
-   - `GMAIL_USER=`
-   - `GMAIL_APP_PASSWORD=`
+```dotenv
+MONGO_URI=
+JWT_SECRET=
+```
 
-   `FRONTEND_URL` and `BACKEND_URL` are allowlisted/used by the redirect and CORS configuration. The local frontend is served on port `5500` by the command below.
+Configure the remaining variables only for the corresponding integrations:
+
+```dotenv
+BACKEND_URL=http://localhost:4000
+FRONTEND_URL=http://localhost:5500
+RESEND_API_KEY=
+EMAIL_FROM=
+EMAIL_PROVIDER=resend
+CRON_SECRET=
+TRUST_PROXY=false
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_CALLBACK_URL=http://localhost:4000/api/auth/google/callback
+CLOUDINARY_URL=
+GMAIL_USER=
+GMAIL_APP_PASSWORD=
+```
+
+`FRONTEND_URL` and `BACKEND_URL` are allowlisted/used by the redirect and CORS configuration. The local frontend is served on port `5500` by the command below.
 
 3. Start the backend:
-   `npm --prefix backend start`
 
-   The API listens on `http://localhost:4000` by default.
+```bash
+npm --prefix backend start
+```
+
+The API listens on `http://localhost:4000` by default.
 
 4. Generate the frontend exercise pages:
-   `npm --prefix frontend run build`
+
+```bash
+npm --prefix frontend run build
+```
 
 5. Serve the frontend from a second terminal:
-   `python3 -m http.server 5500 --directory frontend`
 
-   Open `http://localhost:5500/pages/index.html`. The frontend detects localhost and sends API requests to `http://localhost:4000`.
+```bash
+python3 -m http.server 5500 --directory frontend
+```
+
+Open `http://localhost:5500/pages/index.html`. The frontend detects localhost and sends API requests to `http://localhost:4000`.
 
 </details>
 
 <details>
-<summary><h2>Tests</h2></summary>
+<summary><strong>Tests</strong></summary>
 
 Run the backend suite from the repository root:
 
