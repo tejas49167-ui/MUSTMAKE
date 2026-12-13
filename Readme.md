@@ -78,7 +78,7 @@ The backend exposes REST endpoints under `/api` for:
 
 ## Feel free to open pull request
 
-<details open>
+<details>
 <summary><h2>Local Setup</h2></summary>
 
 Run the following setup commands from the repository root.
@@ -140,7 +140,8 @@ Open `http://localhost:5500/pages/index.html`. The frontend detects localhost an
 
 </details>
 
-## Tests
+<details>
+<summary><h2>Tests</h2></summary>
 
 Run the backend suite from the repository root:
 
@@ -153,6 +154,8 @@ Run the frontend Node test suite from the repository root:
 ```bash
 node --test frontend/tests/*.test.mjs
 ```
+
+</details>
 
 ## Production Builds
 
