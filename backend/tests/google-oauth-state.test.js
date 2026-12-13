@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const mongoose = require("mongoose");
 const GoogleOAuthState = require("../models/GoogleOAuthState");
 const {
     STATE_COOKIE_NAME,
@@ -39,12 +40,14 @@ function responseStub() {
 }
 
 function stubStateStore(t) {
-    const originalInit = GoogleOAuthState.init;
+    const originalReadyState = mongoose.connection.readyState;
+    const originalMongoUri = process.env.MONGO_URI;
     const originalCreate = GoogleOAuthState.create;
     const originalFindOneAndDelete = GoogleOAuthState.findOneAndDelete;
     const states = new Map();
 
-    GoogleOAuthState.init = async () => GoogleOAuthState;
+    process.env.MONGO_URI = "mongodb://127.0.0.1:27017/mustmake-oauth-state-test";
+    mongoose.connection.readyState = 1;
     GoogleOAuthState.create = async record => {
         states.set(record.stateHash, record);
         return record;
@@ -57,7 +60,9 @@ function stubStateStore(t) {
     };
 
     t.after(() => {
-        GoogleOAuthState.init = originalInit;
+        mongoose.connection.readyState = originalReadyState;
+        if (originalMongoUri === undefined) delete process.env.MONGO_URI;
+        else process.env.MONGO_URI = originalMongoUri;
         GoogleOAuthState.create = originalCreate;
         GoogleOAuthState.findOneAndDelete = originalFindOneAndDelete;
     });

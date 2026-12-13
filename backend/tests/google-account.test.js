@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const connectDB = require("../config/database");
 const User = require("../models/User");
 const {
     getVerifiedEmail,
@@ -133,7 +134,7 @@ test("verified Google accounts link atomically, including existing password acco
     ));
 });
 
-test("Google sign-in replaces the legacy sparse googleId index", async t => {
+test("database index bootstrap replaces the legacy sparse googleId index", async t => {
     const droppedIndexes = [];
     installUserStubs(t, {
         collection: {
@@ -145,13 +146,10 @@ test("Google sign-in replaces the legacy sparse googleId index", async t => {
             }],
             dropIndex: async name => droppedIndexes.push(name)
         },
-        init: async () => User,
-        findOne: query => query.username
-            ? Promise.resolve(null)
-            : selected(null)
+        init: async () => User
     });
 
-    await getAccountForVerifiedGoogleProfile(profile());
+    await connectDB.ensureUserIndexes();
 
     assert.deepEqual(droppedIndexes, ["googleId_1"]);
 });

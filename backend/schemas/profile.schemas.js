@@ -1,4 +1,9 @@
-const { isPlainObject } = require("../utils/validation");
+const {
+    MAX_SOCIAL_LINKS,
+    coerceSocialsInput,
+    isPlainObject,
+    parseSocialUrl
+} = require("../utils/validation");
 
 function invalid(message) {
     return { valid: false, status: 400, message };
@@ -77,36 +82,22 @@ function parseProfileFields(body, { requireName = false } = {}) {
             return invalid("Social links must be a list of URLs.");
         }
 
-        const links = (
-            Array.isArray(socials) ? socials : Object.values(socials)
-        ).filter(
+        const links = coerceSocialsInput(socials).filter(
             value => value !== undefined && value !== null && value !== ""
         );
-        if (links.length > 10) {
+        if (links.length > MAX_SOCIAL_LINKS) {
             return invalid("You can add up to 10 social links.");
         }
 
         normalizedSocials = [];
         for (const value of links) {
-            if (typeof value !== "string" || value.trim().length > 500) {
+            const parsedUrl = parseSocialUrl(value);
+            if (!parsedUrl.valid) {
                 return invalid(
                     "Social links must be valid HTTP or HTTPS URLs."
                 );
             }
-            try {
-                const url = new URL(value.trim());
-                if (
-                    !["http:", "https:"].includes(url.protocol) ||
-                    !url.hostname
-                ) {
-                    throw new Error("Unsupported URL protocol.");
-                }
-                normalizedSocials.push(url.href);
-            } catch {
-                return invalid(
-                    "Social links must be valid HTTP or HTTPS URLs."
-                );
-            }
+            normalizedSocials.push(parsedUrl.value);
         }
     }
 

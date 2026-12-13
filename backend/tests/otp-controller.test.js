@@ -213,7 +213,6 @@ test("login OTP requests reject unknown users without issuing a code", async t =
 
 test("password login reports when the user does not exist", async t => {
     const originalMethods = {
-        ensureIndexes: loginRateLimitService.ensureIndexes,
         getRateLimitKeys: loginRateLimitService.getRateLimitKeys,
         getRestriction: loginRateLimitService.getRestriction,
         reserveDeviceAttempt: loginRateLimitService.reserveDeviceAttempt,
@@ -224,7 +223,6 @@ test("password login reports when the user does not exist", async t => {
             findOne: () => ({ select: () => null })
         }
     });
-    loginRateLimitService.ensureIndexes = async () => {};
     loginRateLimitService.getRateLimitKeys = () => ({ device: "device", ip: "ip" });
     loginRateLimitService.getRestriction = async () => ({ restricted: false });
     loginRateLimitService.reserveDeviceAttempt = async () => ({ restrictedUntil: null });

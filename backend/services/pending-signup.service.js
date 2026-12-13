@@ -4,7 +4,6 @@ const { hashOTP } = require("./auth.service");
 const { setPendingSignupCookie } = require("../utils/auth-cookie");
 
 async function savePendingSignup(data, res) {
-    await PendingSignup.init();
     const pendingToken = crypto.randomBytes(32).toString("base64url");
     await PendingSignup.findOneAndUpdate(
         { email: data.email },

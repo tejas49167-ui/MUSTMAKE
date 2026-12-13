@@ -1,6 +1,12 @@
 const mongoose = require("mongoose");
 const { getDateString } = require("../utils/date");
 const { getUserSearchGrams } = require("../utils/user-search");
+const {
+    MAX_SOCIAL_LINKS,
+    MAX_SOCIAL_URL_LENGTH,
+    coerceSocialsInput,
+    parseSocialUrl
+} = require("../utils/validation");
 
 const userSchema = new mongoose.Schema(
     {
@@ -130,8 +136,38 @@ const userSchema = new mongoose.Schema(
         },
 
         socials: {
-            type: mongoose.Schema.Types.Mixed,
-            default: () => ({})
+            type: [
+                {
+                    type: String,
+                    trim: true,
+                    maxlength: MAX_SOCIAL_URL_LENGTH
+                }
+            ],
+            default: () => [],
+            set: coerceSocialsInput,
+            validate: [
+                {
+                    validator(links) {
+                        return (
+                            links === null ||
+                            links === undefined ||
+                            (Array.isArray(links) && links.length <= MAX_SOCIAL_LINKS)
+                        );
+                    },
+                    message: "You can add up to 10 social links."
+                },
+                {
+                    validator(links) {
+                        return (
+                            links === null ||
+                            links === undefined ||
+                            (Array.isArray(links) &&
+                                links.every(link => parseSocialUrl(link).valid))
+                        );
+                    },
+                    message: "Social links must be valid HTTP or HTTPS URLs."
+                }
+            ]
         }
     },
     {
@@ -140,6 +176,16 @@ const userSchema = new mongoose.Schema(
         toObject: { getters: true }
     }
 );
+
+const socialsPath = userSchema.path("socials");
+const originalSocialsCast = socialsPath.cast.bind(socialsPath);
+socialsPath.cast = function castSocials(value, doc, init, prev, options) {
+    const coerced = coerceSocialsInput(value);
+    if (!Array.isArray(coerced)) {
+        throw new mongoose.Error.CastError("[String]", value, "socials");
+    }
+    return originalSocialsCast(coerced, doc, init, prev, options);
+};
 
 userSchema.index(
     { googleId: 1 },

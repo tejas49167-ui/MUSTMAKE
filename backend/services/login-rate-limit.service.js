@@ -51,10 +51,6 @@ function getRateLimitKeys(req, res) {
     };
 }
 
-async function ensureIndexes() {
-    await LoginRateLimit.init();
-}
-
 async function getActiveRestriction(scope, keyHash, now = new Date()) {
     return LoginRateLimit.findOne({
         scope,
@@ -216,7 +212,6 @@ async function resetDeviceFailures(deviceKey) {
 }
 
 module.exports = {
-    ensureIndexes,
     getRateLimitKeys,
     getRestriction,
     reserveDeviceAttempt,

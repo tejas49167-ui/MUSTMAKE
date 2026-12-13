@@ -9,17 +9,6 @@ const STATE_TTL_MS = 5 * 60 * 1000;
 const OAUTH_START_LIMIT = 20;
 const OAUTH_START_WINDOW_MS = 60 * 60 * 1000;
 const CALLBACK_PATH = "/api/auth/google/callback";
-let indexInitialization;
-
-async function ensureIndexes() {
-    if (!indexInitialization) {
-        indexInitialization = GoogleOAuthState.init().catch(error => {
-            indexInitialization = null;
-            throw error;
-        });
-    }
-    await indexInitialization;
-}
 
 function stateCookieOptions() {
     return {
@@ -49,7 +38,7 @@ function hashState(state) {
 
 async function beginGoogleOAuth(req, res, next) {
     try {
-        await ensureIndexes();
+        await connectDB();
         const state = crypto.randomBytes(32).toString("base64url");
         await GoogleOAuthState.create({
             stateHash: hashState(state),
@@ -98,7 +87,7 @@ async function validateGoogleOAuthState(req, res, next) {
     }
 
     try {
-        await ensureIndexes();
+        await connectDB();
         const state = await GoogleOAuthState.findOneAndDelete({
             stateHash: hashState(queryState),
             expiresAt: { $gt: new Date() }

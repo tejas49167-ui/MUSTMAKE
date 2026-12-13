@@ -8,7 +8,6 @@ const OTP_VERIFY_EMAIL_LIMIT = 10;
 const OTP_VERIFY_IP_LIMIT = 60;
 const OTP_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 const THROTTLE_TTL_MS = 24 * 60 * 60 * 1000;
-let indexInitialization;
 
 function hashKey(scope, value) {
     const secret = process.env.OTP_SECRET || process.env.JWT_SECRET;
@@ -78,13 +77,6 @@ async function increment(keyHash, windowMs, now = new Date()) {
 }
 
 async function allowRequest(scope, value, limit, windowMs, now) {
-    if (!indexInitialization) {
-        indexInitialization = OTPThrottle.init().catch(error => {
-            indexInitialization = null;
-            throw error;
-        });
-    }
-    await indexInitialization;
     const keyHash = hashKey(scope, value);
     const result = await increment(keyHash, windowMs, now);
     return result.count <= limit;

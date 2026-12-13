@@ -5,6 +5,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const fs = require("fs");
 const path = require("path");
+const mongoose = require("mongoose");
 const passport = require("passport");
 
 require("./config/passport");
@@ -135,6 +136,15 @@ app.get("/", (req, res) => {
     res.json({
         success: true,
         message: "MUSTMAKE backend is running."
+    });
+});
+
+app.get("/health", (req, res) => {
+    const dbConnected = mongoose.connection.readyState === 1;
+    res.set("Cache-Control", "no-store");
+    return res.status(dbConnected ? 200 : 503).json({
+        status: dbConnected ? "ok" : "degraded",
+        db: dbConnected ? "connected" : "disconnected"
     });
 });
 
