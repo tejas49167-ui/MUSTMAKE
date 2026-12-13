@@ -61,7 +61,7 @@ app.use(helmet({
                 "https://cdn.jsdelivr.net",
                 "'wasm-unsafe-eval'",
                 "https://api.cloudinary.com",
-                "'sha256-0kYa/blvQdHg5cNcqjMOcf17NueaqYD2GZ3E6BpsMU8='"
+                "'sha256-AG+vOfzKv0M1XNihG6rStjG83roV3D0JSXoRUPQD1OQ='"
             ],
             scriptSrcAttr: ["'none'"],
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],

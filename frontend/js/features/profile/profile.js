@@ -1,8 +1,3 @@
-function logout() {
-    window.MUSTMAKE.clearSession();
-    window.location.href = "/login";
-}
-
 const safeSocialUrl = window.MUSTMAKE.safeSocialUrl;
 const profileSessionCache = window.MUSTMAKE.sessionCache;
 
@@ -92,7 +87,7 @@ async function loadProfile() {
         const data = await response.json().catch(() => null);
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 
@@ -175,7 +170,7 @@ async function updateProfile(payload) {
 
     const data = await response.json();
     if (response.status === 401) {
-        logout();
+        await window.MUSTMAKE.logout();
         throw new Error("Your session has expired.");
     }
     if (!response.ok) {

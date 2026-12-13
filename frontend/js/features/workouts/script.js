@@ -2,14 +2,6 @@ const { escapeHTML, formatWorkoutDetails, formatDate, getTodayDateString } =
     window.MUSTMAKE.presentation;
 const sessionCache = window.MUSTMAKE.sessionCache;
 
-function hasSignedInUser() {
-    try {
-        return Boolean(JSON.parse(localStorage.getItem("user") || "null"));
-    } catch {
-        return false;
-    }
-}
-
 function getCurrentUser() {
     const user = localStorage.getItem("user");
     if (!user) return null;
@@ -24,16 +16,6 @@ function getCurrentUser() {
 function getUserId(user) {
     const id = user?._id ?? user?.id;
     return id == null ? null : String(id);
-}
-
-function logout(redirectToLogin = true) {
-    window.clearPrivateCaches();
-    localStorage.removeItem("user");
-    if (redirectToLogin) {
-        window.location.href = "/login";
-    } else {
-        window.location.reload();
-    }
 }
 
 async function loadToday() {
@@ -85,7 +67,7 @@ async function loadToday() {
     try {
         const response = await fetch(`${window.backend_url}/api/workouts/dashboard`);
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
         if (!response.ok) throw new Error("Failed to load workouts");
@@ -148,7 +130,7 @@ async function loadStreaks(cacheKey) {
         const response = await fetch(`${window.backend_url}/api/workouts/streaks`);
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 
@@ -233,7 +215,7 @@ async function loadHistory(cursor = null) {
     const historyContainer = document.getElementById("history");
     if (!historyContainer || historyLoading) return;
 
-    if (!hasSignedInUser()) {
+    if (!window.MUSTMAKE.hasSignedInUser()) {
         window.location.href = "/login";
         return;
     }
@@ -250,7 +232,7 @@ async function loadHistory(cursor = null) {
 
         if (response.status === 401) {
             loadToast?.dismiss();
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 

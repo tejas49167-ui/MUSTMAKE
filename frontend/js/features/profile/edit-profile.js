@@ -1,8 +1,3 @@
-function logout() {
-    window.MUSTMAKE.clearSession();
-    window.location.href = "/login";
-}
-
 const profilePictureInput = document.getElementById("profilePicture");
 const photoPreview = document.getElementById("photoPreview");
 const ageInput = document.getElementById("age");
@@ -104,7 +99,7 @@ async function loadProfile() {
         const response = await fetch(`${window.backend_url}/api/profile`);
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 
@@ -247,7 +242,7 @@ profileForm.addEventListener("submit", async event => {
         const data = await response.json();
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 

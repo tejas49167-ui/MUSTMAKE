@@ -150,7 +150,7 @@
     }
 
     function getAuthenticationState() {
-        return Boolean(parseStoredUser(localStorage.getItem("user")));
+        return window.MUSTMAKE.hasSignedInUser();
     }
 
     function initNavbar() {
@@ -609,15 +609,8 @@
 
         container.querySelectorAll("[data-auth-logout], #logoutButton").forEach(button => {
             button.addEventListener("click", () => {
-                window.clearPrivateCaches();
-                localStorage.removeItem("user");
-                window.fetch(`${window.backend_url}/api/auth/logout`, {
-                    method: "POST"
-                }).catch(error => {
-                    console.warn("Could not end the server session.", error);
-                }).finally(() => {
-                    window.location.replace("/");
-                });
+                button.disabled = true;
+                void window.MUSTMAKE.logout({ redirectTo: "/", replace: true });
             });
         });
 

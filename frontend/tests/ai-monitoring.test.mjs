@@ -1,4 +1,4 @@
-aaimport test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 
@@ -629,7 +629,7 @@ const {
     createPoseLandmarker,
     createPoseLandmarkerWithFallback,
     detectPoseFrame
-} = await import("./frontend/js/features/exercises/pose-inference.js");
+} = await import("../js/features/exercises/pose-inference.js");
 
 test("pose-inference exposes interval, delegates detectPoseFrame, and reports load errors", async () => {
     Atomics.store(mediaPipeControlView, 0, 1);
@@ -665,12 +665,12 @@ const {
     createMonitorFeedback,
     formatTime,
     roundedDuration
-} = await import("./frontend/js/features/exercises/ai-monitor-feedback.js");
+} = await import("../js/features/exercises/ai-monitor-feedback.js");
 
 const {
     MAX_REPETITIONS,
     restoreMonitorSession
-} = await import("./frontend/js/features/exercises/ai-monitor-session.js");
+} = await import("../js/features/exercises/ai-monitor-session.js");
 
 const {
     acquireCameraStream,
@@ -679,25 +679,25 @@ const {
     cameraErrorMessage,
     detachCameraStream,
     stopCameraStream
-} = await import("./frontend/js/features/exercises/camera-lifecycle.js");
+} = await import("../js/features/exercises/camera-lifecycle.js");
 
 const {
     createPoseRenderer
-} = await import("./frontend/js/features/exercises/pose-rendering.js");
+} = await import("../js/features/exercises/pose-rendering.js");
 
 const {
     createSmartCameraPreview
-} = await import("./frontend/js/features/exercises/smart-camera-preview.js");
+} = await import("../js/features/exercises/smart-camera-preview.js");
 
 const {
     buildReviewedWorkoutPayload,
     isValidWorkoutWeight,
     saveReviewedWorkout
-} = await import("./frontend/js/features/exercises/workout-save-flow.js");
+} = await import("../js/features/exercises/workout-save-flow.js");
 
 const {
     mountAiMonitor
-} = await import("./frontend/js/features/exercises/ai-monitor.js");
+} = await import("../js/features/exercises/ai-monitor.js");
 
 const {
     CAMERA_PREFERENCE_CHANGE_EVENT,
@@ -706,7 +706,7 @@ const {
     setCameraMirrorPreference,
     setExerciseSoundPreference,
     setSmartCameraModePreference
-} = await import("./frontend/js/features/exercises/camera-preference.js");
+} = await import("../js/features/exercises/camera-preference.js");
 
 // ---------------------------------------------------------------------------
 // 2. pose-inference.js mocked CDN initialization & CPU -> GPU fallback tests

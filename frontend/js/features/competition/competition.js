@@ -1,17 +1,8 @@
 const { escapeHTML, formatWorkoutDetails } = window.MUSTMAKE.presentation;
 const sessionCache = window.MUSTMAKE.sessionCache;
 
-function hasSignedInUser() {
-    return Boolean(window.MUSTMAKE.readCachedUser());
-}
-
 function authHeaders() {
     return { "Content-Type": "application/json" };
-}
-
-function logout() {
-    window.MUSTMAKE.clearSession();
-    window.location.href = "/login";
 }
 
 const usernameSearch = document.getElementById("usernameSearch");
@@ -104,7 +95,7 @@ async function searchUsers(username, { showLoadingToast = true } = {}) {
         );
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 
@@ -191,7 +182,7 @@ async function addCompetitor(competitorId, button) {
         });
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 
@@ -228,7 +219,7 @@ async function removeCompetitor(competitorId, button) {
         });
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 
@@ -270,7 +261,7 @@ async function loadCompetition({ renderCache = true } = {}) {
         });
 
         if (response.status === 401) {
-            logout();
+            await window.MUSTMAKE.logout();
             return;
         }
 
@@ -343,7 +334,7 @@ function renderCompetition(competitions) {
     }
 }
 
-if (!hasSignedInUser()) {
+if (!window.MUSTMAKE.hasSignedInUser()) {
     window.location.href = "/login";
 } else {
     loadCompetition();

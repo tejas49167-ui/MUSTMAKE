@@ -28,6 +28,7 @@
     async function startExercisePage() {
         const scripts = [
             "/js/shared/toast.js",
+            "/js/shared/session.js",
             "/js/shared/navbar.js",
             "/js/shared/timezone-config.js",
             "/js/shared/workout-presentation.js",

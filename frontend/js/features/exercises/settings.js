@@ -31,17 +31,7 @@ let emailPreferencesSaving = false;
 let isPrivate = false;
 let pendingPrivacyValue = null;
 
-function hasSignedInUser() {
-    try {
-        return Boolean(
-            JSON.parse(localStorage.getItem("user") || "null")
-        );
-    } catch {
-        return false;
-    }
-}
-
-const signedInUser = hasSignedInUser();
+const signedInUser = window.MUSTMAKE.hasSignedInUser();
 dangerZone.hidden = !signedInUser;
 dailyReminderRow.hidden = !signedInUser;
 privacySettingRow.hidden = !signedInUser;

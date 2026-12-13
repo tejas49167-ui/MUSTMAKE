@@ -30,7 +30,12 @@ test("production responses include secure headers and protected routes reject an
     const jsonLdHash = crypto.createHash("sha256")
         .update(jsonLdScript[1])
         .digest("base64");
-    assert.ok(staticCsp.includes(`'sha256-${jsonLdHash}'`));
+    const expectedJsonLdHash = `'sha256-${jsonLdHash}'`;
+    const staticSha256Hashes = staticCsp.match(/'sha256-[^']+'/g) || [];
+    assert.ok(
+        staticCsp.includes(expectedJsonLdHash),
+        `frontend/vercel.json CSP is missing expected JSON-LD hash ${expectedJsonLdHash}; configured sha256 hashes: ${staticSha256Hashes.join(", ") || "none"}`
+    );
 
     const previousNodeEnv = process.env.NODE_ENV;
     const previousTrustProxy = process.env.TRUST_PROXY;
@@ -63,7 +68,11 @@ test("production responses include secure headers and protected routes reject an
     assert.match(csp, /https:\/\/fonts\.googleapis\.com/);
     assert.match(csp, /https:\/\/storage\.googleapis\.com/);
     assert.doesNotMatch(csp, /script-src[^;]*'unsafe-inline'/);
-    assert.ok(csp.includes(`'sha256-${jsonLdHash}'`));
+    const runtimeSha256Hashes = csp.match(/'sha256-[^']+'/g) || [];
+    assert.ok(
+        csp.includes(expectedJsonLdHash),
+        `backend/app.js CSP is missing expected JSON-LD hash ${expectedJsonLdHash}; configured sha256 hashes: ${runtimeSha256Hashes.join(", ") || "none"}`
+    );
     assert.equal(response.headers.get("strict-transport-security"), "max-age=15552000");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.equal(response.headers.get("x-frame-options"), "DENY");
@@ -83,7 +92,11 @@ test("production responses include secure headers and protected routes reject an
     const publicHtml = await publicPage.text();
     assert.equal(publicPage.status, 200);
     assert.match(publicHtml, /\/js\/core\/redirect-authenticated\.js/);
-    assert.match(csp, /sha256-0kYa\/blvQdHg5cNcqjMOcf17NueaqYD2GZ3E6BpsMU8=/);
+    assert.match(
+        csp,
+        /sha256-AG\+vOfzKv0M1XNihG6rStjG83roV3D0JSXoRUPQD1OQ=/,
+        `backend/app.js CSP does not match expected JSON-LD hash ${expectedJsonLdHash}; configured sha256 hashes: ${runtimeSha256Hashes.join(", ") || "none"}`
+    );
 
     const protectedRequests = [
         { method: "GET", path: "/api/profile" },

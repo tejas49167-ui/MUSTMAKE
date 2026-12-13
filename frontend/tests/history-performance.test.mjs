@@ -166,6 +166,7 @@ test("history renders thousands of records incrementally across cursor pages", a
         }
     });
 
+    vm.runInContext(sessionSource, context);
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);
     vm.runInContext(source, context);
@@ -223,6 +224,7 @@ test("public history appends thousands of dated records without rescanning the D
         fetch: () => new Promise(() => {})
     });
 
+    vm.runInContext(sessionSource, context);
     vm.runInContext(sessionSource, context);
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);

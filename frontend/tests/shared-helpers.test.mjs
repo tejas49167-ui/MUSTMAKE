@@ -15,6 +15,10 @@ const sessionCacheSource = await readFile(
     new URL("../js/shared/session-cache.js", import.meta.url),
     "utf8"
 );
+const sessionSource = await readFile(
+    new URL("../js/shared/session.js", import.meta.url),
+    "utf8"
+);
 const catalogSource = await readFile(
     new URL("../js/shared/exercise-catalog.js", import.meta.url),
     "utf8"
@@ -130,4 +134,66 @@ test("exercise catalog fetch is shared and the response is cached", async () => 
     const cached = await window.MUSTMAKE.loadExerciseCatalog();
     assert.equal(cached[0].slug, catalog[0].slug);
     assert.equal(calls.length, 1);
+});
+
+test("session helpers detect signed-in users and end server sessions before clearing storage and redirecting", async () => {
+    const events = [];
+    let storedUser = JSON.stringify({ id: "user-1", name: "Alex" });
+    const window = {
+        backend_url: "https://api.example.test",
+        clearPrivateCaches: () => events.push("clearPrivateCaches"),
+        location: {
+            href: "https://mustmake.site/profile",
+            replace: url => events.push(`replace:${url}`),
+            reload: () => events.push("reload")
+        },
+        fetch: async (url, init) => {
+            events.push(`fetch:${url}:${init.method}:${init.credentials}:${storedUser === null ? "cleared" : "present"}`);
+            return { ok: true, status: 200 };
+        }
+    };
+    const context = {
+        window,
+        localStorage: {
+            getItem: key => (key === "user" ? storedUser : null),
+            removeItem: key => {
+                events.push(`removeItem:${key}`);
+                if (key === "user") storedUser = null;
+            }
+        },
+        console
+    };
+    vm.runInNewContext(sessionSource, context);
+
+    assert.equal(window.MUSTMAKE.hasSignedInUser(), true);
+
+    await window.MUSTMAKE.logout({ redirectTo: "/", replace: true });
+    assert.deepEqual(events, [
+        "fetch:https://api.example.test/api/auth/logout:POST:include:present",
+        "clearPrivateCaches",
+        "removeItem:user",
+        "replace:/"
+    ]);
+    assert.equal(window.MUSTMAKE.hasSignedInUser(), false);
+
+    storedUser = "{bad-json";
+    assert.equal(window.MUSTMAKE.hasSignedInUser(), false);
+
+    events.length = 0;
+    const warnings = [];
+    context.console = { warn: (...args) => warnings.push(args[0]) };
+    storedUser = JSON.stringify({ id: "user-2" });
+    window.fetch = async (url, init) => {
+        events.push(`fetch:${url}:${init.method}:${init.credentials}`);
+        throw new Error("network down");
+    };
+
+    await window.MUSTMAKE.logout();
+    assert.deepEqual(events, [
+        "fetch:https://api.example.test/api/auth/logout:POST:include",
+        "clearPrivateCaches",
+        "removeItem:user"
+    ]);
+    assert.equal(window.location.href, "/login");
+    assert.deepEqual(warnings, ["Could not end the server session."]);
 });
