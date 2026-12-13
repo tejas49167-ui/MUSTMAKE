@@ -1,4 +1,4 @@
-<h1 align="center">MustMake</h1>
+<h1 align="center">MUSTMAKE</h1>
 <p align="center">
   <img src="frontend/assets/images/favicon.png" alt="MustMake" width="120">
 </p>
