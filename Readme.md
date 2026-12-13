@@ -61,8 +61,25 @@ MUSTMAKE/
 ├── SECURITY.md
 └── Readme.md
 ```
+## API Overview
 
-## Local Setup
+The backend exposes REST endpoints under `/api` for:
+
+- `/api/auth/*` — OTP login/signup, current session, logout, and Google OAuth
+- `/api/profile/*` and `/api/account` — profiles, first-details, privacy, uploads, and account deletion
+- `/api/workouts/*` — create, dashboard, today, streak, history, and delete workouts
+- `/api/competition/*` — add, remove, and list competitors
+- `/api/users/*` — user search and public profiles
+- `/api/exercises` — the backend exercise catalog
+- `/api/settings/email-notifications` — email reminder preferences
+- `/api/cron/exercise-reminders` — authorized reminder scheduler endpoint
+
+`GET /` returns a backend health-style status response.
+
+## Feel free to open pull request
+
+<details open>
+<summary><h2>Local Setup</h2></summary>
 
 Run the following setup commands from the repository root.
 
@@ -121,6 +138,8 @@ python3 -m http.server 5500 --directory frontend
 
 Open `http://localhost:5500/pages/index.html`. The frontend detects localhost and sends API requests to `http://localhost:4000`.
 
+</details>
+
 ## Tests
 
 Run the backend suite from the repository root:
@@ -151,19 +170,3 @@ npm --prefix backend start
 
 The included Vercel configuration serves `frontend/` as the static frontend and `backend/api/index.js` as the serverless backend entry point.
 
-## API Overview
-
-The backend exposes REST endpoints under `/api` for:
-
-- `/api/auth/*` — OTP login/signup, current session, logout, and Google OAuth
-- `/api/profile/*` and `/api/account` — profiles, first-details, privacy, uploads, and account deletion
-- `/api/workouts/*` — create, dashboard, today, streak, history, and delete workouts
-- `/api/competition/*` — add, remove, and list competitors
-- `/api/users/*` — user search and public profiles
-- `/api/exercises` — the backend exercise catalog
-- `/api/settings/email-notifications` — email reminder preferences
-- `/api/cron/exercise-reminders` — authorized reminder scheduler endpoint
-
-`GET /` returns a backend health-style status response.
-
-## Feel free to open pull request
