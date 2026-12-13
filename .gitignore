@@ -1,5 +1,6 @@
 backend/.env
 backend/node_modules/
- 
-*.log 
+frontend/node_modules/
+
+*.log
 .vercel/

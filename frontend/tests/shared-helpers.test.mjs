@@ -23,6 +23,10 @@ const catalogSource = await readFile(
     new URL("../js/shared/exercise-catalog.js", import.meta.url),
     "utf8"
 );
+const cloudinaryUploadSource = await readFile(
+    new URL("../js/shared/cloudinary-upload.js", import.meta.url),
+    "utf8"
+);
 
 test("workout presentation helpers share safe formatting and the app timezone", () => {
     const window = {};
@@ -134,6 +138,73 @@ test("exercise catalog fetch is shared and the response is cached", async () => 
     const cached = await window.MUSTMAKE.loadExerciseCatalog();
     assert.equal(cached[0].slug, catalog[0].slug);
     assert.equal(calls.length, 1);
+});
+
+test("Cloudinary image uploads validate files and submit the signed multipart form", async () => {
+    const calls = [];
+    class FakeFormData {
+        constructor() {
+            this.fields = [];
+        }
+        append(name, value) {
+            this.fields.push([name, value]);
+        }
+    }
+
+    const window = { backend_url: "https://api.example.test" };
+    const context = {
+        window,
+        FormData: FakeFormData,
+        fetch: async (url, options) => {
+            calls.push([url, options]);
+            if (calls.length === 1) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        signature: "signature",
+                        timestamp: 123,
+                        apiKey: "api-key",
+                        cloudName: "cloud",
+                        folder: "profiles",
+                        publicId: "user-1",
+                        overwrite: true
+                    })
+                };
+            }
+            return {
+                ok: true,
+                json: async () => ({ secure_url: "https://res.cloudinary.test/photo.jpg" })
+            };
+        }
+    };
+    vm.runInNewContext(cloudinaryUploadSource, context);
+
+    const { validateCloudinaryImage, uploadCloudinaryImage } = window.MUSTMAKE;
+    assert.throws(
+        () => validateCloudinaryImage({ type: "image/gif", size: 100 }),
+        /JPG, PNG or WebP/
+    );
+    assert.throws(
+        () => validateCloudinaryImage({ type: "image/png", size: 2 * 1024 * 1024 + 1 }),
+        /smaller than 2 MB/
+    );
+
+    const file = { type: "image/webp", size: 2 * 1024 * 1024 };
+    const result = await uploadCloudinaryImage(file);
+    assert.equal(result.secure_url, "https://res.cloudinary.test/photo.jpg");
+    assert.deepEqual(calls.map(([url, options]) => [url, options.method]), [
+        ["https://api.example.test/api/profile/upload-signature", "POST"],
+        ["https://api.cloudinary.com/v1_1/cloud/image/upload", "POST"]
+    ]);
+    assert.deepEqual(calls[1][1].body.fields, [
+        ["file", file],
+        ["api_key", "api-key"],
+        ["timestamp", 123],
+        ["signature", "signature"],
+        ["folder", "profiles"],
+        ["public_id", "user-1"],
+        ["overwrite", "true"]
+    ]);
 });
 
 test("session helpers detect signed-in users and end server sessions before clearing storage and redirecting", async () => {

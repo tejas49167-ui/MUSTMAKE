@@ -1,7 +1,17 @@
 {
   "name": "mustmake-frontend",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "node scripts/generate-exercise-pages.mjs"
+    "build": "node scripts/generate-exercise-pages.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
   }
 }

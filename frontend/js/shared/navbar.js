@@ -159,7 +159,6 @@
 
         const currentPage = getCurrentPage();
         const isAuthenticated = getAuthenticationState();
-        const isLoginPage = currentPage === "/login";
         const isFirstSetupPage =
             currentPage === "/first-details" ||
             document.body.id === "firstSetupPage";

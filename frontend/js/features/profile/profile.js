@@ -346,17 +346,10 @@ document.getElementById("chooseProfilePhoto").addEventListener("click", () => ph
 photoInput.addEventListener("change", () => {
     const file = photoInput.files?.[0];
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-        window.showToast("Choose a JPG, PNG or WebP image.", { type: "warning" });
-        selectedPhotoData = "";
-        selectedPhotoFile = null;
-        savePhotoButton.disabled = true;
-        photoPreview.src = document.getElementById("profilePhoto").src;
-        photoInput.value = "";
-        return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-        window.showToast("The photo must be smaller than 2 MB.", { type: "warning" });
+    try {
+        window.MUSTMAKE.validateCloudinaryImage(file);
+    } catch (error) {
+        window.showToast(error.message, { type: "warning" });
         selectedPhotoData = "";
         selectedPhotoFile = null;
         savePhotoButton.disabled = true;
@@ -392,36 +385,7 @@ savePhotoButton.addEventListener("click", async () => {
     savePhotoButton.disabled = true;
     const saveToast = window.showToast("Uploading profile photo…", { type: "loading" });
     try {
-        const signatureResponse = await fetch(`${window.backend_url}/api/profile/upload-signature`, {
-            method: "POST"
-        });
-        if (!signatureResponse.ok) {
-            throw new Error("Could not authorize photo upload.");
-        }
-        const { signature, timestamp, apiKey, cloudName, folder, public_id, publicId, overwrite } = await signatureResponse.json();
-
-        const resolvedPublicId = public_id || publicId;
-        const formData = new FormData();
-        formData.append("file", selectedPhotoFile);
-        formData.append("api_key", apiKey);
-        formData.append("timestamp", timestamp);
-        formData.append("signature", signature);
-        formData.append("folder", folder);
-        if (resolvedPublicId) {
-            formData.append("public_id", resolvedPublicId);
-        }
-        if (overwrite) {
-            formData.append("overwrite", "true");
-        }
-
-        const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-            method: "POST",
-            body: formData
-        });
-        if (!uploadResponse.ok) {
-            throw new Error("Could not upload photo to Cloudinary.");
-        }
-        const uploadResult = await uploadResponse.json();
+        const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhotoFile);
 
         await updateProfile({ profilePicture: uploadResult.secure_url });
         saveToast?.update("Profile photo updated.", { type: "success" });

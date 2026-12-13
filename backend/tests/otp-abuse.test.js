@@ -25,7 +25,7 @@ test("OTP throttles use keyed hashes and enforce concurrent persistent limits", 
     const originalFindOneAndUpdate = OTPThrottle.findOneAndUpdate;
     const counts = new Map();
     OTPThrottle.init = async () => OTPThrottle;
-    OTPThrottle.findOneAndUpdate = (filter, update) => ({
+    OTPThrottle.findOneAndUpdate = filter => ({
         async lean() {
             const count = (counts.get(filter.keyHash) || 0) + 1;
             counts.set(filter.keyHash, count);

@@ -1,14 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const User = require("../models/User");
-const Workout = require("../models/Workout");
 const mongoose = require("mongoose");
 const {
     getWorkoutStreak,
     recordWorkoutStreak,
     recalculateUserStreak
 } = require("../services/workout-streak.service");
-const { getDateString, previousDateString } = require("../utils/date");
+const { getDateString } = require("../utils/date");
 
 // Set readyState after models are compiled so connectDB() passes in unit tests
 mongoose.connection.readyState = 1;
@@ -139,7 +138,7 @@ test("backdated workout creation and workout deletion recalculate streak accurat
     };
 
     const fakeWorkoutModel = {
-        async distinct(field, query) {
+        async distinct() {
             // Suppose user has workouts on 2026-11-23, 2026-11-24, 2026-11-25
             return ["2026-11-23", "2026-11-24", "2026-11-25"];
         }

@@ -1,14 +1,12 @@
 const User = require("../models/User");
 const connectDB = require("../config/database");
-const { isPlainObject } = require("../utils/validation");
+const { parseEmailPreferences } = require("../schemas/email-preferences.schemas");
 const {
     REMINDER_TIME,
     REMINDER_TIME_ZONE,
     getNextReminderAt
 } = require("../utils/email-reminder-time");
 const { logFailure } = require("../utils/safe-log");
-
-const BOOLEAN_PREFERENCES = ["enabled", "dailyExerciseReminder"];
 
 function serializePreferences(user) {
     const preferences = user.emailPreferences || {};
@@ -38,20 +36,12 @@ async function getPreferences(req, res) {
 }
 
 async function updatePreferences(req, res) {
-    if (!isPlainObject(req.body)) {
-        return res.status(400).json({ message: "Email preferences must be an object." });
+    const parsed = parseEmailPreferences(req.body);
+    if (!parsed.valid) {
+        return res.status(parsed.status).json({ message: parsed.message });
     }
+    const values = parsed.values;
 
-    const allowedKeys = new Set(BOOLEAN_PREFERENCES);
-    if (Object.keys(req.body).some(key => !allowedKeys.has(key))) {
-        return res.status(400).json({ message: "Email preferences contain an unsupported field." });
-    }
-
-    for (const key of BOOLEAN_PREFERENCES) {
-        if (req.body[key] !== undefined && typeof req.body[key] !== "boolean") {
-            return res.status(400).json({ message: `${key} must be a boolean.` });
-        }
-    }
     try {
         await connectDB();
         const user = await User.findById(req.userId)
@@ -60,8 +50,8 @@ async function updatePreferences(req, res) {
 
         const current = user.emailPreferences || {};
         const updated = {
-            enabled: req.body.enabled ?? current.enabled ?? false,
-            dailyExerciseReminder: req.body.dailyExerciseReminder ??
+            enabled: values.enabled ?? current.enabled ?? false,
+            dailyExerciseReminder: values.dailyExerciseReminder ??
                 current.dailyExerciseReminder ?? false
         };
         const isReminderEnabled = updated.enabled && updated.dailyExerciseReminder;
@@ -73,7 +63,7 @@ async function updatePreferences(req, res) {
             )
             : null;
         const fieldsToSave = {};
-        for (const [key, value] of Object.entries(req.body)) {
+        for (const [key, value] of Object.entries(values)) {
             fieldsToSave[`emailPreferences.${key}`] = value;
         }
         fieldsToSave["emailPreferences.nextReminderAt"] = nextReminderAt;

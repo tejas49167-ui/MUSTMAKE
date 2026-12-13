@@ -177,6 +177,17 @@
         return handle;
     }
 
+    function updateOrShowToast(toast, message, options = {}) {
+        if (
+            toast?.element.isConnected &&
+            !toast.element.classList.contains("is-leaving")
+        ) {
+            toast.update(message, options);
+            return toast;
+        }
+        return showToast(message, options);
+    }
+
     function queueToast(message, type = "success") {
         try {
             sessionStorage.setItem(PENDING_TOAST_KEY, JSON.stringify({
@@ -472,6 +483,7 @@
     window.queueWorkoutCompletion = queueWorkoutCompletion;
     window.MUSTMAKE = window.MUSTMAKE || {};
     window.MUSTMAKE.toast = showToast;
+    window.MUSTMAKE.updateOrShowToast = updateOrShowToast;
     window.MUSTMAKE.networkToast = networkToast;
     window.MUSTMAKE.queueWorkoutCelebration = queueWorkoutCelebration;
     window.MUSTMAKE.queueWorkoutCompletion = queueWorkoutCompletion;

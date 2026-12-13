@@ -1,32 +1,21 @@
-const mongoose = require("mongoose");
 const Competition = require("../models/Competition");
 const User = require("../models/User");
 const Workout = require("../models/Workout");
 const connectDB = require("../config/database");
 const { getDateString } = require("../utils/date");
-const { isPlainObject } = require("../utils/validation");
+const {
+    parseAddCompetitor,
+    parseRemoveCompetitorId
+} = require("../schemas/competition.schemas");
 const { logFailure } = require("../utils/safe-log");
 
 const addCompetitor = async (req, res) => {
     try {
-        if (!isPlainObject(req.body)) {
-            return res.status(400).json({
-                message: "Competition data must be an object."
-            });
+        const parsed = parseAddCompetitor(req.body, req.userId);
+        if (!parsed.valid) {
+            return res.status(parsed.status).json({ message: parsed.message });
         }
-
-        const { competitorId } = req.body;
-        if (!competitorId) {
-            return res.status(400).json({ message: "Competitor ID is required." });
-        }
-        if (typeof competitorId !== "string" || !mongoose.isValidObjectId(competitorId)) {
-            return res.status(400).json({ message: "Invalid competitor ID." });
-        }
-
-        const competitorObjectId = new mongoose.Types.ObjectId(competitorId);
-        if (competitorObjectId.equals(req.userId)) {
-            return res.status(400).json({ message: "You cannot add yourself." });
-        }
+        const { competitorId } = parsed;
 
         await connectDB();
         const competitor = await User.findById(competitorId);
@@ -68,14 +57,15 @@ const addCompetitor = async (req, res) => {
 
 const removeCompetitor = async (req, res) => {
     try {
-        if (!mongoose.isValidObjectId(req.params.userId)) {
-            return res.status(400).json({ message: "Invalid competitor ID." });
+        const parsed = parseRemoveCompetitorId(req.params.userId);
+        if (!parsed.valid) {
+            return res.status(parsed.status).json({ message: parsed.message });
         }
 
         await connectDB();
         const removed = await Competition.findOneAndDelete({
             owner: req.userId,
-            competitor: req.params.userId
+            competitor: parsed.competitorId
         });
         if (!removed) {
             return res.status(404).json({ message: "Competitor not found." });

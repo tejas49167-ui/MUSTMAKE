@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 
 const transportScript = await readFile(
-    new URL("../js/core/change_backend_url.js", import.meta.url),
+    new URL("../js/core/change-backend-url.js", import.meta.url),
     "utf8"
 );
 const toastScript = await readFile(
@@ -317,6 +317,34 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
         viewport.children
             .filter(el => !el.classList.contains("is-leaving"))
             .map(el => el.children[0].children[0].textContent);
+
+    const activeHandle = window.showToast("Initial message");
+    assert.equal(
+        window.MUSTMAKE.updateOrShowToast(activeHandle, "Updated message"),
+        activeHandle
+    );
+    assert.deepEqual(activeToastTexts(), ["Updated message"]);
+    const disconnectedHandle = {
+        element: { isConnected: false },
+        update() {
+            assert.fail("A disconnected toast should not be updated.");
+        }
+    };
+    const disconnectedReplacement = window.MUSTMAKE.updateOrShowToast(
+        disconnectedHandle,
+        "Recreated message"
+    );
+    assert.notEqual(disconnectedReplacement, disconnectedHandle);
+    assert.deepEqual(activeToastTexts(), ["Updated message", "Recreated message"]);
+    disconnectedReplacement.dismiss();
+    activeHandle.element.classList.add("is-leaving");
+    const replacementHandle = window.MUSTMAKE.updateOrShowToast(
+        activeHandle,
+        "Replacement message"
+    );
+    assert.notEqual(replacementHandle, activeHandle);
+    assert.deepEqual(activeToastTexts(), ["Replacement message"]);
+    replacementHandle.dismiss();
 
     // Concurrent slow requests render only one toast until count returns to 0
     window.MUSTMAKE.networkToast.beginSlowRequest();

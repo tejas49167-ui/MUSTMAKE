@@ -122,31 +122,6 @@ function displayTodayWorkouts(container, workouts) {
     });
 }
 
-async function loadStreaks(cacheKey) {
-    const streakElement = document.getElementById("userStreak");
-    if (!streakElement) return;
-
-    try {
-        const response = await fetch(`${window.backend_url}/api/workouts/streaks`);
-
-        if (response.status === 401) {
-            await window.MUSTMAKE.logout();
-            return;
-        }
-
-        if (!response.ok) {
-            throw new Error("Could not load streak");
-        }
-
-        const data = await response.json();
-        const streak = Number(data.streak) || 0;
-        sessionCache.write(cacheKey, streak);
-        streakElement.textContent = streak;
-    } catch (error) {
-        console.error("Streak error:", error);
-    }
-}
-
 const historyDays = new Map();
 let historyWorkoutCount = 0;
 let historyCursor = null;

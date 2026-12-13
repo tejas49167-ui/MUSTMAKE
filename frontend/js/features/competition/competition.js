@@ -78,14 +78,11 @@ async function searchUsers(username, { showLoadingToast = true } = {}) {
         searchToast?.dismiss();
         searchToast = null;
     } else {
-        if (
-            searchToast?.element.isConnected &&
-            !searchToast.element.classList.contains("is-leaving")
-        ) {
-            searchToast.update("Searching users…", { type: "loading" });
-        } else {
-            searchToast = window.showToast("Searching users…", { type: "loading" });
-        }
+        searchToast = window.MUSTMAKE.updateOrShowToast(
+            searchToast,
+            "Searching users…",
+            { type: "loading" }
+        );
     }
 
     try {

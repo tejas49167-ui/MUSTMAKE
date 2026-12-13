@@ -95,14 +95,7 @@ function setSignupMessage(message, isError = false) {
                 ? "success"
                 : "info";
 
-    if (
-        signupToast?.element.isConnected &&
-        !signupToast.element.classList.contains("is-leaving")
-    ) {
-        signupToast.update(message, { type });
-    } else {
-        signupToast = window.showToast(message, { type });
-    }
+    signupToast = window.MUSTMAKE.updateOrShowToast(signupToast, message, { type });
 }
 
 function returnToSignup(message, isError = true) {

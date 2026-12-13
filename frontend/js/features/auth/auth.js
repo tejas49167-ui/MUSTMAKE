@@ -24,14 +24,11 @@ let loginRestrictionCheckPromise = null;
 const loginRestrictionStatus = document.getElementById("loginRestrictionStatus");
 
 function setLoginToast(message, type = "info") {
-    if (
-        loginRequestToast?.element.isConnected &&
-        !loginRequestToast.element.classList.contains("is-leaving")
-    ) {
-        loginRequestToast.update(message, { type });
-    } else {
-        loginRequestToast = window.showToast(message, { type });
-    }
+    loginRequestToast = window.MUSTMAKE.updateOrShowToast(
+        loginRequestToast,
+        message,
+        { type }
+    );
 }
 
 function showInvalidCredentialsMessage() {

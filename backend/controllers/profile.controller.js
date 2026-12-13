@@ -17,14 +17,17 @@ const {
 } = require("../utils/auth-cookie");
 const { getCookieValue } = require("../utils/cookie");
 const {
-    isPlainObject
-} = require("../utils/validation");
+    parsePrivacyUpdate,
+    parseProfileFields,
+    parseProfilePicture,
+    parseSignupProfile
+} = require("../schemas/profile.schemas");
 const { getDateString } = require("../utils/date");
 const { logFailure } = require("../utils/safe-log");
 
 function extractCloudinaryPublicId(url) {
     if (typeof url !== "string") return null;
-    const match = url.match(/\/image\/upload\/(?:v\d+\/)?([^\.\?#]+)/);
+    const match = url.match(/\/image\/upload\/(?:v\d+\/)?([^.?#]+)/);
     return match ? decodeURIComponent(match[1]) : null;
 }
 
@@ -88,126 +91,6 @@ const getProfile = async (req, res) => {
     }
 };
 
-function normalizeProfileFields(body, requireName) {
-    if (!isPlainObject(body)) {
-        return { error: { status: 400, message: "Profile data must be an object." } };
-    }
-
-    const { name, age, height, weight, profilePicture, socials } = body;
-    if (requireName && name === undefined) {
-        return { error: { status: 400, message: "Name is required." } };
-    }
-
-    let normalizedName;
-    if (name !== undefined) {
-        if (typeof name !== "string" || !name.trim() || name.trim().length > 100) {
-            return { error: { status: 400, message: "Please enter a name between 1 and 100 characters." } };
-        }
-        normalizedName = name.trim();
-    }
-
-    let normalizedAge;
-    if (age !== undefined) {
-        if (age === null || age === "") {
-            normalizedAge = null;
-        } else if (
-            (typeof age !== "number" && typeof age !== "string") ||
-            (typeof age === "string" && age.trim() === "")
-        ) {
-            return { error: { status: 400, message: "Age must be a whole number between 0 and 120." } };
-        } else {
-            const numericAge = Number(age);
-            if (!Number.isInteger(numericAge) || numericAge < 0 || numericAge > 120) {
-                return { error: { status: 400, message: "Age must be a whole number between 0 and 120." } };
-            }
-            normalizedAge = numericAge;
-        }
-    }
-
-    function profileMetric(value, min, max) {
-        if (value === "" || value === null) return { valid: true, value: null };
-        if (typeof value !== "number" && typeof value !== "string") {
-            return { valid: false, value: null };
-        }
-        const number = Number(value);
-        return {
-            valid: Number.isFinite(number) && number >= min && number <= max,
-            value: number
-        };
-    }
-
-    const normalizedHeight = height === undefined ? null : profileMetric(height, 50, 300);
-    const normalizedWeight = weight === undefined ? null : profileMetric(weight, 20, 500);
-    if (normalizedHeight && !normalizedHeight.valid) {
-        return { error: { status: 400, message: "Height must be between 50 and 300 cm." } };
-    }
-    if (normalizedWeight && !normalizedWeight.valid) {
-        return { error: { status: 400, message: "Weight must be between 20 and 500 kg." } };
-    }
-
-    let normalizedSocials;
-    if (socials !== undefined) {
-        if (!Array.isArray(socials) && !isPlainObject(socials)) {
-            return { error: { status: 400, message: "Social links must be a list of URLs." } };
-        }
-
-        const links = (Array.isArray(socials) ? socials : Object.values(socials))
-            .filter(value => value !== undefined && value !== null && value !== "");
-        if (links.length > 10) {
-            return { error: { status: 400, message: "You can add up to 10 social links." } };
-        }
-
-        normalizedSocials = [];
-        for (const value of links) {
-            if (typeof value !== "string" || value.trim().length > 500) {
-                return { error: { status: 400, message: "Social links must be valid HTTP or HTTPS URLs." } };
-            }
-            try {
-                const url = new URL(value.trim());
-                if (!["http:", "https:"].includes(url.protocol) || !url.hostname) {
-                    throw new Error("Unsupported URL protocol.");
-                }
-                normalizedSocials.push(url.href);
-            } catch {
-                return { error: { status: 400, message: "Social links must be valid HTTP or HTTPS URLs." } };
-            }
-        }
-    }
-
-    return {
-        values: {
-            name: normalizedName,
-            age: normalizedAge,
-            height: normalizedHeight,
-            weight: normalizedWeight,
-            profilePicture,
-            socials: normalizedSocials,
-            hasSocials: socials !== undefined
-        }
-    };
-}
-
-function isCloudinarySecureUrl(url) {
-    if (typeof url !== "string") return false;
-    const config = cloudinary.config();
-    const cloudName = config.cloud_name;
-    const pattern = cloudName
-        ? new RegExp(`^https://res\\.cloudinary\\.com/${cloudName}/image/upload/.+`, "i")
-        : /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/.+/i;
-    return pattern.test(url);
-}
-
-async function resolveProfilePicture(profilePicture, user) {
-    if (profilePicture === undefined) return { value: undefined };
-    if (!profilePicture) return { value: null };
-
-    if (isCloudinarySecureUrl(profilePicture)) {
-        return { value: profilePicture };
-    }
-
-    return { error: { status: 400, message: "Invalid profile photo." } };
-}
-
 function applyNormalizedProfile(user, values, profilePictureUrl) {
     const { name, age, height, weight, profilePicture, socials, hasSocials } = values;
     if (name !== undefined) user.name = name;
@@ -224,11 +107,14 @@ function applyNormalizedProfile(user, values, profilePictureUrl) {
 }
 
 async function applyProfileData(user, body, requireName) {
-    const normalized = normalizeProfileFields(body, requireName);
-    if (normalized.error) return normalized.error;
+    const normalized = parseProfileFields(body, { requireName });
+    if (!normalized.valid) return normalized;
 
-    const picture = await resolveProfilePicture(normalized.values.profilePicture, user);
-    if (picture.error) return picture.error;
+    const pictureCloudName = normalized.values.profilePicture
+        ? cloudinary.config().cloud_name
+        : undefined;
+    const picture = parseProfilePicture(normalized.values.profilePicture, pictureCloudName);
+    if (!picture.valid) return picture;
 
     applyNormalizedProfile(user, normalized.values, picture.value);
     return null;
@@ -264,11 +150,9 @@ const saveProfile = async (req, res, requireName = false) => {
 const completeSignup = async (req, res) => {
     try {
         await connectDB();
-        if (!isPlainObject(req.body)) {
-            return res.status(400).json({ message: "Profile data must be an object." });
-        }
-        if (req.body.legalConsent !== true) {
-            return res.status(400).json({ message: "Please agree to the Privacy Policy and Terms & Conditions." });
+        const signupProfile = parseSignupProfile(req.body);
+        if (!signupProfile.valid) {
+            return sendProfileValidationError(res, signupProfile);
         }
 
         const pendingToken = getCookieValue(
@@ -307,7 +191,7 @@ const completeSignup = async (req, res) => {
         }
 
         const user = new User({
-            name: req.body.name,
+            name: signupProfile.body.name,
             username: pendingSignup.username,
             email: pendingSignup.email,
             passwordHash: pendingSignup.passwordHash,
@@ -316,7 +200,7 @@ const completeSignup = async (req, res) => {
             emailVerifiedAt: new Date(),
             legalConsentAt: new Date()
         });
-        const validationError = await applyProfileData(user, req.body, true);
+        const validationError = await applyProfileData(user, signupProfile.body, true);
         if (validationError) {
             return sendProfileValidationError(res, validationError);
         }
@@ -354,14 +238,15 @@ const updateProfile = (req, res) => saveProfile(req, res);
 const completeFirstDetails = (req, res) => saveProfile(req, res, true);
 
 const updatePrivacy = async (req, res) => {
-    if (!isPlainObject(req.body) || typeof req.body.isPrivate !== "boolean") {
-        return res.status(400).json({ message: "Privacy setting must be true or false." });
+    const settings = parsePrivacyUpdate(req.body);
+    if (!settings.valid) {
+        return sendProfileValidationError(res, settings);
     }
     try {
         await connectDB();
         const user = await User.findByIdAndUpdate(
             req.userId,
-            { $set: { isPrivate: req.body.isPrivate } },
+            { $set: { isPrivate: settings.isPrivate } },
             { returnDocument: "after", runValidators: true }
         ).select("isPrivate");
         if (!user) return res.status(404).json({ message: "User not found." });
@@ -406,7 +291,7 @@ const deleteAccount = async (req, res) => {
         try {
             isCloudinaryProfilePicture =
                 new URL(user.profilePicture).hostname === "res.cloudinary.com";
-        } catch (error) {
+        } catch {
             // Invalid URLs are not eligible for Cloudinary cleanup.
         }
 
