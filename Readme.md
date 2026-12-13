@@ -84,59 +84,41 @@ The backend exposes REST endpoints under `/api` for:
 Run the following setup commands from the repository root.
 
 1. Install backend dependencies:
-
-```bash
-npm --prefix backend install
-```
+   `npm --prefix backend install`
 
 2. Create `backend/.env` from `backend/.env.example` and set the required values:
+   - `MONGO_URI=`
+   - `JWT_SECRET=`
 
-```dotenv
-MONGO_URI=
-JWT_SECRET=
-```
+   Configure the remaining variables only for the corresponding integrations:
+   - `BACKEND_URL=http://localhost:4000`
+   - `FRONTEND_URL=http://localhost:5500`
+   - `RESEND_API_KEY=`
+   - `EMAIL_FROM=`
+   - `EMAIL_PROVIDER=resend`
+   - `CRON_SECRET=`
+   - `TRUST_PROXY=false`
+   - `GOOGLE_CLIENT_ID=`
+   - `GOOGLE_CLIENT_SECRET=`
+   - `GOOGLE_CALLBACK_URL=http://localhost:4000/api/auth/google/callback`
+   - `CLOUDINARY_URL=`
+   - `GMAIL_USER=`
+   - `GMAIL_APP_PASSWORD=`
 
-Configure the remaining variables only for the corresponding integrations:
-
-```dotenv
-BACKEND_URL=http://localhost:4000
-FRONTEND_URL=http://localhost:5500
-RESEND_API_KEY=
-EMAIL_FROM=
-EMAIL_PROVIDER=resend
-CRON_SECRET=
-TRUST_PROXY=false
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_CALLBACK_URL=http://localhost:4000/api/auth/google/callback
-CLOUDINARY_URL=
-GMAIL_USER=
-GMAIL_APP_PASSWORD=
-```
-
-`FRONTEND_URL` and `BACKEND_URL` are allowlisted/used by the redirect and CORS configuration. The local frontend is served on port `5500` by the command below.
+   `FRONTEND_URL` and `BACKEND_URL` are allowlisted/used by the redirect and CORS configuration. The local frontend is served on port `5500` by the command below.
 
 3. Start the backend:
+   `npm --prefix backend start`
 
-```bash
-npm --prefix backend start
-```
-
-The API listens on `http://localhost:4000` by default.
+   The API listens on `http://localhost:4000` by default.
 
 4. Generate the frontend exercise pages:
-
-```bash
-npm --prefix frontend run build
-```
+   `npm --prefix frontend run build`
 
 5. Serve the frontend from a second terminal:
+   `python3 -m http.server 5500 --directory frontend`
 
-```bash
-python3 -m http.server 5500 --directory frontend
-```
-
-Open `http://localhost:5500/pages/index.html`. The frontend detects localhost and sends API requests to `http://localhost:4000`.
+   Open `http://localhost:5500/pages/index.html`. The frontend detects localhost and sends API requests to `http://localhost:4000`.
 
 </details>
 
@@ -156,20 +138,4 @@ node --test frontend/tests/*.test.mjs
 ```
 
 </details>
-
-## Production Builds
-
-Generate the static frontend pages:
-
-```bash
-npm --prefix frontend run build
-```
-
-The backend has no separate build command; it runs directly with:
-
-```bash
-npm --prefix backend start
-```
-
-The included Vercel configuration serves `frontend/` as the static frontend and `backend/api/index.js` as the serverless backend entry point.
 
