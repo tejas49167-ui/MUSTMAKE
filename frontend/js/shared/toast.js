@@ -308,10 +308,149 @@
         }
     }
 
+    const SLOW_NETWORK_DELAY_MS = 1500;
+    const SLOW_CONNECTION_MESSAGE = "Slow internet connection…";
+    const OFFLINE_MESSAGE = "No internet connection.";
+    let activeNetworkToast = null;
+    let slowRequestCount = 0;
+    let slowNavigation = false;
+    let navigationTimer = null;
+    let isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+
+    function isNetworkToastActive() {
+        return Boolean(
+            activeNetworkToast?.element?.isConnected &&
+            !activeNetworkToast.element.classList.contains("is-leaving")
+        );
+    }
+
+    function showOrUpdateNetworkToast(message, type) {
+        if (isNetworkToastActive()) {
+            activeNetworkToast.update(message, { type });
+            return;
+        }
+
+        const handle = showToast(message, { type });
+        if (handle) {
+            activeNetworkToast = handle;
+        }
+    }
+
+    function dismissNetworkToast() {
+        if (!activeNetworkToast) return;
+        const handle = activeNetworkToast;
+        activeNetworkToast = null;
+        handle.dismiss();
+    }
+
+    function syncNetworkToast() {
+        if (isOffline) {
+            showOrUpdateNetworkToast(OFFLINE_MESSAGE, "loading");
+            return;
+        }
+        if (slowRequestCount > 0 || slowNavigation) {
+            showOrUpdateNetworkToast(SLOW_CONNECTION_MESSAGE, "loading");
+            return;
+        }
+        dismissNetworkToast();
+    }
+
+    const networkToast = {
+        beginSlowRequest() {
+            slowRequestCount += 1;
+            syncNetworkToast();
+        },
+        endSlowRequest() {
+            slowRequestCount = Math.max(0, slowRequestCount - 1);
+            syncNetworkToast();
+        }
+    };
+
+    function clearNavigationTimer() {
+        if (navigationTimer !== null) {
+            window.clearTimeout(navigationTimer);
+            navigationTimer = null;
+        }
+    }
+
+    function clearSlowNavigation() {
+        clearNavigationTimer();
+        slowNavigation = false;
+        syncNetworkToast();
+    }
+
+    function isInternalNavigationLink(event) {
+        if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey ||
+            !(event.target instanceof Element)
+        ) {
+            return false;
+        }
+
+        const link = event.target.closest('a[href^="/"]');
+        if (!link) return false;
+
+        const rawHref = link.getAttribute("href") || "";
+        if (!rawHref || rawHref.startsWith("//") || rawHref.startsWith("#")) {
+            return false;
+        }
+
+        const target = (link.getAttribute("target") || "").trim().toLowerCase();
+        if ((target && target !== "_self") || link.hasAttribute("download")) {
+            return false;
+        }
+
+        try {
+            const url = new URL(link.href, window.location.href);
+            if (url.origin !== window.location.origin) return false;
+            if (
+                url.hash &&
+                url.pathname === window.location.pathname &&
+                url.search === window.location.search
+            ) {
+                return false;
+            }
+        } catch {
+            return false;
+        }
+
+        return true;
+    }
+
+    document.addEventListener("click", event => {
+        if (!isInternalNavigationLink(event)) return;
+
+        clearNavigationTimer();
+        navigationTimer = window.setTimeout(() => {
+            navigationTimer = null;
+            slowNavigation = true;
+            syncNetworkToast();
+        }, SLOW_NETWORK_DELAY_MS);
+    });
+
+    window.addEventListener("pagehide", clearSlowNavigation);
+    window.addEventListener("pageshow", clearSlowNavigation);
+    window.addEventListener("offline", () => {
+        isOffline = true;
+        syncNetworkToast();
+    });
+    window.addEventListener("online", () => {
+        isOffline = false;
+        syncNetworkToast();
+    });
+
     function showQueuedToast() {
         playPendingSound(PENDING_FINISH_SOUND_KEY, finishSound, "session finish");
         playPendingSound(PENDING_DISCARD_SOUND_KEY, discardSound, "session discard");
         showQueuedWorkoutCelebration();
+        if (isOffline) {
+            syncNetworkToast();
+        }
         try {
             const pending = JSON.parse(sessionStorage.getItem(PENDING_TOAST_KEY) || "null");
             sessionStorage.removeItem(PENDING_TOAST_KEY);
@@ -333,6 +472,7 @@
     window.queueWorkoutCompletion = queueWorkoutCompletion;
     window.MUSTMAKE = window.MUSTMAKE || {};
     window.MUSTMAKE.toast = showToast;
+    window.MUSTMAKE.networkToast = networkToast;
     window.MUSTMAKE.queueWorkoutCelebration = queueWorkoutCelebration;
     window.MUSTMAKE.queueWorkoutCompletion = queueWorkoutCompletion;
 

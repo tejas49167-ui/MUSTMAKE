@@ -10,6 +10,7 @@ try {
     console.warn("Could not clear the legacy authentication token.", error);
 }
 
+const SLOW_API_THRESHOLD_MS = 1500;
 const originalFetch = window.fetch.bind(window);
 const apiOrigin = new URL(window.backend_url || "/", window.location.href).origin;
 window.fetch = function (input, init = {}) {
@@ -23,9 +24,36 @@ window.fetch = function (input, init = {}) {
     new Headers(init.headers).forEach((value, name) => headers.set(name, value));
     headers.delete("Authorization");
 
-    return originalFetch(input, {
+    const fetchInit = {
         ...init,
         credentials: "include",
         headers
-    });
+    };
+
+    const networkToast = window.MUSTMAKE?.networkToast;
+    if (typeof setTimeout !== "function" || !networkToast) {
+        return originalFetch(input, fetchInit);
+    }
+
+    let isSlow = false;
+    const slowTimer = setTimeout(() => {
+        isSlow = true;
+        networkToast.beginSlowRequest();
+    }, SLOW_API_THRESHOLD_MS);
+
+    const cleanup = () => {
+        if (typeof clearTimeout === "function") {
+            clearTimeout(slowTimer);
+        }
+        if (isSlow) {
+            networkToast.endSlowRequest();
+        }
+    };
+
+    try {
+        return originalFetch(input, fetchInit).finally(cleanup);
+    } catch (error) {
+        cleanup();
+        throw error;
+    }
 };
