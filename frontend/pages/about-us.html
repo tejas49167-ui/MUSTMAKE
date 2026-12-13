@@ -62,7 +62,7 @@
             <nav class="legal-nav" aria-label="On this page">
                 <a href="#privacy-policy">Privacy policy</a>
                 <a href="#terms-and-conditions">Terms &amp; conditions</a>
-                <p><time datetime="2026-11">As of November 2026</time></p>
+                <p><time datetime="2026-11">As of December 2026</time></p>
             </nav>
         </header>
 
@@ -155,11 +155,11 @@
                 <h3>Camera and AI Exercise Monitoring</h3>
                 <p>MUSTMAKE provides optional AI-assisted exercise monitoring. When you choose to use this feature:</p>
                 <ul>
-                    <li>Your browser requests permission to access your camera.</li>
-                    <li>Camera footage is processed locally in your browser for pose detection and exercise tracking.</li>
-                    <li>The application does not request microphone access for this feature.</li>
+                    <li>Camera access requires a secure HTTPS connection and your browser's permission.</li>
+                    <li>Camera footage is processed locally in your browser using WebAssembly pose detection and exercise tracking.</li>
+                    <li>The application does not request microphone or geolocation access, and browser <code>Permissions-Policy</code> headers restrict camera access to MUSTMAKE itself while blocking microphone and geolocation permissions.</li>
                     <li>The application does not upload or record the live camera feed.</li>
-                    <li>When you switch to another tab or application, or minimize the browser, MUSTMAKE stops the camera and pauses monitoring. When you return, it attempts to restart the camera and resume monitoring.</li>
+                    <li>When you switch to another tab or application, minimize the browser, lose window focus, or navigate away from the page, MUSTMAKE stops the camera stream and pauses monitoring. When you return, it attempts to restart the camera and resume monitoring.</li>
                     <li>Workout results, such as repetitions and duration, may be saved to your account when you record a workout.</li>
                 </ul>
                 <p>The application downloads MediaPipe libraries and pose-detection model resources from third-party services, including jsDelivr and Google Cloud Storage. Those providers may receive ordinary network request information, such as your IP address and browser information, when these resources are requested.</p>
@@ -182,20 +182,31 @@
 
             <section>
                 <h3>Cookies and Browser Storage</h3>
-                <p>MUSTMAKE uses essential browser storage to provide application functionality. This may include:</p>
+                <p>MUSTMAKE uses essential browser storage to provide application functionality and protect authentication flows. This may include:</p>
                 <ul>
-                    <li>An authentication cookie to maintain your login session</li>
-                    <li>An HttpOnly <code>mm_login_device</code> cookie containing a random device identifier, used with your IP address to help limit repeated login attempts. It expires after one year.</li>
-                    <li>Browser storage for your profile display information</li>
+                    <li>An HttpOnly <code>mustmake_session</code> authentication cookie to maintain your login session for up to 7 days (sent with <code>Secure</code> in production)</li>
+                    <li>An HttpOnly <code>mustmake_pending_signup</code> cookie (30-minute lifetime) used to complete profile setup after email or Google verification before your account is created</li>
+                    <li>An HttpOnly, <code>SameSite=Lax</code> <code>mustmake_google_oauth_state</code> cookie (5-minute lifetime, scoped to the OAuth callback path) used to verify Google Sign-In requests against CSRF and replay attacks</li>
+                    <li>An HttpOnly <code>mm_login_device</code> cookie containing a random 256-bit device identifier, used with your IP address to help limit repeated login attempts. It expires after one year.</li>
+                    <li>Browser storage for your profile display information, while legacy <code>localStorage</code> auth tokens are cleared and not used for API authentication</li>
                     <li>Camera display preferences, exercise sound preferences, and temporary exercise and workout information</li>
                 </ul>
-                <p>Authentication cookies are configured as HttpOnly cookies and have a limited lifetime. The login device identifier is used for security and is not your account password or a browser advertising identifier.</p>
+                <p>Authentication and security cookies are configured as HttpOnly cookies (inaccessible to page scripts) and have a limited lifetime. The login device identifier is used for security and is not your account password or a browser advertising identifier.</p>
                 <p>You can manage or clear browser storage through your browser settings. Clearing essential storage may require you to sign in again or reset preferences.</p>
             </section>
 
             <section>
                 <h3>Data Security</h3>
-                <p>We take reasonable measures to protect information stored and processed through MUSTMAKE. These measures include password hashing, authenticated API access, protected session cookies, input validation, and mechanisms intended to prevent unauthorized account access.</p>
+                <p>We apply layered technical safeguards to protect accounts, sessions, and workout records stored and processed through MUSTMAKE:</p>
+                <ul class="service-list">
+                    <li><strong>Password and verification cryptography:</strong> Passwords (up to 72 UTF-8 bytes) are salted and hashed with <code>bcrypt</code> (cost factor 12). Six-digit email verification codes are generated with a cryptographically secure random number generator, bound to a 256-bit challenge token, stored only as HMAC-SHA256 hashes, verified in constant time, consumed on single use, valid for 5 minutes, and invalidated after 7 failed attempts.</li>
+                    <li><strong>Session integrity and instant logout revocation:</strong> Login sessions use <code>HttpOnly</code> cookies signed with <code>HS256</code> JWTs and validated against the user record and a server-side <code>sessionVersion</code> on each request. Logging out increments <code>sessionVersion</code>, immediately invalidating active session tokens on the server.</li>
+                    <li><strong>Brute-force and abuse rate limiting:</strong> Repeated password login failures are tracked using HMAC-hashed device cookies and IP addresses, triggering a 5-minute lockout after 7 failed device attempts or 100 failed IP attempts in 5 minutes. Verification code requests and verification attempts are also throttled per email and IP, with a 60-second resend cooldown.</li>
+                    <li><strong>Hardened Google Sign-In:</strong> Google OAuth runs without server-side Express sessions using a single-use 256-bit <code>state</code> token stored as a SHA-256 hash (5-minute expiry), bound to an <code>HttpOnly</code> cookie, checked in constant time, rate-limited per IP, and restricted to verified Google email addresses (<code>email_verified</code>). Post-auth redirects are validated against an allowlist of MUSTMAKE origins.</li>
+                    <li><strong>Origin, CSRF, and browser header protections:</strong> State-changing API requests verify the <code>Origin</code> header and CORS credentials against an explicit allowlist of MUSTMAKE frontend origins. Responses enforce a strict Content Security Policy (blocking inline event handlers, object embeds, and framing via <code>frame-ancestors 'none'</code>), <code>X-Frame-Options: DENY</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Strict-Transport-Security</code> in production, <code>Referrer-Policy</code>, and <code>Permissions-Policy</code> (<code>camera=(self), microphone=(), geolocation=()</code>).</li>
+                    <li><strong>Access control, input validation, and signed uploads:</strong> Protected endpoints require authentication and scope workouts, profiles, competition links, and account actions strictly to the signed-in owner. Profile updates reject unpermitted fields, social links are restricted to <code>http:</code> and <code>https:</code> URLs, rendered user text is HTML-escaped to prevent XSS, and profile photo uploads use short-lived server-signed Cloudinary upload parameters locked to the user's own image ID.</li>
+                    <li><strong>Privacy-preserving logs and transactional deletion:</strong> Server error logs omit personal data, tokens, and stack traces (recording only sanitized error codes and names), and account deletion runs inside a database transaction so related records are removed together.</li>
+                </ul>
                 <p>However, no internet-based service can guarantee absolute security.</p>
             </section>
 
@@ -203,8 +214,8 @@
                 <h3>Data Retention and Account Deletion</h3>
                 <p>We retain account information for as long as your account remains active and the information is required to provide the service or meet applicable obligations.</p>
                 <p>You can delete your account through <strong>Settings &rarr; Delete account</strong>.</p>
-                <p>When account deletion is successfully processed, the account, workout records, competition connections, and associated verification and reminder records are deleted from MUSTMAKE's active database. Deletion of profile images hosted by Cloudinary is also requested.</p>
-                <p>One-time verification codes expire after five minutes. Login rate-limit records are set to expire after 30 days, and the random login device cookie expires after one year. Account and workout information is otherwise retained while the account is active.</p>
+                <p>When account deletion is successfully processed, the account, workout records, competition connections, and associated verification and reminder records are deleted together inside a database transaction from MUSTMAKE's active database. Deletion of profile images hosted by Cloudinary is also requested.</p>
+                <p>One-time verification codes and Google OAuth state records expire after five minutes, temporary pending signup records expire after 30 minutes, verification throttle counters expire after 24 hours, login rate-limit records are set to expire after 30 days, and the random login device cookie expires after one year. Account and workout information is otherwise retained while the account is active.</p>
                 <p>Deletion from the active database does not immediately remove copies in service-provider backups or technical logs. Those copies may remain until the provider's normal deletion cycle completes or the information is no longer needed for security, operational, or legal purposes. MUSTMAKE does not currently specify a fixed timeframe for removing those backup and log copies.</p>
             </section>
 
