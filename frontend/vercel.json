@@ -33,7 +33,8 @@
     { "source": "/pages/competition", "destination": "/competition", "permanent": true },
     { "source": "/pages/google-callback", "destination": "/google-callback", "permanent": true },
     { "source": "/pages/firstdetails", "destination": "/first-details", "permanent": true },
-    { "source": "/about.html", "destination": "/about", "permanent": true }
+    { "source": "/about.html", "destination": "/about", "permanent": true },
+    { "source": "/privacy.html", "destination": "/privacy", "permanent": true }
   ],
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://mustmakebackend.vercel.app/api/:path*" },
@@ -51,6 +52,7 @@
     { "source": "/competition", "destination": "/pages/competition" },
     { "source": "/google-callback", "destination": "/pages/google-callback" },
     { "source": "/first-details", "destination": "/pages/firstdetails" },
-    { "source": "/about", "destination": "/pages/about-us" }
+    { "source": "/about", "destination": "/pages/about-us" },
+    { "source": "/privacy", "destination": "/pages/mobile-privacy" }
   ]
 }

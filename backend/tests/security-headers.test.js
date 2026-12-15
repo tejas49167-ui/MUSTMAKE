@@ -157,3 +157,47 @@ test("backend serverless entry point and vercel routing are properly configured"
     assert.ok(backendVercel.rewrites.some(r => r.source === "/(.*)" && r.destination === "/api/index.js"));
     assert.equal(backendVercel.functions?.["api/index.js"]?.maxDuration, 60);
 });
+
+test("privacy route serves mobile-privacy.html with legal styles and frontend route rewrites", async t => {
+    const frontendVercel = JSON.parse(fs.readFileSync(
+        path.resolve(__dirname, "../../frontend/vercel.json"),
+        "utf8"
+    ));
+    assert.ok(frontendVercel.rewrites.some(
+        r => r.source === "/privacy" && r.destination === "/pages/mobile-privacy"
+    ));
+    assert.ok(frontendVercel.redirects.some(
+        r => r.source === "/privacy.html" && r.destination === "/privacy" && r.permanent === true
+    ));
+
+    const frontendServe = JSON.parse(fs.readFileSync(
+        path.resolve(__dirname, "../../frontend/serve.json"),
+        "utf8"
+    ));
+    assert.ok(frontendServe.rewrites.some(
+        r => r.source === "/privacy" && r.destination === "/pages/mobile-privacy.html"
+    ));
+
+    const app = require("../app");
+    const server = app.listen(0);
+    t.after(async () => {
+        await new Promise(resolve => server.close(resolve));
+    });
+
+    await new Promise(resolve => server.once("listening", resolve));
+    const address = server.address();
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+
+    for (const route of ["/privacy", "/privacy.html"]) {
+        const res = await fetch(`${baseUrl}${route}`);
+        const html = await res.text();
+        assert.equal(res.status, 200, `${route} should return 200`);
+        assert.match(html, /href="\/assets\/css\/style\.css"/);
+        assert.match(html, /href="\/assets\/css\/style-after\.css"/);
+        assert.match(html, /href="\/assets\/css\/toast\.css"/);
+        assert.match(html, /href="\/assets\/css\/legal\.css"/);
+        assert.match(html, /href="https:\/\/mustmake\.site\/privacy"/);
+        assert.match(html, /Google MediaPipe/);
+        assert.match(html, /tejas49167@gmail\.com/);
+    }
+});

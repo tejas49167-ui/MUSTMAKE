@@ -165,7 +165,9 @@ if (fs.existsSync(frontendRoot)) {
         "/google-callback": "google-callback.html",
         "/first-details": "firstdetails.html",
         "/about": "about-us.html",
-        "/about.html": "about-us.html"
+        "/about.html": "about-us.html",
+        "/privacy": "mobile-privacy.html",
+        "/privacy.html": "mobile-privacy.html"
     };
 
     for (const [route, page] of Object.entries(frontendPages)) {
@@ -192,6 +194,9 @@ if (fs.existsSync(frontendRoot)) {
     // setup, send browser requests for the About page to the frontend site.
     app.get(["/about", "/about.html"], (req, res) => {
         res.redirect(`${frontend_url}/about`);
+    });
+    app.get(["/privacy", "/privacy.html"], (req, res) => {
+        res.redirect(`${frontend_url}/privacy`);
     });
     app.get(["/doit", "/exercises"], (req, res) => {
         res.redirect(`${frontend_url}/doit`);

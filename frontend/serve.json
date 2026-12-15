@@ -15,6 +15,7 @@
     { "source": "/competition", "destination": "/pages/competition.html" },
     { "source": "/google-callback", "destination": "/pages/google-callback.html" },
     { "source": "/first-details", "destination": "/pages/firstdetails.html" },
-    { "source": "/about", "destination": "/pages/about-us.html" }
+    { "source": "/about", "destination": "/pages/about-us.html" },
+    { "source": "/privacy", "destination": "/pages/mobile-privacy.html" }
   ]
 }
