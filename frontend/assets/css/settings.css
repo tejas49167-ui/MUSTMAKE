@@ -173,13 +173,31 @@
     }
 
     .settings-detail-reminder .settings-reminder-button {
-        width: 100%;
+        width: auto;
     }
 }
 
 .settings-reminder-button {
     flex: 0 0 auto;
     white-space: nowrap;
+}
+
+:root body button.settings-reminder-button,
+:root body button.settings-reminder-button:hover {
+    display: inline;
+    align-items: normal;
+    justify-content: normal;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    color: var(--text-primary);
+    background: transparent;
+    box-shadow: none;
+    line-height: inherit;
+    appearance: none;
+    transition: none;
 }
 
 .settings-confirm-overlay {
@@ -542,8 +560,8 @@
 }
 
 :root body a.settings-flow-button,
-:root body button.settings-flow-button,
-:root body .settings-flow-button {
+:root body button.settings-flow-button:not(.settings-reminder-button),
+:root body .settings-flow-button:not(.settings-reminder-button) {
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
@@ -563,8 +581,8 @@
 }
 
 :root body a.settings-flow-button:hover,
-:root body button.settings-flow-button:hover,
-:root body .settings-flow-button:hover {
+:root body button.settings-flow-button:hover:not(.settings-reminder-button),
+:root body .settings-flow-button:hover:not(.settings-reminder-button) {
     color: var(--text-primary);
     border-color: var(--text-secondary);
     background: rgba(255, 255, 255, 0.09);
