@@ -27,6 +27,10 @@ const cloudinaryUploadSource = await readFile(
     new URL("../js/shared/cloudinary-upload.js", import.meta.url),
     "utf8"
 );
+const toastSource = await readFile(
+    new URL("../js/shared/toast.js", import.meta.url),
+    "utf8"
+);
 
 test("workout presentation helpers share safe formatting and the app timezone", () => {
     const window = {};
@@ -267,4 +271,64 @@ test("session helpers detect signed-in users and end server sessions before clea
     ]);
     assert.equal(window.location.href, "/login");
     assert.deepEqual(warnings, ["Could not end the server session."]);
+});
+
+test("playDiscardSound plays discardsession.mp3 while respecting user sound preference", async () => {
+    const audioInstances = [];
+    class FakeAudio {
+        constructor() {
+            this.src = "";
+            this.preload = "";
+            this.currentTime = 5;
+            this.playCalls = 0;
+            audioInstances.push(this);
+        }
+        play() {
+            this.playCalls += 1;
+            return Promise.resolve();
+        }
+    }
+
+    let soundPref = null;
+    const window = {
+        location: { pathname: "/today" },
+        addEventListener: () => {}
+    };
+    const document = {
+        readyState: "complete",
+        body: null,
+        addEventListener: () => {},
+        removeEventListener: () => {}
+    };
+    const context = {
+        window,
+        document,
+        Audio: FakeAudio,
+        localStorage: {
+            getItem: key => {
+                if (key === "user") return JSON.stringify({ _id: "u1" });
+                if (key === "mustmake_exercise_sound:u1") return soundPref;
+                return null;
+            }
+        },
+        sessionStorage: {
+            getItem: () => null,
+            removeItem: () => {},
+            setItem: () => {}
+        },
+        console
+    };
+
+    vm.runInNewContext(toastSource, context);
+
+    const discardAudio = audioInstances.find(a => a.src === "/assets/discardsession.mp3");
+    assert.ok(discardAudio);
+
+    window.playDiscardSound();
+    assert.equal(discardAudio.currentTime, 0);
+    assert.equal(discardAudio.playCalls, 1);
+
+    soundPref = "false";
+    window.playDiscardSound();
+    assert.equal(discardAudio.playCalls, 1);
 });

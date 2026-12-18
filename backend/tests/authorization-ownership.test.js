@@ -50,10 +50,18 @@ function installStubs(t, methods) {
 }
 
 test("workout deletion is scoped to the authenticated owner", async t => {
+    let lookupFilter;
     let deleteFilter;
     const workoutId = new mongoose.Types.ObjectId().toString();
+    const { getDateString } = require("../utils/date");
+    const today = getDateString();
+
     installStubs(t, {
         Workout: {
+            findOne: async filter => {
+                lookupFilter = filter;
+                return null;
+            },
             findOneAndDelete: async filter => {
                 deleteFilter = filter;
                 return null;
@@ -67,11 +75,61 @@ test("workout deletion is scoped to the authenticated owner", async t => {
         params: { id: workoutId }
     }, response);
 
-    assert.deepEqual(deleteFilter, {
+    assert.deepEqual(lookupFilter, {
         _id: workoutId,
         user: "owner-id"
     });
+    assert.equal(deleteFilter, undefined);
     assert.equal(response.statusCode, 404);
+
+    // Also verify findOneAndDelete is scoped to owner and today when lookup succeeds
+    Workout.findOne = async filter => ({ _id: filter._id, user: filter.user, date: today });
+    const raceResponse = responseStub();
+    await workoutController.deleteWorkout({
+        userId: "owner-id",
+        params: { id: workoutId }
+    }, raceResponse);
+
+    assert.deepEqual(deleteFilter, {
+        _id: workoutId,
+        user: "owner-id",
+        date: today
+    });
+    assert.equal(raceResponse.statusCode, 404);
+});
+
+test("workout updates are scoped to the authenticated owner and validate workout IDs", async t => {
+    let lookupFilter;
+    const workoutId = new mongoose.Types.ObjectId().toString();
+    installStubs(t, {
+        Workout: {
+            findOne: async filter => {
+                lookupFilter = filter;
+                return null;
+            }
+        }
+    });
+
+    const notFoundResponse = responseStub();
+    await workoutController.updateWorkout({
+        userId: "owner-id",
+        params: { id: workoutId },
+        body: { reps: 12, sets: 2 }
+    }, notFoundResponse);
+
+    assert.deepEqual(lookupFilter, {
+        _id: workoutId,
+        user: "owner-id"
+    });
+    assert.equal(notFoundResponse.statusCode, 404);
+
+    const badIdResponse = responseStub();
+    await workoutController.updateWorkout({
+        userId: "owner-id",
+        params: { id: "not-a-valid-id" },
+        body: { reps: 12, sets: 2 }
+    }, badIdResponse);
+    assert.equal(badIdResponse.statusCode, 400);
 });
 
 test("profile updates ignore body-supplied identity and sensitive fields", async t => {

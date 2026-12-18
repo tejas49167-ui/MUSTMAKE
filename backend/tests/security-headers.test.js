@@ -108,6 +108,7 @@ test("production responses include secure headers and protected routes reject an
         { method: "POST", path: "/api/workouts", body: { exercise: "Squats" } },
         { method: "POST", path: "/api/competition/add", body: { competitorId: "0123456789abcdef01234567" } },
         { method: "PUT", path: "/api/profile", body: { name: "Attacker" } },
+        { method: "PUT", path: "/api/workouts/0123456789abcdef01234567", body: { reps: 10, sets: 2 } },
         { method: "DELETE", path: "/api/workouts/0123456789abcdef01234567" },
         { method: "DELETE", path: "/api/competition/0123456789abcdef01234567" },
         { method: "DELETE", path: "/api/account" }

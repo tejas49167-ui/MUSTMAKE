@@ -14,7 +14,7 @@ const {
 const {
     parseEmailPreferences
 } = require("../schemas/email-preferences.schemas");
-const { parseAddWorkout } = require("../schemas/workout.schemas");
+const { parseAddWorkout, parseUpdateWorkout } = require("../schemas/workout.schemas");
 
 function assertInvalid(result, message) {
     assert.deepEqual(result, { valid: false, status: 400, message });
@@ -156,6 +156,68 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         parseAddWorkout({ exercise: "Plank", duration: 30, date: "not-a-date" })
             .date,
         null
+    );
+
+    assertInvalid(parseUpdateWorkout(null, {}), "Workout data must be an object.");
+    const existingPushups = {
+        exercise: "Push-ups",
+        reps: 10,
+        sets: 2,
+        weight: null,
+        amount: null,
+        duration: null,
+        unit: null,
+        date: "2026-12-01"
+    };
+    const partialUpdate = parseUpdateWorkout({ reps: "15" }, existingPushups);
+    assert.equal(partialUpdate.valid, true);
+    assert.equal(partialUpdate.exercise, "Push-ups");
+    assert.equal(partialUpdate.date, "2026-12-01");
+    assert.deepEqual(partialUpdate.values, {
+        reps: 15,
+        sets: 2,
+        weight: null,
+        amount: null,
+        duration: null,
+        unit: null
+    });
+
+    const clearedDurationUpdate = parseUpdateWorkout(
+        { exercise: "Running", amount: 5, duration: null },
+        { exercise: "Running", amount: 3, duration: 900, unit: "km", date: "2026-12-01" }
+    );
+    assert.equal(clearedDurationUpdate.valid, true);
+    assert.deepEqual(clearedDurationUpdate.values, {
+        reps: null,
+        sets: null,
+        weight: null,
+        amount: 5,
+        duration: null,
+        unit: "km"
+    });
+
+    const switchExerciseUpdate = parseUpdateWorkout(
+        { exercise: "Plank", duration: 45 },
+        existingPushups
+    );
+    assert.equal(switchExerciseUpdate.valid, true);
+    assert.equal(switchExerciseUpdate.exercise, "Plank");
+    assert.deepEqual(switchExerciseUpdate.values, {
+        reps: null,
+        sets: null,
+        weight: null,
+        amount: null,
+        duration: 45,
+        unit: null
+    });
+
+    assertInvalid(
+        parseUpdateWorkout({ date: "2026-02-30" }, existingPushups),
+        "Date must be in YYYY-MM-DD format."
+    );
+    assertInvalid(
+        parseUpdateWorkout({ date: null }, existingPushups),
+        "Date must be in YYYY-MM-DD format."
     );
 });
 

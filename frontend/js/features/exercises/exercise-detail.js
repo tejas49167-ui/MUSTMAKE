@@ -601,6 +601,7 @@
                 }
 
                 clearPendingWorkout();
+                window.clearPrivateCaches?.();
                 form.reset();
                 window.queueWorkoutCompletion?.();
                 window.location.replace("/today");

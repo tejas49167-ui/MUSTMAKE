@@ -188,6 +188,77 @@ test("history renders thousands of records incrementally across cursor pages", a
     assert.equal(pageNumber, pageCount);
 });
 
+test("history with workout IDs renders edit and delete actions within markup budget", async () => {
+    const source = await readFile(
+        new URL("../js/features/workouts/script.js", import.meta.url),
+        "utf8"
+    );
+    const history = new FakeElement("main");
+    history.innerHTML = "Discipline always surprises";
+    let pageNumber = 0;
+    let bootstrapping = true;
+    const pageCount = 40;
+    const context = vm.createContext({
+        URLSearchParams,
+        console,
+        localStorage: {
+            getItem: key => key === "user" ? JSON.stringify({ id: "user-1" }) : null
+        },
+        sessionStorage: { getItem: () => null, setItem: () => {} },
+        document: {
+            getElementById: id =>
+                !bootstrapping && id === "history" ? history : null,
+            createElement: tagName => new FakeElement(tagName),
+            createDocumentFragment: () => new FakeFragment()
+        },
+        window: {
+            backend_url: "https://api.example.test",
+            showToast: () => null
+        },
+        fetch: async () => {
+            const currentPage = pageNumber++;
+            const todayDate = context.window.MUSTMAKE.presentation.getTodayDateString();
+            const workouts = Array.from({ length: 25 }, (_, offset) => ({
+                _id: `657f1f77bcf86cd79943${String(currentPage * 25 + offset).padStart(4, "0")}`,
+                date: todayDate,
+                exercise: `Workout ${currentPage * 25 + offset}`,
+                reps: 10,
+                sets: 2
+            }));
+            return {
+                status: 200,
+                ok: true,
+                json: async () => ({
+                    workouts,
+                    nextCursor: currentPage < pageCount - 1
+                        ? `cursor-${currentPage + 1}`
+                        : null
+                })
+            };
+        }
+    });
+
+    vm.runInContext(sessionSource, context);
+    vm.runInContext(timeZoneConfigSource, context);
+    vm.runInContext(presentationSource, context);
+    vm.runInContext(source, context);
+    bootstrapping = false;
+    for (let page = 0; page < pageCount; page += 1) {
+        await vm.runInContext(
+            `loadHistory(${page === 0 ? "null" : JSON.stringify(`cursor-${page}`)})`,
+            context
+        );
+    }
+
+    const day = history.children.find(child => child.className === "history-day");
+    assert.ok(day);
+    assert.equal((day.innerHTML.match(/class="history-workout"/g) || []).length, 1000);
+    assert.equal((day.innerHTML.match(/data-action="edit"/g) || []).length, 1000);
+    assert.equal((day.innerHTML.match(/data-action="delete"/g) || []).length, 1000);
+    assert.equal(history.querySelectorCalls, 0);
+    assert.ok(day.markupBytesWritten < 500_000);
+});
+
 test("public history appends thousands of dated records without rescanning the DOM", async () => {
     const source = await readFile(
         new URL("../js/features/profile/user-profile.js", import.meta.url),

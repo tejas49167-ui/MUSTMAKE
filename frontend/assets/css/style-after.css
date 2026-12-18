@@ -983,3 +983,246 @@ body.auth-session-prompt-active .auth-container {
         transition: none;
     }
 }
+
+.workout-item[data-workout-id],
+.history-workout[data-workout-id] {
+    align-items: center;
+}
+
+.workout-main {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.workout-main .workout-name {
+    overflow-wrap: anywhere;
+}
+
+.workout-main .workout-details {
+    text-align: right;
+}
+
+.workout-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+}
+
+:root body .workout-edit-btn,
+:root body .workout-delete-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 500;
+    transition: color 160ms ease, background-color 160ms ease;
+}
+
+:root body .workout-edit-btn {
+    color: var(--text-secondary);
+}
+
+:root body .workout-edit-btn:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+:root body .workout-delete-btn {
+    color: var(--text-muted);
+}
+
+:root body .workout-delete-btn:hover {
+    color: var(--danger);
+    background: rgba(255, 138, 128, 0.12);
+}
+
+:root body .workout-edit-btn:focus-visible,
+:root body .workout-delete-btn:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    .workout-item[data-workout-id],
+    .history-workout[data-workout-id] {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .workout-main {
+        align-self: stretch;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+    }
+
+    .workout-main .workout-details {
+        text-align: left;
+    }
+}
+
+.workout-dialog {
+    width: min(620px, calc(100vw - 2rem));
+    max-width: none;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    outline: none;
+    border-radius: 0;
+    color: var(--text-primary);
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+}
+
+.workout-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.46);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+.workout-dialog-header h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+}
+
+.workout-dialog-subtitle {
+    margin: 0.45rem 0 0;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.workout-dialog-fields {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.15rem;
+}
+
+.workout-dialog-field label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 400;
+}
+
+:root body .workout-dialog-field input {
+    width: 100%;
+    height: 44px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--glass-border);
+    border-radius: 0;
+    color: var(--text-primary);
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+:root body .workout-dialog-field input:focus {
+    border: 0;
+    border-bottom: 1px solid var(--text-secondary);
+    background: transparent;
+    box-shadow: none;
+}
+
+:root body .workout-dialog-field input:focus-visible {
+    outline: none;
+}
+
+.workout-dialog-error {
+    margin: 0.85rem 0 0;
+    color: var(--danger);
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.workout-dialog-error[hidden] {
+    display: none;
+}
+
+.workout-dialog-actions {
+    display: flex;
+    justify-content: flex-start;
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+:root body .workout-dialog-cancel,
+:root body .workout-dialog-submit,
+:root body .workout-dialog-confirm-delete {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 160ms ease, opacity 160ms ease;
+}
+
+:root body .workout-dialog-cancel {
+    color: var(--text-secondary);
+}
+
+:root body .workout-dialog-submit {
+    color: var(--text-primary);
+}
+
+:root body .workout-dialog-confirm-delete {
+    color: var(--danger);
+}
+
+:root body .workout-dialog-cancel:hover:not(:disabled),
+:root body .workout-dialog-submit:hover:not(:disabled),
+:root body .workout-dialog-confirm-delete:hover:not(:disabled) {
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+:root body .workout-dialog-cancel:hover:not(:disabled) {
+    color: var(--text-primary);
+}
+
+:root body .workout-dialog-actions button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+}
+
+:root body .workout-dialog-actions button:disabled {
+    cursor: wait;
+    opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root body .workout-edit-btn,
+    :root body .workout-delete-btn,
+    :root body .workout-dialog-cancel,
+    :root body .workout-dialog-submit,
+    :root body .workout-dialog-confirm-delete {
+        transition: none;
+    }
+}

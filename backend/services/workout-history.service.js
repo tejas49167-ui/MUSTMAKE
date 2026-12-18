@@ -40,7 +40,8 @@ function encodeCursor(workout) {
     })).toString("base64url");
 }
 
-async function getWorkoutHistoryPage(user, query = {}) {
+async function getWorkoutHistoryPage(user, query = {}, options = {}) {
+    const { includeId = false } = options;
     const requestedLimit = Number(query.limit);
     const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
         ? Math.min(requestedLimit, MAX_PAGE_SIZE)
@@ -75,7 +76,9 @@ async function getWorkoutHistoryPage(user, query = {}) {
         : null;
     const history = workouts.map(workout => {
         const fields = { ...workout };
-        delete fields._id;
+        if (!includeId) {
+            delete fields._id;
+        }
         delete fields.createdAt;
         return fields;
     });

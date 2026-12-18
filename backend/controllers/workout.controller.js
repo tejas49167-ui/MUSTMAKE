@@ -2,7 +2,10 @@ const mongoose = require("mongoose");
 const Workout = require("../models/Workout");
 const connectDB = require("../config/database");
 const { getDateString } = require("../utils/date");
-const { parseAddWorkout } = require("../schemas/workout.schemas");
+const {
+    parseAddWorkout,
+    parseUpdateWorkout
+} = require("../schemas/workout.schemas");
 const { getWorkoutHistoryPage } = require("../services/workout-history.service");
 const {
     getWorkoutStreak,
@@ -89,7 +92,9 @@ const getStreak = async (req, res) => {
 const getWorkoutHistory = async (req, res) => {
     try {
         await connectDB();
-        const page = await getWorkoutHistoryPage(req.userId, req.query);
+        const page = await getWorkoutHistoryPage(req.userId, req.query, {
+            includeId: true
+        });
         if (page.invalidCursor) {
             return res.status(400).json({ message: "Invalid workout history cursor." });
         }
@@ -104,25 +109,107 @@ const getWorkoutHistory = async (req, res) => {
     }
 };
 
-const deleteWorkout = async (req, res) => {
+async function findOwnedTodayWorkout(req, res, actionVerb) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        res.status(400).json({ message: "Invalid workout ID." });
+        return null;
+    }
+
+    await connectDB();
+    const existingQuery = Workout.findOne({
+        _id: req.params.id,
+        user: req.userId
+    });
+    const existingWorkout = typeof existingQuery?.lean === "function"
+        ? await existingQuery.lean()
+        : await existingQuery;
+
+    if (!existingWorkout) {
+        res.status(404).json({ message: "Workout not found." });
+        return null;
+    }
+
+    const today = getDateString();
+    if (existingWorkout.date !== today) {
+        res.status(403).json({
+            message: `Only today's workouts can be ${actionVerb}.`
+        });
+        return null;
+    }
+
+    return { existingWorkout, today };
+}
+
+const updateWorkout = async (req, res) => {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
-            return res.status(400).json({ message: "Invalid workout ID." });
+        const target = await findOwnedTodayWorkout(req, res, "edited");
+        if (!target) return;
+
+        const { existingWorkout, today } = target;
+        const parsed = parseUpdateWorkout(req.body, existingWorkout);
+        if (!parsed.valid) {
+            return res.status(parsed.status).json({ message: parsed.message });
         }
 
-        await connectDB();
+        if (parsed.date && parsed.date !== today) {
+            return res.status(403).json({
+                message: "Only today's workouts can be edited."
+            });
+        }
+
+        const updateQuery = Workout.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                user: req.userId,
+                date: today
+            },
+            {
+                $set: {
+                    exercise: parsed.exercise,
+                    ...parsed.values
+                }
+            },
+            {
+                returnDocument: "after",
+                runValidators: true
+            }
+        );
+        const workout = typeof updateQuery?.lean === "function"
+            ? await updateQuery.lean()
+            : await updateQuery;
+
+        if (!workout) {
+            return res.status(404).json({ message: "Workout not found." });
+        }
+
+        const streak = await getWorkoutStreak(req.userId, today);
+
+        return res.json({ workout, streak });
+    } catch (error) {
+        logFailure("Update workout failed.", error);
+        return res.status(500).json({ message: "Could not update workout." });
+    }
+};
+
+const deleteWorkout = async (req, res) => {
+    try {
+        const target = await findOwnedTodayWorkout(req, res, "deleted");
+        if (!target) return;
+
+        const { today } = target;
         const workout = await Workout.findOneAndDelete({
             _id: req.params.id,
-            user: req.userId
+            user: req.userId,
+            date: today
         });
 
         if (!workout) {
             return res.status(404).json({ message: "Workout not found." });
         }
 
-        await recalculateUserStreak(req.userId);
+        const { streak } = await recalculateUserStreak(req.userId, today);
 
-        return res.json({ success: true });
+        return res.json({ success: true, streak });
     } catch (error) {
         logFailure("Delete workout failed.", error);
         return res.status(500).json({ message: "Could not delete workout." });
@@ -135,5 +222,6 @@ module.exports = {
     getTodayWorkouts,
     getStreak,
     getWorkoutHistory,
+    updateWorkout,
     deleteWorkout
 };

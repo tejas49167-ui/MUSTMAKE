@@ -61,3 +61,45 @@ test("workout history caps large requests and returns a bounded cursor page", as
     assert.equal(Object.hasOwn(page.workouts[0], "_id"), false);
     assert.equal(Object.hasOwn(page.workouts[0], "createdAt"), false);
 });
+
+test("workout history can preserve _id for authenticated owner management", async t => {
+    const originalFind = Workout.find;
+    t.after(() => {
+        Workout.find = originalFind;
+    });
+
+    const user = new mongoose.Types.ObjectId();
+    const workoutId = new mongoose.Types.ObjectId();
+    const records = [{
+        _id: workoutId,
+        createdAt: new Date(Date.UTC(2026, 10, 4, 12, 0, 0)),
+        date: "2026-11-04",
+        exercise: "Squats",
+        reps: 15,
+        sets: 3,
+        weight: null,
+        amount: null,
+        duration: null,
+        unit: null
+    }];
+
+    Workout.find = () => ({
+        select() {
+            return this;
+        },
+        sort() {
+            return this;
+        },
+        limit() {
+            return this;
+        },
+        lean() {
+            return Promise.resolve(records);
+        }
+    });
+
+    const page = await getWorkoutHistoryPage(user, { limit: "10" }, { includeId: true });
+    assert.equal(page.workouts.length, 1);
+    assert.equal(page.workouts[0]._id, workoutId);
+    assert.equal(Object.hasOwn(page.workouts[0], "createdAt"), false);
+});

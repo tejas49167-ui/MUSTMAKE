@@ -33,19 +33,11 @@
         }
     }
 
-    function playPendingSound(key, sound, label) {
-        try {
-            if (sessionStorage.getItem(key) !== "true") return;
-            sessionStorage.removeItem(key);
-        } catch (error) {
-            console.warn(`Could not read the pending ${label} sound.`, error);
-            return;
-        }
-
-        if (!getExerciseSoundPreference()) return;
+    function playAudio(sound, label, soundEnabled = getExerciseSoundPreference()) {
+        if (!soundEnabled) return;
 
         sound.currentTime = 0;
-        sound.play().catch(error => {
+        Promise.resolve(sound.play()).catch(error => {
             if (error?.name !== "NotAllowedError") {
                 console.warn(`Could not play the ${label} sound.`, error);
                 return;
@@ -55,13 +47,29 @@
                 document.removeEventListener("pointerdown", resumeOnInteraction);
                 document.removeEventListener("keydown", resumeOnInteraction);
                 if (!getExerciseSoundPreference()) return;
-                sound.play().catch(playError => {
+                Promise.resolve(sound.play()).catch(playError => {
                     console.warn(`Could not play the ${label} sound.`, playError);
                 });
             };
             document.addEventListener("pointerdown", resumeOnInteraction, { once: true });
             document.addEventListener("keydown", resumeOnInteraction, { once: true });
         });
+    }
+
+    function playPendingSound(key, sound, label) {
+        try {
+            if (sessionStorage.getItem(key) !== "true") return;
+            sessionStorage.removeItem(key);
+        } catch (error) {
+            console.warn(`Could not read the pending ${label} sound.`, error);
+            return;
+        }
+
+        playAudio(sound, label);
+    }
+
+    function playDiscardSound(soundEnabled = getExerciseSoundPreference()) {
+        playAudio(discardSound, "session discard", soundEnabled);
     }
 
     function getToastRoot() {
@@ -481,12 +489,14 @@
     window.queueToast = queueToast;
     window.queueWorkoutCelebration = queueWorkoutCelebration;
     window.queueWorkoutCompletion = queueWorkoutCompletion;
+    window.playDiscardSound = playDiscardSound;
     window.MUSTMAKE = window.MUSTMAKE || {};
     window.MUSTMAKE.toast = showToast;
     window.MUSTMAKE.updateOrShowToast = updateOrShowToast;
     window.MUSTMAKE.networkToast = networkToast;
     window.MUSTMAKE.queueWorkoutCelebration = queueWorkoutCelebration;
     window.MUSTMAKE.queueWorkoutCompletion = queueWorkoutCompletion;
+    window.MUSTMAKE.playDiscardSound = playDiscardSound;
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", showQueuedToast, { once: true });

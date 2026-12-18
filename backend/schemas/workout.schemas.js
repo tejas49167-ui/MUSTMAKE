@@ -15,12 +15,16 @@ function parseOptionalDuration(duration) {
         : parseWorkoutNumber(duration, { integer: true, min: 1 });
 }
 
-function parseAddWorkout(body) {
-    if (!isPlainObject(body)) {
-        return invalid("Workout data must be an object.");
-    }
+function isValidDateString(value) {
+    if (typeof value !== "string") return false;
+    const trimmed = value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
+    const parsed = new Date(`${trimmed}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === trimmed;
+}
 
-    const { exercise, reps, sets, weight, amount, duration } = body;
+function parseWorkoutFields(exercise, rawValues) {
+    const { reps, sets, weight, amount, duration } = rawValues;
     const config = exercisesByName.get(exercise);
     const manualType = config?.manualType;
 
@@ -141,7 +145,20 @@ function parseAddWorkout(body) {
     return {
         valid: true,
         exercise,
-        values: workoutValues,
+        values: workoutValues
+    };
+}
+
+function parseAddWorkout(body) {
+    if (!isPlainObject(body)) {
+        return invalid("Workout data must be an object.");
+    }
+
+    const parsed = parseWorkoutFields(body.exercise, body);
+    if (!parsed.valid) return parsed;
+
+    return {
+        ...parsed,
         date:
             typeof body.date === "string" &&
             /^\d{4}-\d{2}-\d{2}$/.test(body.date.trim())
@@ -150,4 +167,42 @@ function parseAddWorkout(body) {
     };
 }
 
-module.exports = { parseAddWorkout };
+function parseUpdateWorkout(body, existingWorkout = {}) {
+    if (!isPlainObject(body)) {
+        return invalid("Workout data must be an object.");
+    }
+
+    const exercise = body.exercise !== undefined
+        ? body.exercise
+        : existingWorkout.exercise;
+    const sameExercise = exercise === existingWorkout.exercise;
+    const pickField = fieldName => (
+        body[fieldName] !== undefined
+            ? body[fieldName]
+            : (sameExercise ? existingWorkout[fieldName] : undefined)
+    );
+
+    const parsed = parseWorkoutFields(exercise, {
+        reps: pickField("reps"),
+        sets: pickField("sets"),
+        weight: pickField("weight"),
+        amount: pickField("amount"),
+        duration: pickField("duration")
+    });
+    if (!parsed.valid) return parsed;
+
+    let date = existingWorkout.date || null;
+    if (body.date !== undefined) {
+        if (!isValidDateString(body.date)) {
+            return invalid("Date must be in YYYY-MM-DD format.");
+        }
+        date = body.date.trim();
+    }
+
+    return {
+        ...parsed,
+        date
+    };
+}
+
+module.exports = { parseAddWorkout, parseUpdateWorkout };
