@@ -101,7 +101,8 @@
 }
 
 .toast-action:hover {
-    text-decoration: underline;
+    text-decoration: none;
+    opacity: 0.78;
 }
 
 .toast-close {

@@ -94,9 +94,9 @@ test("settings page links Delete account to /settings/delete-account without inl
     assert.match(settingsCss, /\.settings-delete-lead\s*\{[^}]*margin-bottom:\s*1\.5rem;/s);
     assert.doesNotMatch(settingsCss, /settings-delete-followup/);
     assert.doesNotMatch(deleteAccountHtml, /settings-delete-followup/);
-    assert.match(settingsCss, /textarea#deleteFeedbackInput[^}]*border-radius:\s*22px;/s);
+    assert.match(settingsCss, /textarea#deleteFeedbackInput[^}]*border:\s*0;[^}]*border-bottom:\s*1px solid var\(--glass-border\);[^}]*background:\s*transparent;/s);
     assert.match(settingsCss, /textarea#deleteFeedbackInput[^}]*resize:\s*none;/s);
-    assert.match(settingsCss, /\.settings-stay-button\s*\{[^}]*background:\s*#b0eb23;/s);
+    assert.match(settingsCss, /\.settings-stay-button\s*\{[^}]*background:\s*linear-gradient\(135deg,\s*#ffe066 0%,\s*#d4af37 50%,\s*#aa771c 100%\);/s);
 });
 
 test("delete-account page redirects unauthenticated users to /login", () => {

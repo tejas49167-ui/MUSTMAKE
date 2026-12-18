@@ -230,25 +230,28 @@
 
 .settings-confirm-actions {
     display: flex;
-    justify-content: flex-start;
+    justify-content: center;
     gap: 0.65rem;
     margin-top: 0.75rem;
 }
 
-.settings-confirm-actions button {
+:root body .settings-confirm-actions button,
+:root body .settings-confirm-actions button.main-button,
+:root body .settings-confirm-actions button:hover:not(:disabled),
+:root body .settings-confirm-actions button.main-button:hover:not(:disabled) {
     min-height: 44px;
     padding: 0 2px;
     border: 0;
     border-radius: 0;
     color: var(--text-primary);
     background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: none;
-}
-
-.settings-confirm-actions button:hover:not(:disabled) {
-    background: transparent;
+    transform: none;
+    transition: none;
     text-decoration: none;
-    opacity: 0.78;
+    opacity: 1;
 }
 
 :root body button.settings-expand-trigger:hover .settings-row-title {
@@ -479,25 +482,26 @@
 :root body .settings-delete-textarea {
     box-sizing: border-box;
     width: 100%;
-    min-height: 46px;
+    min-height: 44px;
     max-height: 160px;
-    padding: 0.72rem 1.15rem;
-    border: 1px solid #363636;
-    border-radius: 22px;
+    padding: 0.6rem 2px;
+    border: 0;
+    border-bottom: 1px solid var(--glass-border);
+    border-radius: 0;
     color: var(--text-primary);
-    background: #161616;
+    background: transparent;
     font: inherit;
-    font-size: 0.94rem;
-    line-height: 1.4;
+    font-size: 0.95rem;
+    line-height: 1.45;
     resize: none;
     overflow-y: auto;
     box-shadow: none;
-    transition: border-color 150ms ease, background-color 150ms ease;
+    transition: border-color 150ms ease;
 }
 
 :root body textarea#deleteFeedbackInput::placeholder,
 :root body .settings-delete-textarea::placeholder {
-    color: #8e8e8e;
+    color: var(--text-muted);
     opacity: 1;
 }
 
@@ -505,8 +509,9 @@
 :root body textarea#deleteFeedbackInput:focus-visible,
 :root body .settings-delete-textarea:focus,
 :root body .settings-delete-textarea:focus-visible {
-    border-color: #555555;
-    background: #1a1a1a;
+    border: 0;
+    border-bottom: 1px solid var(--text-secondary);
+    background: transparent;
     outline: none;
     box-shadow: none;
 }
@@ -580,24 +585,24 @@
 :root body a.settings-stay-button,
 :root body a#stayMustmakeButton,
 :root body .settings-stay-button {
-    border: 1px solid #c4f542;
+    border: 1px solid #ffe066;
     color: #101010 !important;
-    background: #b0eb23;
+    background: linear-gradient(135deg, #ffe066 0%, #d4af37 50%, #aa771c 100%);
     font-weight: 600;
 }
 
 :root body a.settings-stay-button:hover,
 :root body a#stayMustmakeButton:hover,
 :root body .settings-stay-button:hover {
-    border-color: #d9fc7a;
+    border-color: #ffea8a;
     color: #101010 !important;
-    background: #c4f542;
+    background: linear-gradient(135deg, #ffea8a 0%, #e0be4c 50%, #bf8928 100%);
 }
 
 :root body a.settings-stay-button:focus-visible,
 :root body a#stayMustmakeButton:focus-visible,
 :root body .settings-stay-button:focus-visible {
-    outline: 2px solid #c4f542;
+    outline: 2px solid #ffe066;
     outline-offset: 3px;
 }
 

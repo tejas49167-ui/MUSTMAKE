@@ -9,6 +9,7 @@ const consentInput = document.getElementById("legalConsent");
 const socialLinksContainer = document.getElementById("social-links-container");
 const addSocialLinkButton = document.getElementById("add-social-link");
 const socialLinksCount = document.getElementById("social-links-count");
+const socialsDetails = document.querySelector?.(".socials-details");
 const profileForm = document.getElementById("profileForm");
 const submitButton = profileForm?.querySelector('button[type="submit"]');
 const isFirstSetupPage =
@@ -101,6 +102,11 @@ function addSocialLink(url = "") {
 }
 
 addSocialLinkButton?.addEventListener("click", () => addSocialLink());
+socialsDetails?.addEventListener?.("toggle", () => {
+    if (socialsDetails.open && getSocialLinksCount() === 0) {
+        addSocialLink();
+    }
+});
 updateSocialLinksCount();
 
 profilePictureInput?.addEventListener("change", () => {

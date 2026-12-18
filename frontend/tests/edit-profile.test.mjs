@@ -379,3 +379,94 @@ test("first-details social link add and remove buttons use borderless embedded t
     assert.match(styleCss, /#firstSetupPage \.remove-social-link[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
     assert.match(styleCss, /#add-social-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
 });
+
+test("first-details opens the first social link field when expanding Social links +", () => {
+    const createMockNode = (tagName = "div") => {
+        const node = {
+            tagName,
+            className: "",
+            type: "",
+            name: "",
+            value: "",
+            textContent: "",
+            children: [],
+            listeners: {},
+            attributes: new Map(),
+            focused: false,
+            open: false,
+            disabled: false,
+            setAttribute(k, v) {
+                this.attributes.set(k, String(v));
+            },
+            addEventListener(event, fn) {
+                (this.listeners[event] ||= []).push(fn);
+            },
+            dispatch(event) {
+                for (const fn of this.listeners[event] || []) fn({ target: this });
+            },
+            append(...items) {
+                this.children.push(...items);
+            },
+            appendChild(item) {
+                this.children.push(item);
+            },
+            querySelectorAll(sel) {
+                return sel === ".social-link-item"
+                    ? this.children.filter(c => c.className === "social-link-item")
+                    : [];
+            },
+            focus() {
+                this.focused = true;
+            }
+        };
+        return node;
+    };
+
+    const socialLinksContainer = createMockNode("div");
+    const addButton = createMockNode("button");
+    const socialLinksCount = createMockNode("small");
+    const socialsDetails = createMockNode("details");
+    const consentInput = createMockNode("input");
+    const submitButton = createMockNode("button");
+    const profileForm = createMockNode("form");
+    profileForm.querySelector = sel => (sel === 'button[type="submit"]' ? submitButton : null);
+
+    const elements = {
+        "social-links-container": socialLinksContainer,
+        "add-social-link": addButton,
+        "social-links-count": socialLinksCount,
+        legalConsent: consentInput,
+        profileForm
+    };
+
+    const context = vm.createContext({
+        window: { backend_url: "https://api.example.test", location: { href: "/first-details" } },
+        document: {
+            body: { id: "firstSetupPage" },
+            getElementById: id => elements[id] || null,
+            querySelector: sel => (sel === ".socials-details" ? socialsDetails : null),
+            createElement: tag => createMockNode(tag)
+        },
+        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        sessionStorage: { getItem: key => (key === "pendingSignup" ? "true" : null), removeItem: () => {} },
+        fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+        console
+    });
+
+    vm.runInContext(sessionSource, context);
+    vm.runInContext(editProfileSource, context);
+
+    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 0);
+
+    socialsDetails.open = true;
+    socialsDetails.dispatch("toggle");
+    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 1);
+    assert.equal(socialLinksContainer.children[0].children[0].focused, true);
+
+    // Re-opening after closing preserves the existing row without adding another duplicate.
+    socialsDetails.open = false;
+    socialsDetails.dispatch("toggle");
+    socialsDetails.open = true;
+    socialsDetails.dispatch("toggle");
+    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 1);
+});

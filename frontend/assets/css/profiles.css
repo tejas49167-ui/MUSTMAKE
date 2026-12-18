@@ -451,7 +451,7 @@
 }
 
 .profile-value-dialog .profile-interaction-actions {
-    justify-content: flex-start;
+    justify-content: center;
 }
 
 .profile-value-dialog .profile-interaction-actions button {
@@ -498,7 +498,7 @@
 }
 
 .profile-social-dialog .profile-interaction-actions {
-    justify-content: flex-start;
+    justify-content: center;
 }
 
 .profile-social-dialog .profile-interaction-actions button {
@@ -508,12 +508,6 @@
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-}
-
-.profile-social-dialog .profile-interaction-actions button:hover:not(:disabled) {
-    background: transparent;
-    text-decoration: none;
-    opacity: 0.78;
 }
 
 .profile-photo-preview-wrap {
@@ -603,8 +597,14 @@
     overflow: hidden;
     color: var(--text-primary);
     font-size: 0.85rem;
+    text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.saved-social-link a:hover {
+    text-decoration: none;
+    opacity: 0.8;
 }
 
 .saved-social-remove {
@@ -652,44 +652,30 @@
     margin-top: 0.75rem;
 }
 
-.profile-interaction-actions button {
+:root body .profile-interaction-actions button,
+:root body .profile-interaction-actions button.main-button,
+:root body .profile-interaction-actions button.secondary-button,
+:root body .profile-interaction-actions button:hover:not(:disabled),
+:root body .profile-interaction-actions button.main-button:hover:not(:disabled),
+:root body .profile-interaction-actions button.secondary-button:hover:not(:disabled) {
     min-width: 44px;
     min-height: 44px;
-    padding: 0.55rem 1rem;
-    border-radius: 9px;
-}
-
-.profile-photo-dialog .main-button,
-.profile-value-dialog .main-button,
-.profile-social-dialog .main-button {
-    border-color:none;
-    color: var(--text-primary);
-    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
-}
-
-.profile-photo-dialog .main-button:hover:not(:disabled),
-.profile-value-dialog .main-button:hover:not(:disabled),
-.profile-social-dialog .main-button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--text-primary) 16%, transparent);
-}
-
-.profile-photo-dialog .secondary-button,
-.profile-value-dialog .secondary-button,
-.profile-social-dialog .secondary-button {
-    border-color: transparent;
-    color: var(--text-secondary);
-    background: transparent;
-}
-
-.profile-value-dialog .profile-interaction-actions button:hover:not(:disabled) {
+    padding: 0 2px;
     border: 0;
+    border-radius: 0;
+    color: var(--text-primary);
     background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: none;
+    transform: none;
+    transition: none;
     text-decoration: none;
-    opacity: 0.78;
+    opacity: 1;
 }
 
-.profile-interaction-actions button:disabled {
+:root body .profile-interaction-actions button:disabled,
+:root body .profile-interaction-actions button.main-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }

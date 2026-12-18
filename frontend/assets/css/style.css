@@ -478,12 +478,10 @@ textarea {
     text-decoration: none;
 }
 
-.competition-user-link:hover .competition-user-info strong {
-    text-decoration: underline;
-}
-
+.competition-user-link:hover .competition-user-info strong,
 .competition-user-link:hover h3 {
-    text-decoration: underline;
+    text-decoration: none;
+    opacity: 0.82;
 }
 
 .competition-user-link:focus-visible {
@@ -974,7 +972,8 @@ textarea {
 }
 
 .auth-footer a:hover {
-    text-decoration: underline;
+    text-decoration: none;
+    opacity: 0.78;
 }
 
 .auth-content strong {
@@ -2835,7 +2834,7 @@ textarea:focus {
 .social-links a:hover {
     color: var(--text-primary);
     background: transparent;
-    text-decoration: underline;
+    text-decoration: none;
 }
 
 .public-workout-list {
