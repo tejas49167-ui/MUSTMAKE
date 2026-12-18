@@ -96,11 +96,13 @@
         }
 
         const root = getToastRoot();
-        if (root.children.length >= 4) {
-            const dismissibleToast = Array.from(root.children)
-                .find(toast => toast.dataset.type !== "loading");
-            dismissibleToast?.dismissToast?.();
-        }
+        Array.from(root.children).forEach(existingToast => {
+            if (typeof existingToast.dismissToast === "function") {
+                existingToast.dismissToast(true);
+            } else {
+                existingToast.remove();
+            }
+        });
 
         const toast = document.createElement("article");
         toast.className = "mustmake-toast";
@@ -125,15 +127,22 @@
         root.appendChild(toast);
 
         let timer = null;
+        let removeTimer = null;
         let dismissed = false;
         let type = "info";
 
-        const dismiss = () => {
+        const dismiss = immediate => {
+            window.clearTimeout(timer);
+            window.clearTimeout(removeTimer);
+            if (immediate === true) {
+                dismissed = true;
+                toast.remove();
+                return;
+            }
             if (dismissed) return;
             dismissed = true;
-            window.clearTimeout(timer);
             toast.classList.add("is-leaving");
-            window.setTimeout(() => toast.remove(), 220);
+            removeTimer = window.setTimeout(() => toast.remove(), 220);
         };
 
         const renderActions = nextActions => {
@@ -174,13 +183,13 @@
             const duration = type === "loading"
                 ? 0
                 : Math.min(4000, Math.max(3000, Number(nextOptions.duration) || DEFAULT_DURATION));
-            if (duration > 0) timer = window.setTimeout(dismiss, duration);
+            if (duration > 0) timer = window.setTimeout(() => dismiss(), duration);
             return handle;
         };
 
         const handle = { element: toast, dismiss, update };
         toast.dismissToast = dismiss;
-        close.addEventListener("click", dismiss);
+        close.addEventListener("click", () => dismiss());
         update(message, options);
         return handle;
     }

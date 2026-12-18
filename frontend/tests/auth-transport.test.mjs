@@ -335,16 +335,35 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
         "Recreated message"
     );
     assert.notEqual(disconnectedReplacement, disconnectedHandle);
-    assert.deepEqual(activeToastTexts(), ["Updated message", "Recreated message"]);
-    disconnectedReplacement.dismiss();
-    activeHandle.element.classList.add("is-leaving");
+    assert.equal(viewport.children.length, 1);
+    assert.deepEqual(activeToastTexts(), ["Recreated message"]);
+
+    // Showing any new toast immediately replaces an existing active or leaving toast so only 1 renders.
+    const loadingHandle = window.showToast("Loading step…", { type: "loading" });
+    assert.equal(viewport.children.length, 1);
+    assert.deepEqual(activeToastTexts(), ["Loading step…"]);
+
+    loadingHandle.dismiss();
+    const freshAfterLeaving = window.showToast("Done");
+    assert.equal(viewport.children.length, 1);
+    assert.deepEqual(activeToastTexts(), ["Done"]);
+
+    freshAfterLeaving.element.classList.add("is-leaving");
     const replacementHandle = window.MUSTMAKE.updateOrShowToast(
-        activeHandle,
+        freshAfterLeaving,
         "Replacement message"
     );
-    assert.notEqual(replacementHandle, activeHandle);
+    assert.notEqual(replacementHandle, freshAfterLeaving);
+    assert.equal(viewport.children.length, 1);
     assert.deepEqual(activeToastTexts(), ["Replacement message"]);
     replacementHandle.dismiss();
+    // Simulate 220ms exit timer completion cleanly before offline tests
+    Array.from(timers.entries())
+        .filter(([, entry]) => entry.delay === 220)
+        .forEach(([id, entry]) => {
+            timers.delete(id);
+            entry.callback();
+        });
 
     // Concurrent slow requests render only one toast until count returns to 0
     window.MUSTMAKE.networkToast.beginSlowRequest();

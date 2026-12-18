@@ -470,6 +470,7 @@
 .settings-delete-form {
     display: grid;
     gap: 0.85rem;
+    margin-top: clamp(4.5rem, 15vh, 8.5rem);
 }
 
 .settings-delete-label {
@@ -536,7 +537,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 0.75rem;
+    gap: 1.5rem;
     padding-top: 0.85rem;
 }
 
@@ -582,23 +583,56 @@
     opacity: 0.65;
 }
 
-:root body a.settings-stay-button,
-:root body a#stayMustmakeButton,
-:root body .settings-stay-button {
-    border: 1px solid #ffe066;
-    color: #101010 !important;
-    background: linear-gradient(135deg, #ffe066 0%, #d4af37 50%, #aa771c 100%);
-    font-weight: 600;
+:root body .settings-delete-flow a.settings-flow-button:not(.settings-stay-button),
+:root body .settings-delete-flow button.settings-flow-button:not(.settings-stay-button),
+:root body .settings-delete-flow .settings-flow-button:not(.settings-stay-button),
+:root body .settings-delete-flow a.settings-flow-button:not(.settings-stay-button):hover,
+:root body .settings-delete-flow button.settings-flow-button:not(.settings-stay-button):hover,
+:root body .settings-delete-flow .settings-flow-button:not(.settings-stay-button):hover {
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    color: var(--text-primary);
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+    text-decoration: none;
 }
 
+:root body .settings-delete-flow a.settings-flow-button.settings-stay-button,
+:root body .settings-delete-flow a.settings-stay-button,
+:root body .settings-delete-flow .settings-stay-button,
+:root body a.settings-stay-button,
+:root body a#stayMustmakeButton,
+:root body .settings-stay-button,
+:root body .settings-delete-flow a.settings-flow-button.settings-stay-button:hover,
+:root body .settings-delete-flow a.settings-stay-button:hover,
+:root body .settings-delete-flow .settings-stay-button:hover,
 :root body a.settings-stay-button:hover,
 :root body a#stayMustmakeButton:hover,
 :root body .settings-stay-button:hover {
-    border-color: #ffea8a;
-    color: #101010 !important;
-    background: linear-gradient(135deg, #ffea8a 0%, #e0be4c 50%, #bf8928 100%);
+    display: inline-block;
+    min-height: 44px;
+    line-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    color: #d4af37 !important;
+    background: linear-gradient(135deg, #ffe066 0%, #d4af37 50%, #aa771c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
 }
 
+:root body .settings-delete-flow a.settings-stay-button:focus-visible,
 :root body a.settings-stay-button:focus-visible,
 :root body a#stayMustmakeButton:focus-visible,
 :root body .settings-stay-button:focus-visible {
@@ -606,44 +640,45 @@
     outline-offset: 3px;
 }
 
+:root body .settings-delete-flow button#leaveMustmakeButton,
+:root body .settings-delete-flow .settings-leave-button,
 :root body button#leaveMustmakeButton,
-:root body .settings-leave-button {
+:root body .settings-leave-button,
+:root body .settings-delete-flow button#leaveMustmakeButton:hover:not(:disabled),
+:root body .settings-delete-flow .settings-leave-button:hover:not(:disabled),
+:root body button#leaveMustmakeButton:hover:not(:disabled),
+:root body .settings-leave-button:hover:not(:disabled) {
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 42px;
-    padding: 0.65rem 1.35rem;
-    border: 1px solid #ef4444;
-    border-radius: 8px;
-    color: #ffffff !important;
-    background: #dc2626;
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    color: #ef4444 !important;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    transition: none;
     font: inherit;
     font-size: 0.95rem;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-:root body button#leaveMustmakeButton:hover:not(:disabled),
-:root body .settings-leave-button:hover:not(:disabled) {
-    color: #ffffff !important;
-    text-decoration: none;
-    border-color: #f87171;
-    background: #b91c1c;
 }
 
 :root body button#leaveMustmakeButton:focus-visible,
 :root body .settings-leave-button:focus-visible {
-    color: #ffffff !important;
+    color: #ef4444 !important;
     outline: 2px solid #ef4444;
     outline-offset: 3px;
 }
 
 :root body button#leaveMustmakeButton:disabled,
 :root body .settings-leave-button:disabled {
-    color: #ffffff !important;
+    color: #ef4444 !important;
+    background: transparent;
     cursor: wait;
     opacity: 0.65;
 }

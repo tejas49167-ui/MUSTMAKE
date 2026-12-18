@@ -92,11 +92,14 @@ test("settings page links Delete account to /settings/delete-account without inl
     assert.doesNotMatch(deleteAccountHtml, /\son[a-z]+\s*=/i);
     assert.match(settingsCss, /\.settings-delete-actions\s*\{[^}]*justify-content:\s*center;/s);
     assert.match(settingsCss, /\.settings-delete-lead\s*\{[^}]*margin-bottom:\s*1\.5rem;/s);
+    assert.match(settingsCss, /\.settings-delete-form\s*\{[^}]*margin-top:\s*clamp\(4\.5rem,\s*15vh,\s*8\.5rem\);/s);
     assert.doesNotMatch(settingsCss, /settings-delete-followup/);
     assert.doesNotMatch(deleteAccountHtml, /settings-delete-followup/);
     assert.match(settingsCss, /textarea#deleteFeedbackInput[^}]*border:\s*0;[^}]*border-bottom:\s*1px solid var\(--glass-border\);[^}]*background:\s*transparent;/s);
     assert.match(settingsCss, /textarea#deleteFeedbackInput[^}]*resize:\s*none;/s);
-    assert.match(settingsCss, /\.settings-stay-button\s*\{[^}]*background:\s*linear-gradient\(135deg,\s*#ffe066 0%,\s*#d4af37 50%,\s*#aa771c 100%\);/s);
+    assert.match(settingsCss, /\.settings-delete-flow \.settings-flow-button:not\(\.settings-stay-button\)[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
+    assert.match(settingsCss, /\.settings-delete-flow a\.settings-flow-button\.settings-stay-button[^}]*display:\s*inline-block;[^}]*border:\s*0;[^}]*background:\s*linear-gradient\(135deg,\s*#ffe066 0%,\s*#d4af37 50%,\s*#aa771c 100%\);[^}]*background-clip:\s*text;/s);
+    assert.match(settingsCss, /\.settings-leave-button[^}]*border:\s*0;[^}]*color:\s*#ef4444 !important;[^}]*background:\s*transparent;/s);
 });
 
 test("delete-account page redirects unauthenticated users to /login", () => {
