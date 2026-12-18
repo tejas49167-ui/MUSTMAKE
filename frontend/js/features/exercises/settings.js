@@ -105,7 +105,7 @@ function createExpandableSection({ trigger, panel, loadingStatus, errorState, er
     };
 }
 
-function setupInlineReminder(doc, win) {
+function setupInlineReminder(doc, win, onUnauthorized) {
     const trigger = doc.getElementById("reminderExpandButton");
     if (!trigger) return null;
 
@@ -177,7 +177,7 @@ function setupInlineReminder(doc, win) {
                 section.showContent();
             } catch (error) {
                 if (error.status === 401) {
-                    await win.MUSTMAKE?.logout?.();
+                    await onUnauthorized();
                     return;
                 }
                 emailPreferences = null;
@@ -214,7 +214,7 @@ function setupInlineReminder(doc, win) {
             win.showToast?.("Reminder preference updated.", { type: "success" });
         } catch (error) {
             if (error.status === 401) {
-                await win.MUSTMAKE?.logout?.();
+                await onUnauthorized();
                 return;
             }
             win.showToast?.(error.message || "Could not save preferences.", { type: "error" });
@@ -227,8 +227,8 @@ function setupInlineReminder(doc, win) {
     trigger.addEventListener("click", () => {
         const nextOpen = !section.isOpen();
         section.setExpanded(nextOpen);
-        if (nextOpen && !emailPreferences && !pendingLoad) {
-            return load();
+        if (nextOpen && !emailPreferences) {
+            return pendingLoad || load();
         }
         return undefined;
     });
@@ -237,13 +237,15 @@ function setupInlineReminder(doc, win) {
 
     retryButton?.addEventListener("click", () => load());
 
+    void load();
+
     return {
         load,
         getReady: () => pendingLoad
     };
 }
 
-function setupInlinePrivacy(doc, win) {
+function setupInlinePrivacy(doc, win, onUnauthorized) {
     const trigger = doc.getElementById("privacyExpandButton");
     if (!trigger) return null;
 
@@ -310,7 +312,7 @@ function setupInlinePrivacy(doc, win) {
                 section.showContent();
             } catch (error) {
                 if (error.status === 401) {
-                    await win.MUSTMAKE?.logout?.();
+                    await onUnauthorized();
                     return;
                 }
                 isPrivate = null;
@@ -330,8 +332,8 @@ function setupInlinePrivacy(doc, win) {
     trigger.addEventListener("click", () => {
         const nextOpen = !section.isOpen();
         section.setExpanded(nextOpen);
-        if (nextOpen && typeof isPrivate !== "boolean" && !pendingLoad) {
-            return load();
+        if (nextOpen && typeof isPrivate !== "boolean") {
+            return pendingLoad || load();
         }
         return undefined;
     });
@@ -382,7 +384,7 @@ function setupInlinePrivacy(doc, win) {
         } catch (error) {
             if (error.status === 401) {
                 saveToast?.dismiss?.();
-                await win.MUSTMAKE?.logout?.();
+                await onUnauthorized();
                 return;
             }
             saving = false;
@@ -398,6 +400,8 @@ function setupInlinePrivacy(doc, win) {
     });
 
     retryButton?.addEventListener("click", () => load());
+
+    void load();
 
     return {
         load,
@@ -451,9 +455,17 @@ export function initSettingsPage(doc = document, win = window) {
         return { reminder: null, privacy: null };
     }
 
+    let unauthorizedLogoutPromise = null;
+    function handleUnauthorized() {
+        if (!unauthorizedLogoutPromise) {
+            unauthorizedLogoutPromise = Promise.resolve(win.MUSTMAKE?.logout?.());
+        }
+        return unauthorizedLogoutPromise;
+    }
+
     return {
-        reminder: setupInlineReminder(doc, win),
-        privacy: setupInlinePrivacy(doc, win)
+        reminder: setupInlineReminder(doc, win, handleUnauthorized),
+        privacy: setupInlinePrivacy(doc, win, handleUnauthorized)
     };
 }
 

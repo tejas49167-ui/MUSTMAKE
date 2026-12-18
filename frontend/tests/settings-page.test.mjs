@@ -64,7 +64,7 @@ function createSettingsElements() {
         dangerZone: createFakeElement({ hidden: true }),
         reminderExpandButton: createFakeElement(),
         reminderInlinePanel: createFakeElement({ hidden: true }),
-        reminderLoadingStatus: createFakeElement({ hidden: false }),
+        reminderLoadingStatus: createFakeElement({ hidden: false, textContent: "Wait" }),
         reminderLoadError: createFakeElement({ hidden: true }),
         reminderLoadErrorText: createFakeElement(),
         retryReminderLoad: createFakeElement(),
@@ -73,7 +73,7 @@ function createSettingsElements() {
         reminderStatusText: createFakeElement(),
         privacyExpandButton: createFakeElement(),
         privacyInlinePanel: createFakeElement({ hidden: true }),
-        privacyLoadingStatus: createFakeElement({ hidden: false }),
+        privacyLoadingStatus: createFakeElement({ hidden: false, textContent: "Wait" }),
         privacyLoadError: createFakeElement({ hidden: true }),
         privacyLoadErrorText: createFakeElement(),
         retryPrivacyLoad: createFakeElement(),
@@ -106,6 +106,8 @@ test("settings page groups items with plain monochrome left icons and keeps only
     assert.match(settingsHtml, /href="\/settings\/delete-account"/);
     assert.doesNotMatch(settingsHtml, /<select[^>]*id="dailyReminderPreference"/);
     assert.match(settingsHtml, /<button[^>]*id="dailyReminderActionButton"/);
+    assert.match(settingsHtml, /id="reminderLoadingStatus"[^>]*>Wait<\/p>/);
+    assert.match(settingsHtml, /id="privacyLoadingStatus"[^>]*>Wait<\/p>/);
     assert.match(settingsHtml, /id="reminderInlinePanel"/);
     assert.match(settingsHtml, /id="privacyInlinePanel"/);
 });
@@ -129,11 +131,11 @@ test("settings page keeps account sections hidden and does not fetch when signed
     assert.equal(fetchCalls.length, 0);
 });
 
-test("inline reminder section fetches only when expanded, hides defaults while loading, and saves updates", async () => {
+test("inline reminder loads in background on visit, shows Wait if still loading on click, and updates button", async () => {
     const elements = createSettingsElements();
     const fetchCalls = [];
     const toasts = [];
-    let resolveGet;
+    let resolveReminderGet;
 
     const win = {
         backend_url: "https://api.example.test",
@@ -141,9 +143,16 @@ test("inline reminder section fetches only when expanded, hides defaults while l
         showToast: (message, opts) => toasts.push({ message, ...opts }),
         fetch: async (url, init = {}) => {
             fetchCalls.push({ url, method: init.method || "GET", body: init.body });
+            if (url.endsWith("/api/profile")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ user: { isPrivate: false } })
+                };
+            }
             if ((init.method || "GET") === "GET") {
                 return await new Promise(resolve => {
-                    resolveGet = resolve;
+                    resolveReminderGet = resolve;
                 });
             }
             return {
@@ -161,20 +170,21 @@ test("inline reminder section fetches only when expanded, hides defaults while l
     assert.equal(elements.notificationsPrivacyGroup.hidden, false);
     assert.equal(elements.dangerZone.hidden, false);
     assert.equal(elements.reminderInlinePanel.hidden, true);
-    assert.equal(fetchCalls.length, 0);
+    assert.equal(fetchCalls.length, 2);
+    assert.equal(fetchCalls[0].url, "https://api.example.test/api/settings/email-notifications");
+    assert.equal(fetchCalls[1].url, "https://api.example.test/api/profile");
 
-    // Expanding starts fetching while keeping controls hidden until server responds.
+    // Expanding while background prefetch is still pending reveals "Wait" without refetching.
     const expandPromise = elements.reminderExpandButton.emit("click");
     assert.equal(elements.reminderInlinePanel.hidden, false);
     assert.equal(elements.reminderExpandButton.getAttribute("aria-expanded"), "true");
     assert.equal(elements.reminderLoadingStatus.hidden, false);
+    assert.equal(elements.reminderLoadingStatus.textContent, "Wait");
     assert.equal(elements.reminderControlWrap.hidden, true);
     assert.equal(elements.dailyReminderActionButton.disabled, true);
-    assert.equal(elements.dailyReminderActionButton.textContent, "");
-    assert.equal(elements.reminderStatusText.textContent, "");
-    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls.length, 2);
 
-    resolveGet({
+    resolveReminderGet({
         ok: true,
         status: 200,
         json: async () => ({
@@ -189,18 +199,19 @@ test("inline reminder section fetches only when expanded, hides defaults while l
     assert.equal(elements.dailyReminderActionButton.textContent, "Don't remind me");
     assert.equal(elements.reminderStatusText.textContent, "Current status: Remind me");
 
-    // Collapsing and re-expanding reuses loaded server state without refetching.
+    // Collapsing and re-expanding opens immediately with cached state.
     await elements.reminderExpandButton.emit("click");
     assert.equal(elements.reminderInlinePanel.hidden, true);
     assert.equal(elements.reminderExpandButton.getAttribute("aria-expanded"), "false");
     await elements.reminderExpandButton.emit("click");
     assert.equal(elements.reminderInlinePanel.hidden, false);
-    assert.equal(fetchCalls.length, 1);
+    assert.equal(elements.reminderLoadingStatus.hidden, true);
+    assert.equal(fetchCalls.length, 2);
 
     // Clicking opposite-action button updates preference and flips button text.
     await elements.dailyReminderActionButton.emit("click");
-    assert.equal(fetchCalls[1].method, "PUT");
-    assert.deepEqual(JSON.parse(fetchCalls[1].body), {
+    assert.equal(fetchCalls[2].method, "PUT");
+    assert.deepEqual(JSON.parse(fetchCalls[2].body), {
         enabled: false,
         dailyExerciseReminder: false
     });
@@ -210,15 +221,26 @@ test("inline reminder section fetches only when expanded, hides defaults while l
     assert.equal(toasts.at(-1).message, "Reminder preference updated.");
 });
 
-test("inline privacy section hides default toggle on error, recovers on retry, and requires confirmation", async () => {
+test("inline privacy preloads silently on error without toast, retries when opened, and confirms toggle", async () => {
     const elements = createSettingsElements();
     let shouldFail = true;
+    const errorToasts = [];
 
     const win = {
         backend_url: "https://api.example.test",
         MUSTMAKE: { hasSignedInUser: () => true },
-        showToast: () => ({ update() {}, dismiss() {} }),
-        fetch: async (_url, init = {}) => {
+        showToast: (message, opts = {}) => {
+            if (opts.type === "error") errorToasts.push(message);
+            return { update() {}, dismiss() {} };
+        },
+        fetch: async (url, init = {}) => {
+            if (url.endsWith("/api/settings/email-notifications")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ preferences: { enabled: true, dailyExerciseReminder: true } })
+                };
+            }
             if ((init.method || "GET") === "GET") {
                 if (shouldFail) {
                     return {
@@ -241,14 +263,17 @@ test("inline privacy section hides default toggle on error, recovers on retry, a
         }
     };
 
-    initSettingsPage(createFakeDoc(elements), win);
+    const page = initSettingsPage(createFakeDoc(elements), win);
+    await page.privacy.getReady();
     assert.equal(elements.privacyInlinePanel.hidden, true);
+    assert.deepEqual(errorToasts, []);
 
     await elements.privacyExpandButton.emit("click");
     assert.equal(elements.privacyInlinePanel.hidden, false);
     assert.equal(elements.privacyControlWrap.hidden, true);
     assert.equal(elements.privacyLoadError.hidden, false);
     assert.equal(elements.privacyLoadErrorText.textContent, "Server unavailable.");
+    assert.deepEqual(errorToasts, ["Server unavailable."]);
 
     shouldFail = false;
     await elements.retryPrivacyLoad.emit("click");
