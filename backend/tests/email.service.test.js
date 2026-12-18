@@ -6,6 +6,7 @@ const {
     sendExerciseReminderEmail,
     getEmailProvider
 } = require("../services/email.service");
+const { OTP_EXPIRY_MINUTES } = require("../services/auth.service");
 
 const EMAIL_ENV_KEYS = [
     "EMAIL_PROVIDER",
@@ -43,7 +44,7 @@ test("Resend is selected by default when configured and sends the OTP", async t 
     const requests = [];
     setEmailEnvironment({
         RESEND_API_KEY: "test-resend-key",
-        EMAIL_FROM: "MUSTMAKE <otp@example.com>"
+        EMAIL_FROM: "MUSTMAKE <auth@mustmake.site>"
     });
     global.fetch = async (...args) => {
         requests.push(args);
@@ -57,7 +58,7 @@ test("Resend is selected by default when configured and sends the OTP", async t 
     });
 
     assert.equal(getEmailProvider(), "resend");
-    await sendOTPEmail("person@example.com", "123456", "signup");
+    await sendOTPEmail("person@example.com", "123-456", "signup");
 
     assert.equal(requests.length, 1);
     assert.equal(requests[0][0], "https://api.resend.com/emails");
@@ -70,16 +71,71 @@ test("Resend is selected by default when configured and sends the OTP", async t 
             subject: sentMessage.subject
         },
         {
-            from: "MUSTMAKE <otp@example.com>",
+            from: "MUSTMAKE <auth@mustmake.site>",
             to: "person@example.com",
-            subject: "Your MUSTMAKE verification code"
+            subject: "MUSTMAKE verification code: 123456"
         }
     );
-    assert.match(sentMessage.html, /123456/);
+    assert.equal(sentMessage.headers, undefined);
+    assert.match(
+        sentMessage.text,
+        new RegExp(`Your one-time verification code for MUSTMAKE is: 123456`)
+    );
+    assert.match(
+        sentMessage.text,
+        new RegExp(`This code expires in ${OTP_EXPIRY_MINUTES} minutes\\.`)
+    );
+    assert.match(sentMessage.text, /If you did not request this code/);
+    assert.match(sentMessage.html, /Your one-time verification code:/);
+    assert.match(sentMessage.html, />123456</);
+    assert.doesNotMatch(sentMessage.html, /linear-gradient|box-shadow|<a\b/i);
+    assert.match(sentMessage.html, /background-color:#000000/);
+    assert.match(sentMessage.html, /border:1px solid #262626/);
+    const visibleHtmlText = sentMessage.html
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ");
+    assert.deepEqual(visibleHtmlText.match(/\b\d{4,8}\b/g), ["123456"]);
+    assert.deepEqual(sentMessage.text.match(/\b\d{4,8}\b/g), ["123456"]);
     assert.match(sentMessage.html, /cid:mustmake-logo/);
     assert.equal(sentMessage.attachments[0].filename, "favicon.png");
     assert.equal(sentMessage.attachments[0].content_id, "mustmake-logo");
     assert.ok(sentMessage.attachments[0].content);
+});
+
+test("OTP Resend sender enforces verified mustmake.site address instead of onboarding@resend.dev", async t => {
+    const originalEnvironment = saveEmailEnvironment();
+    const originalFetch = global.fetch;
+    const requests = [];
+    global.fetch = async (...args) => {
+        requests.push(args);
+        return { ok: true, status: 200 };
+    };
+
+    t.after(() => {
+        restoreEmailEnvironment(originalEnvironment);
+        global.fetch = originalFetch;
+    });
+
+    setEmailEnvironment({
+        EMAIL_PROVIDER: "resend",
+        RESEND_API_KEY: "test-resend-key",
+        EMAIL_FROM: "onboarding@resend.dev"
+    });
+    await sendOTPEmail("person@example.com", "654321", "login");
+
+    setEmailEnvironment({
+        EMAIL_PROVIDER: "resend",
+        RESEND_API_KEY: "test-resend-key",
+        EMAIL_FROM: "MUSTMAKE <noreply@mustmake.site>"
+    });
+    await sendOTPEmail("person@example.com", "654321", "login");
+
+    assert.equal(requests.length, 2);
+    const fallbackMessage = JSON.parse(requests[0][1].body);
+    const customDomainMessage = JSON.parse(requests[1][1].body);
+    assert.equal(fallbackMessage.from, "MUSTMAKE <auth@mustmake.site>");
+    assert.doesNotMatch(fallbackMessage.from, /onboarding@resend\.dev/i);
+    assert.equal(customDomainMessage.from, "MUSTMAKE <noreply@mustmake.site>");
 });
 
 test("explicit Gmail selection preserves Nodemailer delivery", async t => {
@@ -116,7 +172,12 @@ test("explicit Gmail selection preserves Nodemailer delivery", async t => {
     await sendOTPEmail("person@example.com", "654321", "login");
     assert.equal(sentMessage.from, "sender@example.com");
     assert.equal(sentMessage.to, "person@example.com");
-    assert.match(sentMessage.html, /654321/);
+    assert.equal(sentMessage.subject, "MUSTMAKE verification code: 654321");
+    assert.match(
+        sentMessage.text,
+        /Your one-time verification code for MUSTMAKE is: 654321/
+    );
+    assert.match(sentMessage.html, />654321</);
 });
 
 test("Gmail delivery failures are logged without exposing credentials", async t => {

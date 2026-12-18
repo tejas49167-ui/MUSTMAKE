@@ -93,9 +93,9 @@
                     name="${escapeHTML(field.name)}"
                     type="number"
                     min="${escapeHTML(field.min)}"
-                    ${field.max == null ? "" : `max="${field.max}"`}
+                    ${field.max == null ? "" : `max="${escapeHTML(field.max)}"`}
                     step="${escapeHTML(field.step)}"
-                    inputmode="decimal"
+                    inputmode="${field.step === 1 ? "numeric" : "decimal"}"
                     required
                 >
             </div>
@@ -147,6 +147,8 @@
                         <div class="monitor-smart-overlay"></div>
                     </div>
                 </div>
+
+                <p class="monitor-privacy-note">Video is not recorded or sent, processing happens within your device.</p>
 
                 <p id="monitorCameraStatus" class="monitor-camera-status" hidden></p>
 
@@ -224,10 +226,24 @@
         return { label: "Repetitions", name: "reviewedReps" };
     }
 
-    function getMaxReviewedValue(exercise) {
-        if (exercise.slug !== "plank") return 150;
+    function getReviewedField(exercise) {
+        const fields = exercise?.fields;
+        if (!Array.isArray(fields)) return null;
 
-        return exercise.fields.find(field => field.name === "duration")?.max ?? 360;
+        if (exercise.slug === "plank") {
+            return fields.find(field => field.name === "duration") || null;
+        }
+        if (exercise.slug === "skipping-rope") {
+            return fields.find(field => field.name === "amount") || null;
+        }
+        return fields.find(field => field.name === "reps") || null;
+    }
+
+    function getMaxReviewedValue(exercise) {
+        const field = getReviewedField(exercise);
+        if (Number.isFinite(field?.max)) return field.max;
+
+        return exercise.slug === "plank" ? 360 : 150;
     }
 
     function render(exercise) {
@@ -482,6 +498,82 @@
         return `aria-labelledby="${titleId}"`;
     }
 
+    function isAlignedToStep(value, min, step) {
+        if (!Number.isFinite(step) || step <= 0) return true;
+        const steps = (value - min) / step;
+        return Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12;
+    }
+
+    function validateManualForm(exercise, form) {
+        const values = new FormData(form);
+
+        for (const field of exercise.fields || []) {
+            const raw = String(values.get(field.name) ?? "").trim();
+            const number = raw === "" ? NaN : Number(raw);
+            const input = form.elements.namedItem(field.name);
+            const min = field.min ?? 0;
+            const max = field.max ?? Infinity;
+
+            if (!Number.isFinite(number) || number < min || number > max) {
+                return {
+                    valid: false,
+                    message: `${field.label} must be between ${min} and ${max}.`,
+                    focusElement: input
+                };
+            }
+
+            if (field.step === 1 && !Number.isSafeInteger(number)) {
+                return {
+                    valid: false,
+                    message: `${field.label} must be a whole number.`,
+                    focusElement: input
+                };
+            }
+
+            if (field.name === "weight" && !isAlignedToStep(number, min, field.step ?? 0.5)) {
+                return {
+                    valid: false,
+                    message: `Weight must be between ${min} and ${max} kg in ${field.step ?? 0.5} kg increments.`,
+                    focusElement: input
+                };
+            }
+        }
+
+        const payload = buildWorkoutPayload(exercise, form);
+
+        if (
+            exercise.manualType === "distance-duration" &&
+            Number.isFinite(exercise.maxSpeedKmh) &&
+            payload.duration > 0
+        ) {
+            const speedKmh = payload.amount / (payload.duration / 3600);
+            if (speedKmh > exercise.maxSpeedKmh) {
+                return {
+                    valid: false,
+                    message: `${exercise.name} speed cannot exceed ${exercise.maxSpeedKmh} km/h for the entered distance and duration.`,
+                    focusElement: form.elements.namedItem("durationMinutes")
+                };
+            }
+        }
+
+        if (
+            exercise.manualType === "jumps-duration" &&
+            Number.isFinite(exercise.maxRatePerSecond) &&
+            payload.duration > 0
+        ) {
+            const rate = payload.amount / payload.duration;
+            if (rate > exercise.maxRatePerSecond) {
+                return {
+                    valid: false,
+                    message: `${exercise.name} rate cannot exceed ${exercise.maxRatePerSecond} jumps per second.`,
+                    focusElement: form.elements.namedItem("durationMinutes")
+                };
+            }
+        }
+
+        return { valid: true, payload };
+    }
+
     function buildWorkoutPayload(exercise, form) {
         const values = new FormData(form);
         const payload = { exercise: exercise.name };
@@ -542,6 +634,13 @@
         form.addEventListener("submit", async event => {
             event.preventDefault();
 
+            const validation = validateManualForm(exercise, form);
+            if (!validation.valid) {
+                window.showToast(validation.message, { type: "warning" });
+                validation.focusElement?.focus?.();
+                return;
+            }
+
             const button = form.querySelector("button[type='submit']");
             const isSignedIn = Boolean(localStorage.getItem("user"));
 
@@ -569,9 +668,7 @@
                         headers: {
                             "Content-Type": "application/json",
                         },
-                        body: JSON.stringify(
-                            buildWorkoutPayload(exercise, form)
-                        )
+                        body: JSON.stringify(validation.payload)
                     }
                 );
 

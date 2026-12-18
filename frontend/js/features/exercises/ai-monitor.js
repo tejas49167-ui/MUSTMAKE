@@ -1,5 +1,9 @@
 import { createExerciseDetector } from "./exercise-detectors.mjs";
-import { MAX_PLANK_DURATION_SECONDS } from "./exercise-limits.mjs";
+import {
+    MAX_PLANK_DURATION_SECONDS,
+    getMaxReviewedValue,
+    getReviewedField
+} from "./exercise-limits.mjs";
 import { createPoseRenderer } from "./pose-rendering.js";
 import {
     createSmartCameraPreview,
@@ -43,6 +47,10 @@ export function mountAiMonitor(
     const weightStep = weightField?.step ?? 0.5;
     const maxPlankDuration = exercise.fields?.find(field => field.name === "duration")?.max ??
         MAX_PLANK_DURATION_SECONDS;
+    const maxReviewedValue = getMaxReviewedValue(exercise);
+    const maxLiveCount = !isPlank && Number.isFinite(getReviewedField(exercise)?.max)
+        ? Math.min(MAX_REPETITIONS, getReviewedField(exercise).max)
+        : MAX_REPETITIONS;
 
     const elements = getMonitorElements(root);
     const detector = createExerciseDetector(exercise.slug, {
@@ -125,6 +133,7 @@ export function mountAiMonitor(
         isPlank,
         isJumpCount,
         maxPlankDuration,
+        maxReviewedValue,
         minWeight,
         maxWeight,
         weightStep,
@@ -192,7 +201,7 @@ export function mountAiMonitor(
             sessionState.setElapsedMs(result.elapsedMs);
             updateClock();
         } else {
-            const nextCount = Math.min(MAX_REPETITIONS, result.count);
+            const nextCount = Math.min(maxLiveCount, result.count);
             sessionState.setRawCount(nextCount);
             ui.renderCount(nextCount);
             if (nextCount > previousCount) {

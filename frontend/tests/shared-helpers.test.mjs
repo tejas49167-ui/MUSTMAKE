@@ -138,7 +138,7 @@ test("exercise catalog fetch is shared and the response is cached", async () => 
     assert.equal(first[0].slug, catalog[0].slug);
     assert.equal(second[0].slug, catalog[0].slug);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0][0], "/api/exercises?v=4");
+    assert.equal(calls[0][0], "/api/exercises?v=5");
     const cached = await window.MUSTMAKE.loadExerciseCatalog();
     assert.equal(cached[0].slug, catalog[0].slug);
     assert.equal(calls.length, 1);

@@ -1,4 +1,22 @@
 const mongoose = require("mongoose");
+const exercises = require("../config/exercises.json");
+
+function maxFieldValue(fieldName, fallback) {
+    const values = exercises
+        .flatMap(exercise => exercise.fields || [])
+        .filter(field => field.name === fieldName && Number.isFinite(field.max))
+        .map(field => field.max);
+    return values.length ? Math.max(...values) : fallback;
+}
+
+const MAX_REPS = maxFieldValue("reps", 300);
+const MAX_SETS = maxFieldValue("sets", 10);
+const MAX_WEIGHT = maxFieldValue("weight", 60);
+const MAX_AMOUNT = maxFieldValue("amount", 10000);
+const MAX_DURATION_SECONDS = Math.max(
+    maxFieldValue("duration", 360),
+    Math.round(maxFieldValue("durationMinutes", 720) * 60)
+);
 
 const workoutSchema = new mongoose.Schema(
     {
@@ -10,37 +28,48 @@ const workoutSchema = new mongoose.Schema(
 
         exercise: {
             type: String,
-            required: true
+            required: true,
+            enum: exercises.map(exercise => exercise.name)
         },
 
         reps: {
             type: Number,
+            min: 1,
+            max: MAX_REPS,
             default: null
         },
 
         sets: {
             type: Number,
+            min: 1,
+            max: MAX_SETS,
             default: null
         },
 
         weight: {
             type: Number,
+            min: 0,
+            max: MAX_WEIGHT,
             default: null
         },
 
         amount: {
             type: Number,
+            min: 0.01,
+            max: MAX_AMOUNT,
             default: null
         },
 
         duration: {
             type: Number,
             min: 1,
+            max: MAX_DURATION_SECONDS,
             default: null
         },
 
         unit: {
             type: String,
+            enum: [null, "km", "jumps"],
             default: null
         },
 

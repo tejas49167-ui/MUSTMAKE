@@ -47,6 +47,7 @@
     { "source": "/signup", "destination": "/pages/signup" },
     { "source": "/profile", "destination": "/pages/profile" },
     { "source": "/settings", "destination": "/pages/settings" },
+    { "source": "/settings/delete-account", "destination": "/pages/settings-delete-account" },
     { "source": "/edit-profile", "destination": "/pages/edit-profile" },
     { "source": "/user-profile", "destination": "/pages/user-profile" },
     { "source": "/competition", "destination": "/pages/competition" },

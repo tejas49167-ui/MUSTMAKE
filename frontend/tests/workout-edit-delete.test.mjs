@@ -483,7 +483,7 @@ test("Today page edits workouts and updates streak + caches on delete of first d
 
     const deleteDialog = doc.body.querySelector(".workout-delete-dialog");
     assert.ok(deleteDialog && deleteDialog.open);
-    assert.match(deleteDialog.querySelector("#workoutDeleteMessage").textContent, /only workout today/);
+    assert.match(deleteDialog.querySelector("#workoutDeleteMessage").textContent, /Todays streak dont count/);
 
     await deleteDialog.querySelector(".workout-dialog-confirm-delete").click();
     assert.equal(deleteDialog.open, false);
@@ -574,4 +574,82 @@ test("History page allows edit and delete only on today's workouts, deletes empt
     assert.equal(history.querySelectorAll(".history-workout").length, 2);
     assert.equal(sessionStorageMock.getItem("mustmake_streak_user-1"), "0");
     assert.equal(sessionStorageMock.getItem("mustmake_today_workouts_user-1"), "[]");
+});
+
+test("Today page edit dialog enforces exercise-specific distance, jumps, duration, and speed limits", async () => {
+    const fetchCalls = [];
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const currentWorkouts = [
+        { _id: "w-swim", exercise: "Swimming", amount: 2, duration: 3600, unit: "km", date: todayStr },
+        { _id: "w-jump", exercise: "Skipping Rope", amount: 200, duration: 120, unit: "jumps", date: todayStr },
+        { _id: "w-raise", exercise: "Lateral Raises", weight: 10, reps: 15, sets: 3, date: todayStr }
+    ];
+
+    const { context, doc } = createHarness({
+        page: "today",
+        fetchHandler: async (url, init = {}) => {
+            fetchCalls.push({ url, method: init.method || "GET" });
+            if (url.endsWith("/api/workouts/dashboard")) {
+                return {
+                    status: 200,
+                    ok: true,
+                    json: async () => ({ workouts: currentWorkouts, streak: 1 })
+                };
+            }
+            throw new Error(`Unexpected fetch: ${init.method || "GET"} ${url}`);
+        }
+    });
+
+    vm.runInContext(workoutScriptSource, context);
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    const userWorkouts = doc.getElementById("userWorkouts");
+    const editButtons = userWorkouts.querySelectorAll('[data-action="edit"]');
+    assert.equal(editButtons.length, 3);
+
+    // 1. Swimming: rejects distance > 25 km, duration > 480 min, and speed > 15 km/h
+    await editButtons[0].click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    let editDialog = doc.body.querySelector(".workout-edit-dialog");
+    let form = editDialog.querySelector("form");
+    editDialog.querySelector("#workoutEdit-amount").value = "26";
+    await form.dispatchEvent({ type: "submit", bubbles: true });
+    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Distance must be between 0\.01 and 25 km/);
+
+    editDialog.querySelector("#workoutEdit-amount").value = "10";
+    editDialog.querySelector("#workoutEdit-durationMinutes").value = "481";
+    await form.dispatchEvent({ type: "submit", bubbles: true });
+    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Duration must be up to 480 minutes/);
+
+    editDialog.querySelector("#workoutEdit-amount").value = "10";
+    editDialog.querySelector("#workoutEdit-durationMinutes").value = "10";
+    await form.dispatchEvent({ type: "submit", bubbles: true });
+    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Swimming speed cannot exceed 15 km\/h/);
+    await editDialog.querySelector(".workout-dialog-cancel").click();
+
+    // 2. Skipping Rope: rejects jumps > 10000 and rate > 8 jumps/sec
+    await editButtons[1].click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    editDialog = doc.body.querySelector(".workout-edit-dialog");
+    form = editDialog.querySelector("form");
+    editDialog.querySelector("#workoutEdit-amount").value = "10001";
+    await form.dispatchEvent({ type: "submit", bubbles: true });
+    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Jumps must be a whole number between 1 and 10000/);
+
+    editDialog.querySelector("#workoutEdit-amount").value = "600";
+    editDialog.querySelector("#workoutEdit-durationMinutes").value = "1";
+    await form.dispatchEvent({ type: "submit", bubbles: true });
+    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Skipping Rope rate cannot exceed 8 jumps per second/);
+    await editDialog.querySelector(".workout-dialog-cancel").click();
+
+    // 3. Lateral Raises: rejects weight > 30 kg
+    await editButtons[2].click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    editDialog = doc.body.querySelector(".workout-edit-dialog");
+    form = editDialog.querySelector("form");
+    editDialog.querySelector("#workoutEdit-weight").value = "35";
+    await form.dispatchEvent({ type: "submit", bubbles: true });
+    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Weight must be between 0 and 30 kg/);
+
+    assert.equal(fetchCalls.some(call => call.method === "PUT"), false);
 });

@@ -145,9 +145,9 @@ function displaySocials(socials) {
 }
 
 const metricRules = {
-    age: { min: 0, max: 120, step: "1", inputmode: "numeric" },
-    height: { min: 50, max: 300, step: "0.1", inputmode: "decimal" },
-    weight: { min: 20, max: 500, step: "0.1", inputmode: "decimal" }
+    age: { min: 5, max: 122, step: "1", inputmode: "numeric" },
+    height: { min: 54, max: 272, step: "0.1", inputmode: "decimal" },
+    weight: { min: 14, max: 300, step: "0.1", inputmode: "decimal" }
 };
 
 function makeButton(label, className, text) {
@@ -218,11 +218,45 @@ function closeProfileValueDialog() {
     activeProfileValueTrigger = null;
 }
 
+function validateProfileDialogValue(field, rawValue) {
+    if (field === "age") {
+        if (rawValue === "") return "";
+        const age = Number(rawValue);
+        if (!Number.isInteger(age) || age < metricRules.age.min || age > metricRules.age.max) {
+            return `Age must be a whole number between ${metricRules.age.min} and ${metricRules.age.max}.`;
+        }
+        return "";
+    }
+
+    if (field === "height") {
+        if (rawValue === "") return "Value cannot be empty.";
+        const height = Number(rawValue);
+        if (!Number.isFinite(height) || height < metricRules.height.min || height > metricRules.height.max) {
+            return `Height must be between ${metricRules.height.min} and ${metricRules.height.max} cm.`;
+        }
+        return "";
+    }
+
+    if (field === "weight") {
+        if (rawValue === "") return "Value cannot be empty.";
+        const weight = Number(rawValue);
+        if (!Number.isFinite(weight) || weight < metricRules.weight.min || weight > metricRules.weight.max) {
+            return `Weight must be between ${metricRules.weight.min} and ${metricRules.weight.max} kg.`;
+        }
+        return "";
+    }
+
+    if (!rawValue || rawValue.length > 100) {
+        return "Please enter a name between 1 and 100 characters.";
+    }
+    return "";
+}
+
 async function saveProfileValue() {
     const value = profileValueInput.value.trim();
     const clearingAge = activeProfileValue === "age" && value === "";
     profileValueInput.setCustomValidity(
-        value || clearingAge ? "" : "Value cannot be empty."
+        validateProfileDialogValue(activeProfileValue, value)
     );
     if (!profileValueInput.reportValidity()) return;
 

@@ -15,6 +15,10 @@ const editProfileHtml = await readFile(
     new URL("../pages/edit-profile.html", import.meta.url),
     "utf8"
 );
+const firstDetailsHtml = await readFile(
+    new URL("../pages/firstdetails.html", import.meta.url),
+    "utf8"
+);
 
 class FakeInput {
     constructor(id, { value = "", disabled = false, checked = false } = {}) {
@@ -144,10 +148,28 @@ function runEditProfileScript({
     };
 }
 
-test("edit-profile page renders name and uneditable username fields", () => {
+test("edit-profile and first-details pages render scientifically verified biometric input limits", async () => {
     assert.match(editProfileHtml, /id="name"[^>]*required/);
     assert.match(editProfileHtml, /id="username"[^>]*readonly/);
     assert.match(editProfileHtml, /aria-readonly="true"/);
+
+    for (const html of [editProfileHtml, firstDetailsHtml]) {
+        assert.match(html, /id="age"[^>]*min="5"[^>]*max="122"[^>]*step="1"/);
+        assert.match(html, /id="height"[^>]*min="54"[^>]*max="272"[^>]*step="0\.1"/);
+        assert.match(html, /id="weight"[^>]*min="14"[^>]*max="300"[^>]*step="0\.1"/);
+    }
+
+    const [profileHtml, signupHtml, loginHtml, competitionHtml] = await Promise.all([
+        readFile(new URL("../pages/profile.html", import.meta.url), "utf8"),
+        readFile(new URL("../pages/signup.html", import.meta.url), "utf8"),
+        readFile(new URL("../pages/login.html", import.meta.url), "utf8"),
+        readFile(new URL("../pages/competition.html", import.meta.url), "utf8")
+    ]);
+    assert.match(profileHtml, /id="socialUrlInput"[^>]*maxlength="500"/);
+    assert.match(signupHtml, /id="password"[^>]*minlength="6"[^>]*maxlength="72"/);
+    assert.match(loginHtml, /id="login"[^>]*maxlength="254"/);
+    assert.match(loginHtml, /id="password"[^>]*maxlength="72"/);
+    assert.match(competitionHtml, /id="usernameSearch"[^>]*maxlength="100"/);
 });
 
 test("edit-profile details flow loads name and readonly username, validates name, and updates /api/profile without username", async () => {
@@ -298,4 +320,51 @@ test("first-details setup flow still uses /api/profile/first-details and redirec
         "https://api.example.test/api/profile/first-details"
     );
     assert.deepEqual(env.redirects, ["first-details-redirect"]);
+});
+
+test("edit-profile rejects out-of-range age, height, and weight before sending API requests", async () => {
+    let putRequests = 0;
+    const env = runEditProfileScript({
+        isFirstSetup: false,
+        fetchImpl: async (_url, init = {}) => {
+            if (init.method === "PUT") {
+                putRequests += 1;
+            }
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    user: {
+                        _id: "user-1",
+                        name: "Alex",
+                        username: "alexfit",
+                        age: 25,
+                        height: 175,
+                        weight: 70
+                    }
+                })
+            };
+        }
+    });
+
+    await new Promise(resolve => {
+        setTimeout(resolve, 0);
+    });
+
+    env.elements.age.value = "4";
+    await env.elements.profileForm.dispatch("submit");
+    assert.equal(putRequests, 0);
+    assert.match(env.toasts.at(-1).message, /Age must be a whole number between 5 and 122/);
+
+    env.elements.age.value = "25";
+    env.elements.height.value = "273";
+    await env.elements.profileForm.dispatch("submit");
+    assert.equal(putRequests, 0);
+    assert.match(env.toasts.at(-1).message, /Height must be between 54 and 272 cm/);
+
+    env.elements.height.value = "175";
+    env.elements.weight.value = "301";
+    await env.elements.profileForm.dispatch("submit");
+    assert.equal(putRequests, 0);
+    assert.match(env.toasts.at(-1).message, /Weight must be between 14 and 300 kg/);
 });

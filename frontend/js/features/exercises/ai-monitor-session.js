@@ -1,6 +1,15 @@
 import { formatTime, roundedDuration } from "./ai-monitor-feedback.js";
+import { getReviewedField } from "./exercise-limits.mjs";
 
 export const MAX_REPETITIONS = 10000;
+
+function getMaxLiveCount(exercise) {
+    if (exercise?.slug === "plank") return MAX_REPETITIONS;
+    const field = getReviewedField(exercise);
+    return Number.isFinite(field?.max)
+        ? Math.min(MAX_REPETITIONS, field.max)
+        : MAX_REPETITIONS;
+}
 
 function reviewedValueFor(exercise, workout) {
     if (exercise.slug === "plank") return Number(workout.duration);
@@ -20,13 +29,14 @@ export function restoreMonitorSession({
     onSessionStateChange
 }) {
     const isPlank = exercise.slug === "plank";
-    let rawCount = Math.max(0, Math.min(MAX_REPETITIONS, Number(snapshot?.rawCount) || 0));
+    const maxLiveCount = getMaxLiveCount(exercise);
+    let rawCount = Math.max(0, Math.min(maxLiveCount, Number(snapshot?.rawCount) || 0));
     let elapsedMs = Math.max(0, Number(snapshot?.elapsedMs) || 0);
     let sessionStarted = Boolean(snapshot?.sessionStarted || snapshot?.finished);
 
     if (snapshot?.finished) {
         elapsedMs = Math.max(0, Number(snapshot.elapsedMs) || 0);
-        rawCount = Math.max(0, Math.min(MAX_REPETITIONS, Number(snapshot.rawCount) || 0));
+        rawCount = Math.max(0, Math.min(maxLiveCount, Number(snapshot.rawCount) || 0));
 
         if (elements.countOutput) elements.countOutput.textContent = String(rawCount);
         if (elements.timeOutput) {

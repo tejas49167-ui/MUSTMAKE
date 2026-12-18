@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="/js/core/change-backend-url.js"></script>
+    <script src="/js/core/guard-deleted-account.js"></script>
     <link rel="icon" type="image/png" href="/assets/images/favicon.png">
     <title>Settings | MUSTMAKE</title>
     <link rel="stylesheet" href="/assets/css/style.css">
@@ -19,93 +20,234 @@
     <div id="navbar"></div>
 
     <main class="settings-container">
+        <h1>Settings</h1>
+        <section class="settings-group" aria-labelledby="cameraGroupTitle">
+            <h2 id="cameraGroupTitle" class="settings-group-title">Camera</h2>
 
+            <div class="settings-group-items">
+                <section class="settings-row" aria-labelledby="cameraSettingTitle">
+                    <div class="settings-row-lead">
+                        <span class="settings-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                                <path d="M12 4v16"/>
+                                <path d="M9 7H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h4"/>
+                                <path d="M15 7h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-4"/>
+                            </svg>
+                        </span>
+                        <div class="settings-row-copy">
+                            <h3 id="cameraSettingTitle" class="settings-row-title">Mirror camera</h3>
+                            <p id="cameraSettingDescription">Camera preference</p>
+                        </div>
+                    </div>
 
+                    <label class="settings-switch">
+                        <input id="cameraMirrorToggle" type="checkbox" role="switch" aria-labelledby="cameraSettingTitle" aria-describedby="cameraSettingDescription" checked>
+                        <span class="settings-switch-track" aria-hidden="true"></span>
+                    </label>
+                </section>
 
-        <section class="settings-row" aria-labelledby="cameraSettingTitle">
-            <div class="settings-row-copy">
-                <h2 id="cameraSettingTitle">Mirror camera</h2>
-                <p>Camera preference</p>
+                <section class="settings-row" aria-labelledby="smartCameraSettingTitle">
+                    <div class="settings-row-lead">
+                        <span class="settings-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                                <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+                                <path d="M16 3h3a2 2 0 0 1 2 2v3"/>
+                                <path d="M8 21H5a2 2 0 0 1-2-2v-3"/>
+                                <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+                            </svg>
+                        </span>
+                        <div class="settings-row-copy">
+                            <h3 id="smartCameraSettingTitle" class="settings-row-title">Camera full screen</h3>
+                            <p id="smartCameraSettingDescription">Scroll down to open full screen camera; scroll back up to close it.</p>
+                        </div>
+                    </div>
+
+                    <label class="settings-switch">
+                        <input id="smartCameraToggle" type="checkbox" role="switch" aria-labelledby="smartCameraSettingTitle" aria-describedby="smartCameraSettingDescription">
+                        <span class="settings-switch-track" aria-hidden="true"></span>
+                    </label>
+                </section>
+
+                <section class="settings-row" aria-labelledby="frontViewSettingTitle">
+                    <div class="settings-row-lead">
+                        <span class="settings-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                                <circle cx="12" cy="8.5" r="3"/>
+                                <path d="M6.5 19a5.5 5.5 0 0 1 11 0"/>
+                                <rect x="3" y="3" width="18" height="18" rx="4"/>
+                            </svg>
+                        </span>
+                        <div class="settings-row-copy">
+                            <h3 id="frontViewSettingTitle" class="settings-row-title">Front View</h3>
+                            <p id="frontViewSettingDescription">Not much reliable for pushups and plank,use only if you do by facing the camera</p>
+                        </div>
+                    </div>
+
+                    <label class="settings-switch">
+                        <input id="frontViewToggle" type="checkbox" role="switch" aria-labelledby="frontViewSettingTitle" aria-describedby="frontViewSettingDescription">
+                        <span class="settings-switch-track" aria-hidden="true"></span>
+                    </label>
+                </section>
             </div>
-
-            <label class="settings-switch">
-                <input id="cameraMirrorToggle" type="checkbox" role="switch" aria-labelledby="cameraSettingTitle" checked>
-                <span class="settings-switch-track" aria-hidden="true"></span>
-            </label>
         </section>
 
-        <section class="settings-row settings-row-smart-camera" aria-labelledby="smartCameraSettingTitle">
-            <div class="settings-row-copy">
-                <h2 id="smartCameraSettingTitle">Camera full screen</h2>
-                <p>Scroll down to open full screen camera; scroll back up to close it.</p>
-            </div>
+        <section class="settings-group" aria-labelledby="aiAudioGroupTitle">
+            <h2 id="aiAudioGroupTitle" class="settings-group-title">AI &amp; Audio</h2>
 
-            <label class="settings-switch">
-                <input id="smartCameraToggle" type="checkbox" role="switch" aria-labelledby="smartCameraSettingTitle" aria-describedby="smartCameraSettingDescription">
-                <span class="settings-switch-track" aria-hidden="true"></span>
-            </label>
+            <div class="settings-group-items">
+                <section class="settings-row" aria-labelledby="strictAiSettingTitle">
+                    <div class="settings-row-lead">
+                        <span class="settings-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                                <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3z"/>
+                                <path d="m9.5 12.2 1.8 1.8 3.5-3.6"/>
+                            </svg>
+                        </span>
+                        <div class="settings-row-copy">
+                            <h3 id="strictAiSettingTitle" class="settings-row-title">Strict AI</h3>
+                            <p id="strictAiSettingDescription">Recommended for proper count, if turned off it may forgive some improper reps.</p>
+                        </div>
+                    </div>
+
+                    <label class="settings-switch">
+                        <input id="strictAiToggle" type="checkbox" role="switch" aria-labelledby="strictAiSettingTitle" aria-describedby="strictAiSettingDescription">
+                        <span class="settings-switch-track" aria-hidden="true"></span>
+                    </label>
+                </section>
+
+                <section class="settings-row" aria-labelledby="exerciseSoundSettingTitle">
+                    <div class="settings-row-lead">
+                        <span class="settings-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                                <path d="M11 5 6 9H3v6h3l5 4V5z"/>
+                                <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                                <path d="M18.5 6a8.5 8.5 0 0 1 0 12"/>
+                            </svg>
+                        </span>
+                        <div class="settings-row-copy">
+                            <h3 id="exerciseSoundSettingTitle" class="settings-row-title">Sounds</h3>
+                            <p id="exerciseSoundSettingDescription">Sound of exercise detection</p>
+                        </div>
+                    </div>
+
+                    <label class="settings-switch">
+                        <input id="exerciseSoundToggle" type="checkbox" role="switch" aria-labelledby="exerciseSoundSettingTitle" aria-describedby="exerciseSoundSettingDescription">
+                        <span class="settings-switch-track" aria-hidden="true"></span>
+                    </label>
+                </section>
+            </div>
         </section>
 
-        <section class="settings-row settings-row-smart-camera" aria-labelledby="exerciseSoundSettingTitle">
-            <div class="settings-row-copy">
-                <h2 id="exerciseSoundSettingTitle">Sounds</h2>
-                <p>Sound of exercise detection</p>
-            </div>
+        <section id="notificationsPrivacyGroup" class="settings-group" aria-labelledby="notificationsPrivacyGroupTitle" hidden>
+            <h2 id="notificationsPrivacyGroupTitle" class="settings-group-title">Notifications &amp; Privacy</h2>
 
-            <label class="settings-switch">
-                <input id="exerciseSoundToggle" type="checkbox" role="switch" aria-labelledby="exerciseSoundSettingTitle" aria-describedby="exerciseSoundSettingDescription">
-                <span class="settings-switch-track" aria-hidden="true"></span>
-            </label>
+            <div class="settings-group-items">
+                <section id="reminderSubsection" class="settings-subsection settings-row-reminder" aria-labelledby="dailyReminderTitle">
+                    <button
+                        id="reminderExpandButton"
+                        class="settings-row settings-expand-trigger"
+                        type="button"
+                        aria-expanded="false"
+                        aria-controls="reminderInlinePanel"
+                    >
+                        <span class="settings-row-lead">
+                            <span class="settings-row-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" focusable="false">
+                                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8.5-3 8.5h18S18 15 18 8z"/>
+                                    <path d="M10.3 20a2 2 0 0 0 3.4 0"/>
+                                </svg>
+                            </span>
+                            <span class="settings-row-copy">
+                                <span id="dailyReminderTitle" class="settings-row-title">If not logged before 6PM</span>
+                            </span>
+                        </span>
+                    </button>
+
+                    <div id="reminderInlinePanel" class="settings-inline-panel" hidden>
+                        <p id="reminderLoadingStatus" class="settings-loading-note" role="status" aria-live="polite">Loading status…</p>
+
+                        <div id="reminderLoadError" class="settings-error-state" hidden>
+                            <p id="reminderLoadErrorText" role="alert"></p>
+                            <button id="retryReminderLoad" class="settings-retry-button" type="button">Try again</button>
+                        </div>
+
+                        <div id="reminderControlWrap" class="settings-inline-control settings-detail-reminder" hidden>
+                            <p id="reminderStatusText" class="settings-current-status"></p>
+                            <button
+                                id="dailyReminderActionButton"
+                                class="settings-flow-button settings-reminder-button"
+                                type="button"
+                                aria-describedby="reminderStatusText"
+                                disabled
+                            ></button>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="privacySettingRow" class="settings-subsection" aria-labelledby="privacySettingTitle">
+                    <button
+                        id="privacyExpandButton"
+                        class="settings-row settings-expand-trigger"
+                        type="button"
+                        aria-expanded="false"
+                        aria-controls="privacyInlinePanel"
+                    >
+                        <span class="settings-row-lead">
+                            <span class="settings-row-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" focusable="false">
+                                    <rect x="5" y="11" width="14" height="10" rx="2"/>
+                                    <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                                </svg>
+                            </span>
+                            <span class="settings-row-copy">
+                                <span id="privacySettingTitle" class="settings-row-title">Private account</span>
+                            </span>
+                        </span>
+                    </button>
+
+                    <div id="privacyInlinePanel" class="settings-inline-panel" hidden>
+                        <p id="privacyLoadingStatus" class="settings-loading-note" role="status" aria-live="polite">Loading status…</p>
+
+                        <div id="privacyLoadError" class="settings-error-state" hidden>
+                            <p id="privacyLoadErrorText" role="alert"></p>
+                            <button id="retryPrivacyLoad" class="settings-retry-button" type="button">Try again</button>
+                        </div>
+
+                        <div id="privacyControlWrap" class="settings-inline-control settings-inline-privacy" hidden>
+                            <div class="settings-row-copy">
+                                <p>When enabled, other members cannot see your profile or workouts.</p>
+                                <p id="privacyStatusText" class="settings-current-status"></p>
+                            </div>
+                            <label class="settings-switch">
+                                <input id="privacyToggle" type="checkbox" role="switch" aria-labelledby="privacySettingTitle" disabled>
+                                <span class="settings-switch-track" aria-hidden="true"></span>
+                            </label>
+                        </div>
+                    </div>
+                </section>
+            </div>
         </section>
 
-        <section class="settings-row settings-row-smart-camera" aria-labelledby="strictAiSettingTitle">
-            <div class="settings-row-copy">
-                <h2 id="strictAiSettingTitle">Strict AI</h2>
-                <p>Recommended for proper count, if turned off it may forgive some improper reps.</p>
-            </div>
+        <section id="dangerZone" class="settings-group" aria-labelledby="accountGroupTitle" hidden>
+            <h2 id="accountGroupTitle" class="settings-group-title">Account</h2>
 
-            <label class="settings-switch">
-                <input id="strictAiToggle" type="checkbox" role="switch" aria-labelledby="strictAiSettingTitle">
-                <span class="settings-switch-track" aria-hidden="true"></span>
-            </label>
-        </section>
-
-        <section class="settings-row settings-row-smart-camera" aria-labelledby="frontViewSettingTitle">
-            <div class="settings-row-copy">
-                <h2 id="frontViewSettingTitle">Front View</h2>
-                <p>Not much reliable for pushups and plank,use only if you do by facing the camera</p>
+            <div class="settings-group-items">
+                <a id="deleteAccountButton" class="settings-row settings-row-link settings-delete-button" href="/settings/delete-account">
+                    <span class="settings-row-lead">
+                        <span class="settings-row-icon settings-row-icon-danger" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                                <path d="M3 6h18"/>
+                                <path d="M8 6V4h8v2"/>
+                                <path d="M6 6l1 14h10l1-14"/>
+                            </svg>
+                        </span>
+                        <span class="settings-row-copy">
+                            <span class="settings-row-title">Delete account</span>
+                        </span>
+                    </span>
+                    <span class="settings-delete-chevron" aria-hidden="true">&gt;</span>
+                </a>
             </div>
-            
-
-            <label class="settings-switch">
-                <input id="frontViewToggle" type="checkbox" role="switch" aria-labelledby="frontViewSettingTitle">
-                <span class="settings-switch-track" aria-hidden="true"></span>
-            </label>
-        </section>
-
-        <section class="settings-row settings-row-reminder" aria-labelledby="dailyReminderTitle" hidden>
-            <div class="settings-row-copy">
-                <h2 id="dailyReminderTitle">If not logged before 6PM </h2>
-            </div>
-            <select id="dailyReminderPreference" class="settings-select" aria-labelledby="dailyReminderTitle" disabled>
-                <option value="remind">Remind me</option>
-                <option value="dont-remind" selected>Don't remind me</option>
-            </select>
-        </section>
-         <section id="privacySettingRow" class="settings-row settings-row-smart-camera" aria-labelledby="privacySettingTitle" hidden>
-            <div class="settings-row-copy">
-                <h2 id="privacySettingTitle">Private account</h2>
-                <p>When enabled, other members cannot see your profile or workouts.</p>
-            </div>
-            <label class="settings-switch">
-                <input id="privacyToggle" type="checkbox" role="switch" aria-labelledby="privacySettingTitle" disabled>
-                <span class="settings-switch-track" aria-hidden="true"></span>
-            </label>
-        </section>
-        <section id="dangerZone" class="settings-danger-zone" hidden>
-            <button id="deleteAccountButton" class="settings-delete-button" type="button" style="color: #dc2626;">
-                Delete account
-            </button>
         </section>
     </main>
 

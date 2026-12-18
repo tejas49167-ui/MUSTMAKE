@@ -94,7 +94,8 @@
 
         return currentPage === target ||
             (target === "/today" &&
-                (currentPage === "/doit" || currentPage.startsWith("/exercises/")));
+                (currentPage === "/doit" || currentPage.startsWith("/exercises/"))) ||
+            (target === "/settings" && currentPage.startsWith("/settings/"));
     }
 
     function navLink(href, label, currentPage) {

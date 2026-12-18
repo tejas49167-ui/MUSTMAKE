@@ -1,13 +1,17 @@
 import {
+    DEFAULT_MAX_REVIEWED_VALUE
+} from "./exercise-limits.mjs";
+import {
     buildReviewedWorkoutPayload,
     isValidWorkoutWeight,
     saveReviewedWorkout
 } from "./workout-save-flow.js";
 
-const MAX_REVIEWED_VALUE = 150;
-
 function correctionErrorMessage(parsed, minimum, maximum, isPlank, isJumpCount) {
-    if (parsed < minimum) return "Cannot be zero.";
+    if (parsed === 0) return "Cannot be zero.";
+    if (parsed < minimum) {
+        return `${minimum}–${maximum}${isPlank ? " sec" : isJumpCount ? " jumps" : " reps"}.`;
+    }
     if (parsed > maximum) {
         return isPlank
             ? `1–${maximum} sec.`
@@ -21,6 +25,7 @@ export function createWorkoutReview({
     isPlank,
     isJumpCount,
     maxPlankDuration,
+    maxReviewedValue = DEFAULT_MAX_REVIEWED_VALUE,
     minWeight,
     maxWeight,
     weightStep,
@@ -140,7 +145,7 @@ export function createWorkoutReview({
         const value = correction.value.trim();
         const parsed = Number(value);
         const minimum = 1;
-        const maximum = isPlank ? maxPlankDuration : MAX_REVIEWED_VALUE;
+        const maximum = isPlank ? maxPlankDuration : maxReviewedValue;
 
         const valid =
             value !== "" &&
@@ -166,8 +171,9 @@ export function createWorkoutReview({
         const reviewedValue = validate();
         if (reviewedValue == null) return;
 
+        const rawWeight = weightInput ? weightInput.value.trim() : "";
         const weight = weightInput
-            ? Number(weightInput.value)
+            ? (rawWeight === "" ? NaN : Number(rawWeight))
             : null;
 
         if (

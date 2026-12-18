@@ -4,6 +4,7 @@ const { getUserSearchGrams } = require("../utils/user-search");
 const {
     MAX_SOCIAL_LINKS,
     MAX_SOCIAL_URL_LENGTH,
+    PROFILE_LIMITS,
     coerceSocialsInput,
     parseSocialUrl
 } = require("../utils/validation");
@@ -13,7 +14,9 @@ const userSchema = new mongoose.Schema(
         name: {
             type: String,
             required: true,
-            trim: true
+            trim: true,
+            minlength: PROFILE_LIMITS.NAME_MIN_LENGTH,
+            maxlength: PROFILE_LIMITS.NAME_MAX_LENGTH
         },
 
         username: {
@@ -21,7 +24,9 @@ const userSchema = new mongoose.Schema(
             unique: true,
             sparse: true,
             lowercase: true,
-            trim: true
+            trim: true,
+            minlength: PROFILE_LIMITS.USERNAME_MIN_LENGTH,
+            maxlength: PROFILE_LIMITS.USERNAME_MAX_LENGTH
         },
 
         searchGrams: {
@@ -35,7 +40,8 @@ const userSchema = new mongoose.Schema(
             required: true,
             unique: true,
             lowercase: true,
-            trim: true
+            trim: true,
+            maxlength: PROFILE_LIMITS.EMAIL_MAX_LENGTH
         },
 
         passwordHash: {
@@ -105,9 +111,15 @@ const userSchema = new mongoose.Schema(
 
         age: {
             type: Number,
-            min: 0,
-            max: 120,
+            min: PROFILE_LIMITS.AGE_MIN,
+            max: PROFILE_LIMITS.AGE_MAX,
             default: null,
+            validate: {
+                validator(value) {
+                    return value == null || Number.isInteger(value);
+                },
+                message: `Age must be a whole number between ${PROFILE_LIMITS.AGE_MIN} and ${PROFILE_LIMITS.AGE_MAX}.`
+            },
             get(value) {
                 if (value === null || value === undefined) return value;
 
@@ -127,11 +139,15 @@ const userSchema = new mongoose.Schema(
 
         height: {
             type: Number,
+            min: PROFILE_LIMITS.HEIGHT_MIN_CM,
+            max: PROFILE_LIMITS.HEIGHT_MAX_CM,
             default: null
         },
 
         weight: {
             type: Number,
+            min: PROFILE_LIMITS.WEIGHT_MIN_KG,
+            max: PROFILE_LIMITS.WEIGHT_MAX_KG,
             default: null
         },
 

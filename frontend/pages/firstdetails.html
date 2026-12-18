@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="/js/core/change-backend-url.js"></script>
+    <script src="/js/core/guard-deleted-account.js"></script>
     <link rel="icon" type="image/png" href="/assets/images/favicon.png">
     <title>Set Up Your Profile | MUSTMAKE</title>
     <link rel="stylesheet" href="/assets/css/style.css">
@@ -56,8 +57,8 @@
         type="number"
         id="age"
         name="age"
-        min="0"
-        max="120"
+        min="5"
+        max="122"
         step="1"
         inputmode="numeric"
         placeholder="e.g. 28"
@@ -71,12 +72,12 @@
                     <div class="metrics-grid">
                         <div class="setup-field">
                             <label for="height">Height </label>
-                            <input type="number" id="height" min="50" max="300" inputmode="decimal" placeholder="e.g. 175 cm">
+                            <input type="number" id="height" min="54" max="272" step="0.1" inputmode="decimal" placeholder="e.g. 175 cm">
                         </div>
 
                         <div class="setup-field">
                             <label for="weight">Weight </label>
-                            <input type="number" id="weight" min="20" max="500" step="0.1" inputmode="decimal" placeholder="e.g. 68 kg">
+                            <input type="number" id="weight" min="14" max="300" step="0.1" inputmode="decimal" placeholder="e.g. 68 kg">
                         </div>
                     </div>
 

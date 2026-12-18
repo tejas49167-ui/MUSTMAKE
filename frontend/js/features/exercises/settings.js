@@ -11,269 +11,452 @@ import {
     setFrontViewPreference
 } from "./camera-preference.js";
 
-const toggle = document.getElementById("cameraMirrorToggle");
-const smartCameraToggle = document.getElementById("smartCameraToggle");
-const exerciseSoundToggle = document.getElementById("exerciseSoundToggle");
-const strictAiToggle = document.getElementById("strictAiToggle");
-const frontViewToggle = document.getElementById("frontViewToggle");
-const dangerZone = document.getElementById("dangerZone");
-const deleteAccountButton = document.getElementById("deleteAccountButton");
-const dailyReminderRow = document.querySelector(".settings-row-reminder");
-const dailyReminderPreference = document.getElementById("dailyReminderPreference");
-const privacySettingRow = document.getElementById("privacySettingRow");
-const privacyToggle = document.getElementById("privacyToggle");
-const privacyConfirmOverlay = document.getElementById("privacyConfirmOverlay");
-const privacyConfirmMessage = document.getElementById("privacyConfirmMessage");
-const privacyConfirmButton = document.getElementById("privacyConfirmButton");
-
-let emailPreferences = null;
-let emailPreferencesSaving = false;
-let isPrivate = false;
-let pendingPrivacyValue = null;
-
-const signedInUser = window.MUSTMAKE.hasSignedInUser();
-dangerZone.hidden = !signedInUser;
-dailyReminderRow.hidden = !signedInUser;
-privacySettingRow.hidden = !signedInUser;
-
-toggle.checked = getCameraMirrorPreference();
-
-toggle.addEventListener("change", () => {
-    const saved = setCameraMirrorPreference(toggle.checked);
-
-    if (!saved) {
-        toggle.checked = getCameraMirrorPreference();
+const LOCAL_SWITCH_BINDINGS = [
+    {
+        id: "cameraMirrorToggle",
+        get: getCameraMirrorPreference,
+        set: setCameraMirrorPreference,
+        errorMessage: "Could not save camera preference."
+    },
+    {
+        id: "smartCameraToggle",
+        get: getSmartCameraModePreference,
+        set: setSmartCameraModePreference,
+        errorMessage: "Could not save smart camera preference."
+    },
+    {
+        id: "exerciseSoundToggle",
+        get: getExerciseSoundPreference,
+        set: setExerciseSoundPreference,
+        errorMessage: "Could not save exercise sound preference."
+    },
+    {
+        id: "strictAiToggle",
+        get: getStrictAiPreference,
+        set: setStrictAiPreference,
+        errorMessage: "Could not save Strict AI preference."
+    },
+    {
+        id: "frontViewToggle",
+        get: getFrontViewPreference,
+        set: setFrontViewPreference,
+        errorMessage: "Could not save Front View preference."
     }
+];
 
-    if (!saved) {
-        window.showToast("Could not save camera preference.", { type: "error" });
-    }
-});
+function bindLocalSwitch(doc, win, { id, get, set, errorMessage }) {
+    const input = doc.getElementById(id);
+    if (!input) return;
 
-smartCameraToggle.checked = getSmartCameraModePreference();
-
-smartCameraToggle.addEventListener("change", () => {
-    const saved = setSmartCameraModePreference(smartCameraToggle.checked);
-
-    if (!saved) {
-        smartCameraToggle.checked = getSmartCameraModePreference();
-    }
-
-    if (!saved) {
-        window.showToast("Could not save smart camera preference.", { type: "error" });
-    }
-});
-
-exerciseSoundToggle.checked = getExerciseSoundPreference();
-
-exerciseSoundToggle.addEventListener("change", () => {
-    const saved = setExerciseSoundPreference(exerciseSoundToggle.checked);
-
-    if (!saved) {
-        exerciseSoundToggle.checked = getExerciseSoundPreference();
-        window.showToast("Could not save exercise sound preference.", { type: "error" });
-    }
-});
-
-strictAiToggle.checked = getStrictAiPreference();
-
-strictAiToggle.addEventListener("change", () => {
-    const saved = setStrictAiPreference(strictAiToggle.checked);
-
-    if (!saved) {
-        strictAiToggle.checked = getStrictAiPreference();
-        window.showToast("Could not save Strict AI preference.", { type: "error" });
-    }
-});
-
-frontViewToggle.checked = getFrontViewPreference();
-
-frontViewToggle.addEventListener("change", () => {
-    const saved = setFrontViewPreference(frontViewToggle.checked);
-
-    if (!saved) {
-        frontViewToggle.checked = getFrontViewPreference();
-        window.showToast("Could not save Front View preference.", { type: "error" });
-    }
-});
-
-function updateEmailPreferencesUI() {
-    const loading = !emailPreferences;
-    const locked = loading || emailPreferencesSaving;
-
-    if (emailPreferences) {
-        const reminderEnabled = emailPreferences.enabled === true &&
-            emailPreferences.dailyExerciseReminder === true;
-        dailyReminderPreference.value = reminderEnabled ? "remind" : "dont-remind";
-    }
-
-    dailyReminderPreference.disabled = locked;
+    input.checked = get();
+    input.addEventListener("change", () => {
+        if (!set(input.checked)) {
+            input.checked = get();
+            win.showToast?.(errorMessage, { type: "error" });
+        }
+    });
 }
 
-async function requestJson(path, options = {}) {
-    const response = await fetch(`${window.backend_url}${path}`, options);
+async function requestJson(win, path, options = {}) {
+    const fetchFn = typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
+    const response = await fetchFn(`${win.backend_url}${path}`, options);
     const data = await response.json().catch(() => ({}));
+
+    if (response.status === 401) {
+        const error = new Error(data.message || "Authentication required.");
+        error.status = 401;
+        throw error;
+    }
+
     if (!response.ok) {
         const error = new Error(data.message || "Request failed.");
         error.status = response.status;
         throw error;
     }
+
     return data;
 }
 
-async function loadEmailPreferences() {
-    try {
-        const data = await requestJson("/api/settings/email-notifications");
-        emailPreferences = data.preferences;
-        updateEmailPreferencesUI();
-    } catch (error) {
-        emailPreferences = null;
-        updateEmailPreferencesUI();
-        dailyReminderPreference.disabled = true;
-        window.showToast(error.status === 401
-            ? "Sign in to manage email notifications."
-            : error.message, { type: "error" });
+function createExpandableSection({ trigger, panel, loadingStatus, errorState, errorText, content }) {
+    function setExpanded(open) {
+        if (panel) panel.hidden = !open;
+        trigger?.setAttribute?.("aria-expanded", String(open));
     }
+
+    return {
+        isOpen: () => Boolean(panel && !panel.hidden),
+        setExpanded,
+        showLoading() {
+            if (content) content.hidden = true;
+            if (errorState) errorState.hidden = true;
+            if (loadingStatus) loadingStatus.hidden = false;
+        },
+        showContent() {
+            if (loadingStatus) loadingStatus.hidden = true;
+            if (errorState) errorState.hidden = true;
+            if (content) content.hidden = false;
+        },
+        showError(message) {
+            if (content) content.hidden = true;
+            if (loadingStatus) loadingStatus.hidden = true;
+            if (errorText) errorText.textContent = message;
+            if (errorState) errorState.hidden = false;
+        }
+    };
 }
 
-async function loadPrivacySetting() {
-    try {
-        const data = await requestJson("/api/profile");
-        isPrivate = data.user?.isPrivate === true;
-        privacyToggle.checked = isPrivate;
-        privacyToggle.disabled = false;
-    } catch (error) {
-        window.showToast(error.status === 401
-            ? "Sign in to manage account privacy."
-            : error.message, { type: "error" });
+function setupInlineReminder(doc, win) {
+    const trigger = doc.getElementById("reminderExpandButton");
+    if (!trigger) return null;
+
+    const panel = doc.getElementById("reminderInlinePanel");
+    const loadingStatus = doc.getElementById("reminderLoadingStatus");
+    const errorState = doc.getElementById("reminderLoadError");
+    const errorText = doc.getElementById("reminderLoadErrorText");
+    const retryButton = doc.getElementById("retryReminderLoad");
+    const content = doc.getElementById("reminderControlWrap");
+    const actionButton = doc.getElementById("dailyReminderActionButton");
+    const statusText = doc.getElementById("reminderStatusText");
+
+    const section = createExpandableSection({
+        trigger,
+        panel,
+        loadingStatus,
+        errorState,
+        errorText,
+        content
+    });
+
+    let emailPreferences = null;
+    let saving = false;
+    let pendingLoad = null;
+
+    function isReminderEnabled() {
+        return Boolean(
+            emailPreferences &&
+            emailPreferences.enabled === true &&
+            emailPreferences.dailyExerciseReminder === true
+        );
     }
+
+    function syncReminderUI() {
+        const loading = !emailPreferences;
+        const locked = loading || saving;
+
+        if (emailPreferences) {
+            const reminderEnabled = isReminderEnabled();
+            if (statusText) {
+                statusText.textContent = reminderEnabled
+                    ? "Current status: Remind me"
+                    : "Current status: Don't remind me";
+            }
+            if (actionButton) {
+                actionButton.textContent = saving
+                    ? "Saving…"
+                    : (reminderEnabled ? "Don't remind me" : "Remind me");
+            }
+        }
+
+        if (actionButton) actionButton.disabled = locked;
+    }
+
+    function load() {
+        if (pendingLoad) return pendingLoad;
+
+        section.showLoading();
+        if (actionButton) {
+            actionButton.disabled = true;
+            actionButton.textContent = "";
+        }
+
+        pendingLoad = (async () => {
+            try {
+                const data = await requestJson(win, "/api/settings/email-notifications");
+                emailPreferences = data.preferences;
+                syncReminderUI();
+                section.showContent();
+            } catch (error) {
+                if (error.status === 401) {
+                    await win.MUSTMAKE?.logout?.();
+                    return;
+                }
+                emailPreferences = null;
+                const message = error.message || "Could not load reminder setting.";
+                section.showError(message);
+                if (section.isOpen()) {
+                    win.showToast?.(message, { type: "error" });
+                }
+            } finally {
+                pendingLoad = null;
+            }
+        })();
+
+        return pendingLoad;
+    }
+
+    async function savePreference(shouldRemind) {
+        if (!emailPreferences || saving) return;
+
+        const updatedPreferences = {
+            enabled: shouldRemind,
+            dailyExerciseReminder: shouldRemind
+        };
+        saving = true;
+        syncReminderUI();
+
+        try {
+            const data = await requestJson(win, "/api/settings/email-notifications", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updatedPreferences)
+            });
+            emailPreferences = data.preferences;
+            win.showToast?.("Reminder preference updated.", { type: "success" });
+        } catch (error) {
+            if (error.status === 401) {
+                await win.MUSTMAKE?.logout?.();
+                return;
+            }
+            win.showToast?.(error.message || "Could not save preferences.", { type: "error" });
+        } finally {
+            saving = false;
+            syncReminderUI();
+        }
+    }
+
+    trigger.addEventListener("click", () => {
+        const nextOpen = !section.isOpen();
+        section.setExpanded(nextOpen);
+        if (nextOpen && !emailPreferences && !pendingLoad) {
+            return load();
+        }
+        return undefined;
+    });
+
+    actionButton?.addEventListener("click", () => savePreference(!isReminderEnabled()));
+
+    retryButton?.addEventListener("click", () => load());
+
+    return {
+        load,
+        getReady: () => pendingLoad
+    };
 }
 
-function closePrivacyConfirmation() {
-    pendingPrivacyValue = null;
-    privacyConfirmOverlay.hidden = true;
-    privacyToggle.checked = isPrivate;
-    privacyToggle.focus();
-}
+function setupInlinePrivacy(doc, win) {
+    const trigger = doc.getElementById("privacyExpandButton");
+    if (!trigger) return null;
 
-privacyToggle.addEventListener("change", () => {
-    pendingPrivacyValue = privacyToggle.checked;
-    privacyToggle.checked = isPrivate;
-    privacyConfirmMessage.textContent = pendingPrivacyValue
-        ? "Other members will no longer be able to find your profile, view your workouts, or see your competition activity. Make your account private?"
-        : "Other authenticated members will be able to find your profile and view your workouts and competition activity. Make your account public?";
-    privacyConfirmOverlay.hidden = false;
-    privacyConfirmButton.focus();
-});
+    const panel = doc.getElementById("privacyInlinePanel");
+    const loadingStatus = doc.getElementById("privacyLoadingStatus");
+    const errorState = doc.getElementById("privacyLoadError");
+    const errorText = doc.getElementById("privacyLoadErrorText");
+    const retryButton = doc.getElementById("retryPrivacyLoad");
+    const content = doc.getElementById("privacyControlWrap");
+    const privacyToggle = doc.getElementById("privacyToggle");
+    const statusText = doc.getElementById("privacyStatusText");
+    const confirmOverlay = doc.getElementById("privacyConfirmOverlay");
+    const confirmMessage = doc.getElementById("privacyConfirmMessage");
+    const confirmButton = doc.getElementById("privacyConfirmButton");
 
-privacyConfirmOverlay.addEventListener("click", event => {
-    if (event.target === privacyConfirmOverlay) closePrivacyConfirmation();
-});
-document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !privacyConfirmOverlay.hidden) {
-        closePrivacyConfirmation();
+    const section = createExpandableSection({
+        trigger,
+        panel,
+        loadingStatus,
+        errorState,
+        errorText,
+        content
+    });
+
+    let isPrivate = null;
+    let pendingPrivacyValue = null;
+    let saving = false;
+    let pendingLoad = null;
+
+    function syncPrivacyUI() {
+        if (typeof isPrivate !== "boolean") return;
+        if (privacyToggle) {
+            privacyToggle.checked = isPrivate;
+            privacyToggle.disabled = saving;
+        }
+        if (statusText) {
+            statusText.textContent = isPrivate
+                ? "Current status: Private"
+                : "Current status: Public";
+        }
     }
-});
 
-privacyConfirmButton.addEventListener("click", async () => {
-    if (pendingPrivacyValue === null) return;
-    const nextValue = pendingPrivacyValue;
-    privacyConfirmButton.disabled = true;
-    const saveToast = window.showToast("Saving account privacy…", { type: "loading" });
-    try {
-        await requestJson("/api/settings/privacy", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ isPrivate: nextValue })
-        });
-        isPrivate = nextValue;
+    function closeConfirmation() {
+        if (saving) return;
         pendingPrivacyValue = null;
+        if (confirmOverlay) confirmOverlay.hidden = true;
+        if (privacyToggle && typeof isPrivate === "boolean") {
+            privacyToggle.checked = isPrivate;
+            privacyToggle.focus?.();
+        }
+    }
+
+    function load() {
+        if (pendingLoad) return pendingLoad;
+
+        section.showLoading();
+        if (privacyToggle) privacyToggle.disabled = true;
+
+        pendingLoad = (async () => {
+            try {
+                const data = await requestJson(win, "/api/profile");
+                isPrivate = data.user?.isPrivate === true;
+                syncPrivacyUI();
+                section.showContent();
+            } catch (error) {
+                if (error.status === 401) {
+                    await win.MUSTMAKE?.logout?.();
+                    return;
+                }
+                isPrivate = null;
+                const message = error.message || "Could not load privacy setting.";
+                section.showError(message);
+                if (section.isOpen()) {
+                    win.showToast?.(message, { type: "error" });
+                }
+            } finally {
+                pendingLoad = null;
+            }
+        })();
+
+        return pendingLoad;
+    }
+
+    trigger.addEventListener("click", () => {
+        const nextOpen = !section.isOpen();
+        section.setExpanded(nextOpen);
+        if (nextOpen && typeof isPrivate !== "boolean" && !pendingLoad) {
+            return load();
+        }
+        return undefined;
+    });
+
+    privacyToggle?.addEventListener("change", () => {
+        if (typeof isPrivate !== "boolean" || saving) return;
+        pendingPrivacyValue = privacyToggle.checked;
         privacyToggle.checked = isPrivate;
-        privacyConfirmOverlay.hidden = true;
-        privacyToggle.focus();
-        saveToast?.update("Account privacy updated.", { type: "success" });
-    } catch (error) {
-        closePrivacyConfirmation();
-        saveToast?.update(error.message || "Could not update account privacy.", { type: "error" });
-    } finally {
-        privacyConfirmButton.disabled = false;
-    }
-});
+        if (confirmMessage) {
+            confirmMessage.textContent = pendingPrivacyValue
+                ? "Other members will no longer be able to find your profile, view your workouts, or see your competition activity. Make your account private?"
+                : "Other authenticated members will be able to find your profile and view your workouts and competition activity. Make your account public?";
+        }
+        if (confirmOverlay) confirmOverlay.hidden = false;
+        confirmButton?.focus?.();
+    });
 
-async function saveEmailPreference(key, value) {
-    if (!emailPreferences || emailPreferencesSaving) return;
+    confirmOverlay?.addEventListener("click", event => {
+        if (event.target === confirmOverlay) closeConfirmation();
+    });
 
-    const previous = { ...emailPreferences };
-    const updatedPreferences = key === "enabled"
-        ? { enabled: value, dailyExerciseReminder: value }
-        : { [key]: value };
-    emailPreferences = { ...emailPreferences, ...updatedPreferences };
-    emailPreferencesSaving = true;
-    updateEmailPreferencesUI();
+    doc.addEventListener("keydown", event => {
+        if (event.key === "Escape" && confirmOverlay && !confirmOverlay.hidden) {
+            closeConfirmation();
+        }
+    });
 
-    try {
-        const data = await requestJson("/api/settings/email-notifications", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(updatedPreferences)
-        });
-        emailPreferences = data.preferences;
-    } catch (error) {
-        emailPreferences = previous;
-        window.showToast(error.message || "Could not save preferences.", { type: "error" });
-    } finally {
-        emailPreferencesSaving = false;
-        updateEmailPreferencesUI();
-    }
+    confirmButton?.addEventListener("click", async () => {
+        if (pendingPrivacyValue === null || saving) return;
+        const nextValue = pendingPrivacyValue;
+        saving = true;
+        confirmButton.disabled = true;
+        if (privacyToggle) privacyToggle.disabled = true;
+        const saveToast = win.showToast?.("Saving account privacy…", { type: "loading" });
+
+        try {
+            await requestJson(win, "/api/settings/privacy", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ isPrivate: nextValue })
+            });
+            isPrivate = nextValue;
+            pendingPrivacyValue = null;
+            if (confirmOverlay) confirmOverlay.hidden = true;
+            syncPrivacyUI();
+            privacyToggle?.focus?.();
+            saveToast?.update?.("Account privacy updated.", { type: "success" });
+        } catch (error) {
+            if (error.status === 401) {
+                saveToast?.dismiss?.();
+                await win.MUSTMAKE?.logout?.();
+                return;
+            }
+            saving = false;
+            closeConfirmation();
+            saveToast?.update?.(error.message || "Could not update account privacy.", { type: "error" });
+        } finally {
+            saving = false;
+            confirmButton.disabled = false;
+            if (privacyToggle && typeof isPrivate === "boolean") {
+                privacyToggle.disabled = false;
+            }
+        }
+    });
+
+    retryButton?.addEventListener("click", () => load());
+
+    return {
+        load,
+        getReady: () => pendingLoad
+    };
 }
 
-dailyReminderPreference.addEventListener("change", () => {
-    const shouldRemind = dailyReminderPreference.value === "remind";
-    saveEmailPreference("enabled", shouldRemind);
-});
+function syncSettingsAuthVisibility(doc, win) {
+    const notificationsPrivacyGroup = doc.getElementById("notificationsPrivacyGroup");
+    const dangerZone = doc.getElementById("dangerZone");
+    const signedIn = Boolean(win.MUSTMAKE?.hasSignedInUser?.());
 
-if (signedInUser) {
-    updateEmailPreferencesUI();
-    loadEmailPreferences();
-    loadPrivacySetting();
+    if (!signedIn && win.MUSTMAKE?.isAccountDeleted?.()) {
+        if (doc.documentElement) doc.documentElement.hidden = true;
+        win.location?.replace?.("/");
+        return false;
+    }
+
+    if (notificationsPrivacyGroup) notificationsPrivacyGroup.hidden = !signedIn;
+    if (dangerZone) dangerZone.hidden = !signedIn;
+
+    if (!signedIn) {
+        const confirmOverlay = doc.getElementById("privacyConfirmOverlay");
+        if (confirmOverlay) confirmOverlay.hidden = true;
+        for (const [panelId, buttonId] of [
+            ["reminderInlinePanel", "reminderExpandButton"],
+            ["privacyInlinePanel", "privacyExpandButton"]
+        ]) {
+            const panel = doc.getElementById(panelId);
+            const button = doc.getElementById(buttonId);
+            if (panel) panel.hidden = true;
+            button?.setAttribute?.("aria-expanded", "false");
+        }
+    }
+
+    return signedIn;
 }
 
-deleteAccountButton.addEventListener("click", async () => {
-    const confirmed = window.confirm(
-        "Delete your account permanently? This will also delete your profile, workouts, and competition links. This action cannot be undone."
-    );
-    if (!confirmed) return;
+export function initSettingsPage(doc = document, win = window) {
+    const signedIn = syncSettingsAuthVisibility(doc, win);
 
-    deleteAccountButton.disabled = true;
-    const deleteToast = window.showToast("Deleting account…", { type: "loading" });
+    win.addEventListener?.("pageshow", () => {
+        syncSettingsAuthVisibility(doc, win);
+    });
 
-    try {
-        const response = await fetch(`${window.backend_url}/api/account`, {
-            method: "DELETE"
-        });
-        const data = await response.json().catch(() => ({}));
-
-        if (response.status === 401) {
-            deleteToast?.dismiss();
-            window.clearPrivateCaches();
-            localStorage.removeItem("user");
-            window.location.replace("/");
-            return;
-        }
-        if (!response.ok) {
-            throw new Error(data.message || "Could not delete your account.");
-        }
-
-        window.clearPrivateCaches();
-        localStorage.removeItem("user");
-        deleteToast?.dismiss();
-        window.queueToast("Account deleted successfully.", "success");
-        window.setTimeout(() => window.location.replace("/"), 600);
-    } catch (error) {
-        console.error("Account deletion error:", error);
-        deleteToast?.update(error instanceof TypeError
-            ? "Could not reach the server. Please try again."
-            : error.message || "Could not delete your account.", { type: "error" });
-        deleteAccountButton.disabled = false;
+    for (const binding of LOCAL_SWITCH_BINDINGS) {
+        bindLocalSwitch(doc, win, binding);
     }
-});
+
+    if (!signedIn) {
+        return { reminder: null, privacy: null };
+    }
+
+    return {
+        reminder: setupInlineReminder(doc, win),
+        privacy: setupInlinePrivacy(doc, win)
+    };
+}
+
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+    initSettingsPage(document, window);
+}

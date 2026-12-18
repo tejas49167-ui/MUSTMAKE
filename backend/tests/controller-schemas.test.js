@@ -1,6 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
+const User = require("../models/User");
+const Workout = require("../models/Workout");
+const exercises = require("../config/exercises.json");
 const {
     parsePrivacyUpdate,
     parseProfileFields,
@@ -32,16 +35,39 @@ test("profile schemas reject malformed profile values and preserve normalized va
     );
     assertInvalid(
         parseProfileFields({ age: "12.5" }),
-        "Age must be a whole number between 0 and 120."
+        "Age must be a whole number between 5 and 122."
     );
     assertInvalid(
-        parseProfileFields({ height: 49.9 }),
-        "Height must be between 50 and 300 cm."
+        parseProfileFields({ age: 4 }),
+        "Age must be a whole number between 5 and 122."
     );
     assertInvalid(
-        parseProfileFields({ weight: "501" }),
-        "Weight must be between 20 and 500 kg."
+        parseProfileFields({ age: 123 }),
+        "Age must be a whole number between 5 and 122."
     );
+    assert.equal(parseProfileFields({ age: 5 }).valid, true);
+    assert.equal(parseProfileFields({ age: 122 }).valid, true);
+
+    assertInvalid(
+        parseProfileFields({ height: 53.9 }),
+        "Height must be between 54 and 272 cm."
+    );
+    assertInvalid(
+        parseProfileFields({ height: 272.1 }),
+        "Height must be between 54 and 272 cm."
+    );
+    assert.equal(parseProfileFields({ height: 54.6 }).valid, true);
+
+    assertInvalid(
+        parseProfileFields({ weight: "13.9" }),
+        "Weight must be between 14 and 300 kg."
+    );
+    assertInvalid(
+        parseProfileFields({ weight: "300.1" }),
+        "Weight must be between 14 and 300 kg."
+    );
+    assert.equal(parseProfileFields({ weight: 14.5 }).valid, true);
+    assert.equal(parseProfileFields({ weight: 300 }).valid, true);
     assertInvalid(
         parseProfileFields({ socials: "https://example.test" }),
         "Social links must be a list of URLs."
@@ -111,7 +137,23 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
     );
     assertInvalid(
         parseAddWorkout({ exercise: "Push-ups", reps: 0, sets: 1 }),
-        "Reps must be between 1 and 150, and sets between 1 and 10."
+        "Reps must be between 1 and 100, and sets between 1 and 10."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Push-ups", reps: 101, sets: 1 }),
+        "Reps must be between 1 and 100, and sets between 1 and 10."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Pull-ups", reps: 51, sets: 1 }),
+        "Reps must be between 1 and 50, and sets between 1 and 10."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Squats", reps: 201, sets: 1 }),
+        "Reps must be between 1 and 200, and sets between 1 and 10."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Jumping Jacks", reps: 301, sets: 1 }),
+        "Reps must be between 1 and 300, and sets between 1 and 10."
     );
     assertInvalid(
         parseAddWorkout({
@@ -120,7 +162,34 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
             sets: 2,
             weight: 1.2
         }),
-        "Weight must be between 0 and 60 kg in 0.5 kg increments."
+        "Weight must be between 0 and 50 kg in 0.5 kg increments."
+    );
+    assertInvalid(
+        parseAddWorkout({
+            exercise: "Lateral Raises",
+            reps: 12,
+            sets: 3,
+            weight: 31
+        }),
+        "Weight must be between 0 and 30 kg in 0.5 kg increments."
+    );
+    assertInvalid(
+        parseAddWorkout({
+            exercise: "Triceps Extension",
+            reps: 12,
+            sets: 9,
+            weight: 20
+        }),
+        "Reps must be between 1 and 60, and sets between 1 and 8."
+    );
+    assertInvalid(
+        parseAddWorkout({
+            exercise: "Shoulder Press",
+            reps: 51,
+            sets: 3,
+            weight: 60
+        }),
+        "Reps must be between 1 and 50, and sets between 1 and 8."
     );
     assertInvalid(
         parseAddWorkout({ exercise: "Plank", duration: 361 }),
@@ -128,11 +197,35 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
     );
     assertInvalid(
         parseAddWorkout({ exercise: "Running", amount: 1, duration: 0 }),
-        "Distance must be between 0.01 and 50 km, with a valid duration."
+        "Distance must be between 0.01 and 100 km and duration up to 720 minutes."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Running", amount: 10, duration: 60 }),
+        "Running speed cannot exceed 45 km/h for the entered distance and duration."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Walking", amount: 51, duration: 36000 }),
+        "Distance must be between 0.01 and 50 km and duration up to 720 minutes."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Cycling", amount: 251, duration: 36000 }),
+        "Distance must be between 0.01 and 250 km and duration up to 720 minutes."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Swimming", amount: 26, duration: 18000 }),
+        "Distance must be between 0.01 and 25 km and duration up to 480 minutes."
     );
     assertInvalid(
         parseAddWorkout({ exercise: "Skipping Rope", amount: 2.5 }),
-        "Enter a positive jump count and a valid duration."
+        "Jumps must be a whole number between 1 and 10000 and duration up to 120 minutes."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Skipping Rope", amount: 10001 }),
+        "Jumps must be a whole number between 1 and 10000 and duration up to 120 minutes."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Skipping Rope", amount: 600, duration: 60 }),
+        "Skipping Rope rate cannot exceed 8 jumps per second."
     );
 
     const parsed = parseAddWorkout({
@@ -260,4 +353,43 @@ test("email preference schema rejects unknown fields before invalid values", () 
         "dailyExerciseReminder must be a boolean."
     );
     assert.equal(parseEmailPreferences({ enabled: true }).valid, true);
+});
+
+test("User and Workout Mongoose models enforce scientifically verified bounds", async () => {
+    const validUser = new User({
+        name: "Athlete",
+        username: "athlete_1",
+        email: "athlete@example.test",
+        age: 25,
+        height: 175.5,
+        weight: 70.2
+    });
+    await validUser.validate();
+
+    const invalidUser = new User({
+        name: "Too Young",
+        email: "young@example.test",
+        age: 4,
+        height: 280,
+        weight: 305
+    });
+    await assert.rejects(invalidUser.validate());
+
+    for (const exercise of exercises) {
+        assert.ok(exercise.fields.length > 0, `${exercise.slug} should define fields`);
+        for (const field of exercise.fields) {
+            assert.ok(Number.isFinite(field.min), `${exercise.slug}.${field.name} needs finite min`);
+            assert.ok(Number.isFinite(field.max), `${exercise.slug}.${field.name} needs finite max`);
+            assert.ok(field.max >= field.min, `${exercise.slug}.${field.name} max >= min`);
+        }
+    }
+
+    const invalidWorkout = new Workout({
+        user: new mongoose.Types.ObjectId(),
+        exercise: "Running",
+        amount: 20000,
+        duration: 50000,
+        date: "2026-12-18"
+    });
+    await assert.rejects(invalidWorkout.validate());
 });

@@ -6,6 +6,7 @@ const { logFailure } = require("../utils/safe-log");
 const { frontend_url } = require("../config/urls");
 
 const APP_BASE_URL = process.env.APP_URL || frontend_url;
+const DEFAULT_OTP_FROM = "MUSTMAKE <auth@mustmake.site>";
 const FALLBACK_LOGO_URL = `${APP_BASE_URL}/assets/images/favicon.png`;
 const LOCAL_LOGO_PATH = path.resolve(
     __dirname,
@@ -50,6 +51,35 @@ function getResendConfig() {
     return { apiKey, from };
 }
 
+function extractEmailDomain(address) {
+    const trimmed = String(address || "").trim();
+    const angleMatch = trimmed.match(/<([^<>]+)>/);
+    const emailPart = (angleMatch ? angleMatch[1] : trimmed).trim();
+    const atIndex = emailPart.lastIndexOf("@");
+    return atIndex === -1 ? "" : emailPart.slice(atIndex + 1).toLowerCase();
+}
+
+function getOtpResendConfig() {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+        throw new Error("RESEND_API_KEY is required for Resend.");
+    }
+
+    const configuredFrom = process.env.EMAIL_FROM?.trim();
+    const domain = extractEmailDomain(configuredFrom);
+    const from = domain === "mustmake.site" || domain.endsWith(".mustmake.site")
+        ? configuredFrom
+        : DEFAULT_OTP_FROM;
+
+    return { apiKey, from };
+}
+
+function sanitizeOtpCode(otp) {
+    const raw = String(otp ?? "").trim();
+    const digitsOnly = raw.replace(/[\s-]+/g, "");
+    return /^\d+$/.test(digitsOnly) ? digitsOnly : raw;
+}
+
 function formatFriendlyDate(localDate) {
     const [year, month, day] = localDate.split("-").map(Number);
     const date = new Date(year, month - 1, day);
@@ -92,9 +122,21 @@ async function sendOTPEmail(email, otp, purpose) {
             ? "create your MUSTMAKE account"
             : "sign in to your MUSTMAKE account";
 
-    const safeOtp = escapeHtml(String(otp).trim());
-    const safeExpiry = escapeHtml(OTP_EXPIRY_MINUTES);
+    const cleanOtp = sanitizeOtpCode(otp);
+    const safeOtp = escapeHtml(cleanOtp);
+    const expiryMinutes = Number(OTP_EXPIRY_MINUTES) || 5;
+    const expiryLabel = `${expiryMinutes} ${expiryMinutes === 1 ? "minute" : "minutes"}`;
+    const safeExpiryLabel = escapeHtml(expiryLabel);
     const logo = getLogoConfig();
+    const subject = `MUSTMAKE verification code: ${cleanOtp}`;
+    const text = [
+        `Your one-time verification code for MUSTMAKE is: ${cleanOtp}`,
+        "",
+        `Use this code to ${action}.`,
+        `This code expires in ${expiryLabel}.`,
+        "",
+        "If you did not request this code, you can safely ignore this email."
+    ].join("\n");
 
     const html = `<!doctype html>
 <html lang="en" style="color-scheme:dark;">
@@ -103,53 +145,63 @@ async function sendOTPEmail(email, otp, purpose) {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="supported-color-schemes" content="dark">
+  <title>MUSTMAKE verification code</title>
 </head>
-<body style="margin:0;padding:0;background-color:#000000;background-image:linear-gradient(#000000,#000000);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#ffffff;-webkit-font-smoothing:antialiased;">
-  <div style="max-width:420px;margin:0 auto;padding:36px 24px;background-color:#000000;background-image:linear-gradient(#000000,#000000);">
-    
-    <!-- Big Brand Header -->
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px;">
-      <tr>
-        <td style="vertical-align:middle;padding-right:14px;">
-          <img src="${logo.src}" alt="MUSTMAKE" width="56" height="56" style="display:block;width:56px;height:56px;border-radius:12px;border:0;">
-        </td>
-        <td style="vertical-align:middle;">
-          <span style="display:block;color:#ffffff;font-size:18px;font-weight:800;letter-spacing:3.5px;line-height:1;text-transform:uppercase;">MUSTMAKE</span>
-        </td>
-      </tr>
-    </table>
+<body style="margin:0;padding:0;background-color:#000000;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#ffffff;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#000000;">
+    <tr>
+      <td align="center" style="padding:32px 16px;background-color:#000000;">
+        <table role="presentation" width="440" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:440px;background-color:#000000;border:1px solid #262626;">
+          <tr>
+            <td style="padding:32px 24px;background-color:#000000;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">
+                <tr>
+                  <td style="vertical-align:middle;padding-right:10px;">
+                    <img src="${logo.src}" alt="MUSTMAKE" width="28" height="28" style="display:block;width:28px;height:28px;border:0;">
+                  </td>
+                  <td style="vertical-align:middle;">
+                    <span style="display:block;color:#ffffff;font-size:15px;font-weight:700;letter-spacing:3px;line-height:1;text-transform:uppercase;">MUSTMAKE</span>
+                  </td>
+                </tr>
+              </table>
 
-    <!-- Title & Description -->
-    <h1 style="margin:0 0 10px;font-size:24px;font-weight:700;letter-spacing:-0.4px;line-height:1.25;color:#ffffff;">Verification Code</h1>
-    <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#a1a1aa;">
-      Use the verification code below to ${action}:
-    </p>
+              <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#a3a3a3;">
+                Use the code below to ${action}.
+              </p>
 
-    <!-- Single Contiguous 6-Digit Code Block (One-Tap Select & Copy) -->
-    <div style="margin:0 0 28px;padding:24px 16px;background-color:#141417;background-image:linear-gradient(#141417,#141417);border-radius:12px;text-align:center;">
-      <span style="display:inline-block;padding-left:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:36px;font-weight:700;letter-spacing:12px;color:#ffffff;-webkit-user-select:all;user-select:all;cursor:pointer;">${safeOtp}</span>
-    </div>
+              <p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#ffffff;font-weight:500;">
+                Your one-time verification code:
+              </p>
 
-    <!-- Expiry & Security Note -->
-    <p style="margin:0 0 24px;font-size:13px;line-height:1.5;color:#71717a;">
-      This code expires in <strong style="color:#ffffff;font-weight:600;">${safeExpiry} minutes</strong>.
-    </p>
+              <div style="margin:0 0 24px;padding:18px 16px;background-color:#000000;border:1px solid #262626;text-align:center;">
+                <span style="display:inline-block;padding-left:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:32px;font-weight:700;letter-spacing:8px;line-height:1.2;color:#ffffff;">${safeOtp}</span>
+              </div>
 
-    <p style="margin:0;font-size:12px;line-height:1.6;color:#52525b;">
-      If you did not request this code, you can safely ignore this email.
-    </p>
-  </div>
+              <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#a3a3a3;">
+                This code expires in <strong style="color:#ffffff;font-weight:600;">${safeExpiryLabel}</strong>.
+              </p>
+
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#737373;">
+                If you did not request this code, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 
     const provider = getEmailProvider();
     if (provider === "resend") {
-        const { apiKey, from } = getResendConfig();
+        const { apiKey, from } = getOtpResendConfig();
 
         const payload = {
             from,
             to: email,
-            subject: "Your MUSTMAKE verification code",
+            subject,
+            text,
             html
         };
 
@@ -202,7 +254,8 @@ async function sendOTPEmail(email, otp, purpose) {
     const mailOptions = {
         from: process.env.GMAIL_USER,
         to: email,
-        subject: "Your MUSTMAKE verification code",
+        subject,
+        text,
         html
     };
 

@@ -1,4 +1,8 @@
-const { isPlainObject, parseWorkoutNumber } = require("../utils/validation");
+const {
+    isAlignedToStep,
+    isPlainObject,
+    parseWorkoutNumber
+} = require("../utils/validation");
 const exercises = require("../config/exercises.json");
 
 const exercisesByName = new Map(
@@ -9,10 +13,23 @@ function invalid(message) {
     return { valid: false, status: 400, message };
 }
 
-function parseOptionalDuration(duration) {
+function parseOptionalDuration(duration, maxDurationSeconds = Infinity) {
     return duration == null || duration === ""
         ? { valid: true, value: null }
-        : parseWorkoutNumber(duration, { integer: true, min: 1 });
+        : parseWorkoutNumber(duration, {
+              integer: true,
+              min: 1,
+              max: maxDurationSeconds
+          });
+}
+
+function getMaxDurationSeconds(config) {
+    const durationMinutesField = config.fields?.find(
+        field => field.name === "durationMinutes"
+    );
+    return durationMinutesField?.max != null
+        ? Math.round(durationMinutesField.max * 60)
+        : Infinity;
 }
 
 function isValidDateString(value) {
@@ -81,7 +98,7 @@ function parseWorkoutFields(exercise, rawValues) {
 
             if (
                 !parsedWeight.valid ||
-                !Number.isInteger((parsedWeight.value - minWeight) / weightStep)
+                !isAlignedToStep(parsedWeight.value, minWeight, weightStep)
             ) {
                 return invalid(
                     `Weight must be between ${minWeight} and ${maxWeight} kg in ${weightStep} kg increments.`
@@ -94,7 +111,7 @@ function parseWorkoutFields(exercise, rawValues) {
             field => field.name === "duration"
         );
         const minDuration = durationField?.min ?? 1;
-        const maxDuration = durationField?.max ?? 900;
+        const maxDuration = durationField?.max ?? 360;
         const parsedDuration = parseWorkoutNumber(duration, {
             integer: true,
             min: minDuration,
@@ -111,30 +128,76 @@ function parseWorkoutFields(exercise, rawValues) {
         const distanceField = config.fields?.find(
             field => field.name === "amount"
         );
+        const durationMinutesField = config.fields?.find(
+            field => field.name === "durationMinutes"
+        );
+        const maxDurationSeconds = getMaxDurationSeconds(config);
         const parsedDistance = parseWorkoutNumber(amount, {
             min: distanceField?.min,
             max: distanceField?.max
         });
-        const parsedDuration = parseOptionalDuration(duration);
+        const parsedDuration = parseOptionalDuration(duration, maxDurationSeconds);
 
         if (!parsedDistance.valid || !parsedDuration.valid) {
+            const durationLimitText = durationMinutesField?.max != null
+                ? ` and duration up to ${durationMinutesField.max} minutes`
+                : "";
             return invalid(
-                `Distance must be between ${distanceField?.min} and ${distanceField?.max} km, with a valid duration.`
+                `Distance must be between ${distanceField?.min} and ${distanceField?.max} km${durationLimitText}.`
             );
         }
+
+        if (
+            parsedDuration.value != null &&
+            Number.isFinite(config.maxSpeedKmh)
+        ) {
+            const speedKmh = parsedDistance.value / (parsedDuration.value / 3600);
+            if (speedKmh > config.maxSpeedKmh) {
+                return invalid(
+                    `${exercise} speed cannot exceed ${config.maxSpeedKmh} km/h for the entered distance and duration.`
+                );
+            }
+        }
+
         workoutValues.amount = parsedDistance.value;
         workoutValues.duration = parsedDuration.value;
         workoutValues.unit = "km";
     } else if (manualType === "jumps-duration") {
+        const jumpsField = config.fields?.find(field => field.name === "amount");
+        const durationMinutesField = config.fields?.find(
+            field => field.name === "durationMinutes"
+        );
+        const minJumps = jumpsField?.min ?? 1;
+        const maxJumps = jumpsField?.max ?? 10000;
+        const maxDurationSeconds = getMaxDurationSeconds(config);
         const parsedJumps = parseWorkoutNumber(amount, {
             integer: true,
-            min: 1
+            min: minJumps,
+            max: maxJumps
         });
-        const parsedDuration = parseOptionalDuration(duration);
+        const parsedDuration = parseOptionalDuration(duration, maxDurationSeconds);
 
         if (!parsedJumps.valid || !parsedDuration.valid) {
-            return invalid("Enter a positive jump count and a valid duration.");
+            const durationLimitText = durationMinutesField?.max != null
+                ? ` and duration up to ${durationMinutesField.max} minutes`
+                : "";
+            return invalid(
+                `Jumps must be a whole number between ${minJumps} and ${maxJumps}${durationLimitText}.`
+            );
         }
+
+        if (
+            parsedDuration.value != null &&
+            Number.isFinite(config.maxRatePerSecond)
+        ) {
+            const ratePerSecond = parsedJumps.value / parsedDuration.value;
+            if (ratePerSecond > config.maxRatePerSecond) {
+                return invalid(
+                    `${exercise} rate cannot exceed ${config.maxRatePerSecond} jumps per second.`
+                );
+            }
+        }
+
         workoutValues.amount = parsedJumps.value;
         workoutValues.duration = parsedDuration.value;
         workoutValues.unit = "jumps";
@@ -161,7 +224,7 @@ function parseAddWorkout(body) {
         ...parsed,
         date:
             typeof body.date === "string" &&
-            /^\d{4}-\d{2}-\d{2}$/.test(body.date.trim())
+            isValidDateString(body.date)
                 ? body.date.trim()
                 : null
     };

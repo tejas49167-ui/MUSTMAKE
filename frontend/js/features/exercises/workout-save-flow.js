@@ -1,8 +1,10 @@
+import { isAlignedToStep } from "./exercise-limits.mjs";
+
 export function isValidWorkoutWeight(weight, min, max, step) {
     return Number.isFinite(weight) &&
         weight >= min &&
         weight <= max &&
-        Number.isInteger((weight - min) / step);
+        isAlignedToStep(weight, min, step);
 }
 
 export function buildReviewedWorkoutPayload({

@@ -134,10 +134,137 @@ function bindWorkoutActions(container) {
     });
 }
 
+const FALLBACK_EXERCISE_CONFIGS = Object.freeze({
+    "Push-ups": {
+        name: "Push-ups",
+        manualType: "sets-reps",
+        fields: [
+            { name: "reps", label: "Reps", min: 1, max: 100, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
+        ]
+    },
+    "Pull-ups": {
+        name: "Pull-ups",
+        manualType: "sets-reps",
+        fields: [
+            { name: "reps", label: "Reps", min: 1, max: 50, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
+        ]
+    },
+    "Squats": {
+        name: "Squats",
+        manualType: "sets-reps",
+        fields: [
+            { name: "reps", label: "Reps", min: 1, max: 200, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
+        ]
+    },
+    "Plank": {
+        name: "Plank",
+        manualType: "duration",
+        fields: [
+            { name: "duration", label: "Duration (seconds)", min: 1, max: 360, step: 1 }
+        ]
+    },
+    "Jumping Jacks": {
+        name: "Jumping Jacks",
+        manualType: "sets-reps",
+        fields: [
+            { name: "reps", label: "Reps", min: 1, max: 300, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
+        ]
+    },
+    "Skipping Rope": {
+        name: "Skipping Rope",
+        manualType: "jumps-duration",
+        maxRatePerSecond: 8,
+        fields: [
+            { name: "amount", label: "Jumps", min: 1, max: 10000, step: 1 },
+            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 120, step: 0.1 }
+        ]
+    },
+    "Running": {
+        name: "Running",
+        manualType: "distance-duration",
+        maxSpeedKmh: 45,
+        fields: [
+            { name: "amount", label: "Distance (km)", min: 0.01, max: 100, step: 0.01 },
+            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
+        ]
+    },
+    "Walking": {
+        name: "Walking",
+        manualType: "distance-duration",
+        maxSpeedKmh: 20,
+        fields: [
+            { name: "amount", label: "Distance (km)", min: 0.01, max: 50, step: 0.01 },
+            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
+        ]
+    },
+    "Cycling": {
+        name: "Cycling",
+        manualType: "distance-duration",
+        maxSpeedKmh: 130,
+        fields: [
+            { name: "amount", label: "Distance (km)", min: 0.01, max: 250, step: 0.01 },
+            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
+        ]
+    },
+    "Swimming": {
+        name: "Swimming",
+        manualType: "distance-duration",
+        maxSpeedKmh: 15,
+        fields: [
+            { name: "amount", label: "Distance (km)", min: 0.01, max: 25, step: 0.01 },
+            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 480, step: 0.1 }
+        ]
+    },
+    "Biceps Curls": {
+        name: "Biceps Curls",
+        manualType: "weighted-sets-reps",
+        fields: [
+            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 50, step: 0.5 },
+            { name: "reps", label: "Reps", min: 1, max: 60, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
+        ]
+    },
+    "Shoulder Press": {
+        name: "Shoulder Press",
+        manualType: "weighted-sets-reps",
+        fields: [
+            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 60, step: 0.5 },
+            { name: "reps", label: "Reps", min: 1, max: 50, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
+        ]
+    },
+    "Lateral Raises": {
+        name: "Lateral Raises",
+        manualType: "weighted-sets-reps",
+        fields: [
+            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 30, step: 0.5 },
+            { name: "reps", label: "Reps", min: 1, max: 50, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
+        ]
+    },
+    "Triceps Extension": {
+        name: "Triceps Extension",
+        manualType: "weighted-sets-reps",
+        fields: [
+            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 40, step: 0.5 },
+            { name: "reps", label: "Reps", min: 1, max: 60, step: 1 },
+            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
+        ]
+    }
+});
+
 function inferExerciseConfig(workout) {
+    if (FALLBACK_EXERCISE_CONFIGS[workout.exercise]) {
+        return FALLBACK_EXERCISE_CONFIGS[workout.exercise];
+    }
+
     if (workout.reps != null && workout.sets != null) {
         const fields = [
-            { name: "reps", label: "Reps", min: 1, max: 150, step: 1 },
+            { name: "reps", label: "Reps", min: 1, max: 100, step: 1 },
             { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
         ];
         if (workout.weight != null) {
@@ -157,9 +284,10 @@ function inferExerciseConfig(workout) {
         return {
             name: workout.exercise,
             manualType: "jumps-duration",
+            maxRatePerSecond: 8,
             fields: [
-                { name: "amount", label: "Jumps", min: 1, step: 1 },
-                { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, step: 0.1 }
+                { name: "amount", label: "Jumps", min: 1, max: 10000, step: 1 },
+                { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 120, step: 0.1 }
             ]
         };
     }
@@ -169,8 +297,8 @@ function inferExerciseConfig(workout) {
             name: workout.exercise,
             manualType: "distance-duration",
             fields: [
-                { name: "amount", label: "Distance (km)", min: 0.01, max: 50, step: 0.01 },
-                { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, step: 0.1 }
+                { name: "amount", label: "Distance (km)", min: 0.01, max: 100, step: 0.01 },
+                { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
             ]
         };
     }
@@ -365,6 +493,12 @@ function ensureEditDialog() {
     return state;
 }
 
+function isAlignedToStep(value, min, step) {
+    if (!Number.isFinite(step) || step <= 0) return true;
+    const steps = (value - min) / step;
+    return Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12;
+}
+
 function buildEditPayload(config, form) {
     const manualType = config.manualType;
     const payload = { exercise: config.name };
@@ -375,7 +509,7 @@ function buildEditPayload(config, form) {
         const repsField = config.fields?.find(field => field.name === "reps");
         const setsField = config.fields?.find(field => field.name === "sets");
         const minReps = repsField?.min ?? 1;
-        const maxReps = repsField?.max ?? 150;
+        const maxReps = repsField?.max ?? 100;
         const minSets = setsField?.min ?? 1;
         const maxSets = setsField?.max ?? 10;
 
@@ -411,7 +545,7 @@ function buildEditPayload(config, form) {
                 !Number.isFinite(weight) ||
                 weight < minWeight ||
                 weight > maxWeight ||
-                !Number.isInteger((weight - minWeight) / stepWeight)
+                !isAlignedToStep(weight, minWeight, stepWeight)
             ) {
                 return {
                     valid: false,
@@ -446,8 +580,11 @@ function buildEditPayload(config, form) {
         const amountInput = form.elements.namedItem("amount");
         const durationInput = form.elements.namedItem("durationMinutes");
         const distanceField = config.fields?.find(field => field.name === "amount");
+        const durationField = config.fields?.find(field => field.name === "durationMinutes");
         const minDistance = distanceField?.min ?? 0.01;
-        const maxDistance = distanceField?.max ?? 50;
+        const maxDistance = distanceField?.max ?? 100;
+        const maxDurationMinutes = durationField?.max ?? 720;
+        const maxDurationSeconds = Math.round(maxDurationMinutes * 60);
         const rawAmount = amountInput?.value?.trim();
         const amount = rawAmount === "" ? NaN : Number(rawAmount);
 
@@ -464,12 +601,28 @@ function buildEditPayload(config, form) {
         if (rawDurationMinutes !== "") {
             const minutes = Number(rawDurationMinutes);
             const seconds = Math.round(minutes * 60);
-            if (!Number.isFinite(minutes) || minutes <= 0 || !Number.isSafeInteger(seconds) || seconds < 1) {
+            if (
+                !Number.isFinite(minutes) ||
+                minutes <= 0 ||
+                !Number.isSafeInteger(seconds) ||
+                seconds < 1 ||
+                seconds > maxDurationSeconds
+            ) {
                 return {
                     valid: false,
-                    message: "Enter a valid duration in minutes, or leave it blank.",
+                    message: `Duration must be up to ${maxDurationMinutes} minutes, or leave it blank.`,
                     focusElement: durationInput
                 };
+            }
+            if (Number.isFinite(config.maxSpeedKmh)) {
+                const speedKmh = amount / (seconds / 3600);
+                if (speedKmh > config.maxSpeedKmh) {
+                    return {
+                        valid: false,
+                        message: `${config.name} speed cannot exceed ${config.maxSpeedKmh} km/h for the entered distance and duration.`,
+                        focusElement: durationInput
+                    };
+                }
             }
             duration = seconds;
         }
@@ -483,12 +636,18 @@ function buildEditPayload(config, form) {
     if (manualType === "jumps-duration") {
         const amountInput = form.elements.namedItem("amount");
         const durationInput = form.elements.namedItem("durationMinutes");
+        const jumpsField = config.fields?.find(field => field.name === "amount");
+        const durationField = config.fields?.find(field => field.name === "durationMinutes");
+        const minJumps = jumpsField?.min ?? 1;
+        const maxJumps = jumpsField?.max ?? 10000;
+        const maxDurationMinutes = durationField?.max ?? 120;
+        const maxDurationSeconds = Math.round(maxDurationMinutes * 60);
         const jumps = Number(amountInput?.value?.trim());
 
-        if (!Number.isSafeInteger(jumps) || jumps < 1) {
+        if (!Number.isSafeInteger(jumps) || jumps < minJumps || jumps > maxJumps) {
             return {
                 valid: false,
-                message: "Jumps must be a whole number of at least 1.",
+                message: `Jumps must be a whole number between ${minJumps} and ${maxJumps}.`,
                 focusElement: amountInput
             };
         }
@@ -498,12 +657,28 @@ function buildEditPayload(config, form) {
         if (rawDurationMinutes !== "") {
             const minutes = Number(rawDurationMinutes);
             const seconds = Math.round(minutes * 60);
-            if (!Number.isFinite(minutes) || minutes <= 0 || !Number.isSafeInteger(seconds) || seconds < 1) {
+            if (
+                !Number.isFinite(minutes) ||
+                minutes <= 0 ||
+                !Number.isSafeInteger(seconds) ||
+                seconds < 1 ||
+                seconds > maxDurationSeconds
+            ) {
                 return {
                     valid: false,
-                    message: "Enter a valid duration in minutes, or leave it blank.",
+                    message: `Duration must be up to ${maxDurationMinutes} minutes, or leave it blank.`,
                     focusElement: durationInput
                 };
+            }
+            if (Number.isFinite(config.maxRatePerSecond)) {
+                const rate = jumps / seconds;
+                if (rate > config.maxRatePerSecond) {
+                    return {
+                        valid: false,
+                        message: `${config.name} rate cannot exceed ${config.maxRatePerSecond} jumps per second.`,
+                        focusElement: durationInput
+                    };
+                }
             }
             duration = seconds;
         }
@@ -772,7 +947,7 @@ function openDeleteWorkoutDialog(workout, row, container, trigger) {
         state.messageElement.textContent =
             `Delete ${summary} `;
     } else {
-        state.messageElement.textContent = `Delete ${summary}? This cannot be undone.`;
+        state.messageElement.textContent = `Delete ${summary}?`;
     }
     state.errorElement.hidden = true;
     state.errorElement.textContent = "";

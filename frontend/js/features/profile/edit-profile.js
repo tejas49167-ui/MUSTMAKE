@@ -14,6 +14,17 @@ const submitButton = profileForm?.querySelector('button[type="submit"]');
 const isFirstSetupPage =
     document.body.id === "firstSetupPage" || Boolean(consentInput);
 const maxSocialLinks = 10;
+const PROFILE_LIMITS = {
+    nameMin: 1,
+    nameMax: 100,
+    ageMin: 5,
+    ageMax: 122,
+    heightMin: 54,
+    heightMax: 272,
+    weightMin: 14,
+    weightMax: 300,
+    socialUrlMaxLength: 500
+};
 const pendingSignup = sessionStorage.getItem("pendingSignup") === "true";
 let profileLoaded = pendingSignup;
 let profileSaving = false;
@@ -68,6 +79,7 @@ function addSocialLink(url = "") {
     const urlInput = document.createElement("input");
     urlInput.type = "url";
     urlInput.name = "socialUrl[]";
+    urlInput.maxLength = PROFILE_LIMITS.socialUrlMaxLength;
     urlInput.placeholder = "https://example.com/you";
     urlInput.value = url;
     urlInput.setAttribute("aria-label", "Social link URL");
@@ -183,8 +195,43 @@ profileForm.addEventListener("submit", async event => {
 
     try {
         const name = nameInput?.value.trim();
-        if (nameInput && (!name || name.length > 100)) {
-            throw new Error("Please enter a name between 1 and 100 characters.");
+        if (
+            nameInput &&
+            (!name || name.length < PROFILE_LIMITS.nameMin || name.length > PROFILE_LIMITS.nameMax)
+        ) {
+            throw new Error(
+                `Please enter a name between ${PROFILE_LIMITS.nameMin} and ${PROFILE_LIMITS.nameMax} characters.`
+            );
+        }
+
+        const rawAge = String(ageInput.value ?? "").trim();
+        if (rawAge !== "") {
+            const age = Number(rawAge);
+            if (!Number.isInteger(age) || age < PROFILE_LIMITS.ageMin || age > PROFILE_LIMITS.ageMax) {
+                throw new Error(
+                    `Age must be a whole number between ${PROFILE_LIMITS.ageMin} and ${PROFILE_LIMITS.ageMax}.`
+                );
+            }
+        }
+
+        const rawHeight = heightInput ? String(heightInput.value ?? "").trim() : "";
+        if (rawHeight !== "") {
+            const height = Number(rawHeight);
+            if (!Number.isFinite(height) || height < PROFILE_LIMITS.heightMin || height > PROFILE_LIMITS.heightMax) {
+                throw new Error(
+                    `Height must be between ${PROFILE_LIMITS.heightMin} and ${PROFILE_LIMITS.heightMax} cm.`
+                );
+            }
+        }
+
+        const rawWeight = weightInput ? String(weightInput.value ?? "").trim() : "";
+        if (rawWeight !== "") {
+            const weight = Number(rawWeight);
+            if (!Number.isFinite(weight) || weight < PROFILE_LIMITS.weightMin || weight > PROFILE_LIMITS.weightMax) {
+                throw new Error(
+                    `Weight must be between ${PROFILE_LIMITS.weightMin} and ${PROFILE_LIMITS.weightMax} kg.`
+                );
+            }
         }
 
         const payload = {

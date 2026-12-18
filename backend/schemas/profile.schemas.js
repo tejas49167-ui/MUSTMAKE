@@ -1,5 +1,6 @@
 const {
     MAX_SOCIAL_LINKS,
+    PROFILE_LIMITS,
     coerceSocialsInput,
     isPlainObject,
     parseSocialUrl
@@ -23,10 +24,12 @@ function parseProfileFields(body, { requireName = false } = {}) {
     if (name !== undefined) {
         if (
             typeof name !== "string" ||
-            !name.trim() ||
-            name.trim().length > 100
+            name.trim().length < PROFILE_LIMITS.NAME_MIN_LENGTH ||
+            name.trim().length > PROFILE_LIMITS.NAME_MAX_LENGTH
         ) {
-            return invalid("Please enter a name between 1 and 100 characters.");
+            return invalid(
+                `Please enter a name between ${PROFILE_LIMITS.NAME_MIN_LENGTH} and ${PROFILE_LIMITS.NAME_MAX_LENGTH} characters.`
+            );
         }
         normalizedName = name.trim();
     }
@@ -39,15 +42,19 @@ function parseProfileFields(body, { requireName = false } = {}) {
             (typeof age !== "number" && typeof age !== "string") ||
             (typeof age === "string" && age.trim() === "")
         ) {
-            return invalid("Age must be a whole number between 0 and 120.");
+            return invalid(
+                `Age must be a whole number between ${PROFILE_LIMITS.AGE_MIN} and ${PROFILE_LIMITS.AGE_MAX}.`
+            );
         } else {
             const numericAge = Number(age);
             if (
                 !Number.isInteger(numericAge) ||
-                numericAge < 0 ||
-                numericAge > 120
+                numericAge < PROFILE_LIMITS.AGE_MIN ||
+                numericAge > PROFILE_LIMITS.AGE_MAX
             ) {
-                return invalid("Age must be a whole number between 0 and 120.");
+                return invalid(
+                    `Age must be a whole number between ${PROFILE_LIMITS.AGE_MIN} and ${PROFILE_LIMITS.AGE_MAX}.`
+                );
             }
             normalizedAge = numericAge;
         }
@@ -55,7 +62,10 @@ function parseProfileFields(body, { requireName = false } = {}) {
 
     function profileMetric(value, min, max) {
         if (value === "" || value === null) return { valid: true, value: null };
-        if (typeof value !== "number" && typeof value !== "string") {
+        if (
+            (typeof value !== "number" && typeof value !== "string") ||
+            (typeof value === "string" && value.trim() === "")
+        ) {
             return { valid: false, value: null };
         }
         const number = Number(value);
@@ -66,14 +76,22 @@ function parseProfileFields(body, { requireName = false } = {}) {
     }
 
     const normalizedHeight =
-        height === undefined ? null : profileMetric(height, 50, 300);
+        height === undefined
+            ? null
+            : profileMetric(height, PROFILE_LIMITS.HEIGHT_MIN_CM, PROFILE_LIMITS.HEIGHT_MAX_CM);
     const normalizedWeight =
-        weight === undefined ? null : profileMetric(weight, 20, 500);
+        weight === undefined
+            ? null
+            : profileMetric(weight, PROFILE_LIMITS.WEIGHT_MIN_KG, PROFILE_LIMITS.WEIGHT_MAX_KG);
     if (normalizedHeight && !normalizedHeight.valid) {
-        return invalid("Height must be between 50 and 300 cm.");
+        return invalid(
+            `Height must be between ${PROFILE_LIMITS.HEIGHT_MIN_CM} and ${PROFILE_LIMITS.HEIGHT_MAX_CM} cm.`
+        );
     }
     if (normalizedWeight && !normalizedWeight.valid) {
-        return invalid("Weight must be between 20 and 500 kg.");
+        return invalid(
+            `Weight must be between ${PROFILE_LIMITS.WEIGHT_MIN_KG} and ${PROFILE_LIMITS.WEIGHT_MAX_KG} kg.`
+        );
     }
 
     let normalizedSocials;
@@ -86,7 +104,7 @@ function parseProfileFields(body, { requireName = false } = {}) {
             value => value !== undefined && value !== null && value !== ""
         );
         if (links.length > MAX_SOCIAL_LINKS) {
-            return invalid("You can add up to 10 social links.");
+            return invalid(`You can add up to ${MAX_SOCIAL_LINKS} social links.`);
         }
 
         normalizedSocials = [];

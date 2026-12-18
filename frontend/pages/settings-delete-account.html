@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101010">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="/js/core/change-backend-url.js"></script>
+    <script src="/js/core/guard-deleted-account.js"></script>
+    <link rel="icon" type="image/png" href="/assets/images/favicon.png">
+    <title>Delete Account | MUSTMAKE</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/style-after.css">
+    <link rel="stylesheet" href="/assets/css/settings.css">
+    <link rel="stylesheet" href="/assets/css/toast.css">
+</head>
+<body class="settings-page">
+    <div id="navbar"></div>
+
+    <main class="settings-container settings-delete-flow" data-delete-account-flow>
+
+        <section id="deleteFeedbackStep" class="settings-delete-step" aria-labelledby="deleteFeedbackHeading">
+            <h1 id="deleteFeedbackHeading" class="settings-delete-title">Why you did not like MUSTMAKE?</h1>
+            <form id="deleteFeedbackForm" class="settings-delete-form" novalidate>
+                <textarea
+                    id="deleteFeedbackInput"
+                    class="settings-delete-textarea"
+                    name="feedback"
+                    rows="1"
+                    maxlength="1000"
+                    placeholder="Write your opinion here..."
+                    required
+                ></textarea>
+                <p id="deleteFeedbackError" class="settings-delete-error" role="alert" hidden></p>
+                <div class="settings-delete-actions">
+                    <a id="stayFeedbackButton" class="settings-flow-button settings-stay-button" href="/index.html">
+                        Stay
+                    </a>
+                    <button id="deleteFeedbackContinue" class="settings-flow-button" type="submit">Continue</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="deleteSorryStep" class="settings-delete-step" aria-labelledby="deleteSorryHeading" hidden>
+            <h1 id="deleteSorryHeading" class="settings-delete-lead">
+                We are sorry that you felt that way.
+            </h1>
+            <h1>We will try to improve MUSTMAKE.</h1>
+            <div class="settings-delete-actions">
+                <a id="staySorryButton" class="settings-flow-button settings-stay-button" href="/index.html">
+                    Stay
+                </a>
+                <button id="deleteSorryContinue" class="settings-flow-button" type="button">Continue</button>
+            </div>
+        </section>
+
+        <section id="deleteFarewellStep" class="settings-delete-step settings-delete-farewell" aria-labelledby="deleteFarewellMessage" hidden>
+            <h1 id="deleteFarewellMessage" class="settings-delete-lead settings-delete-farewell-greeting"></h2>
+            <div class="settings-delete-farewell-lines">
+                <h1>Don't stop your growth, discipline is the key.</h1>
+                <h1>All the best for your life!</h1>
+            </div>
+            
+            <p id="deleteAccountError" class="settings-delete-error" role="alert" hidden></p>
+            <div class="settings-delete-actions">
+                <a id="stayMustmakeButton" class="settings-flow-button settings-stay-button" href="/index.html">
+                    Stay
+                </a>
+                <button id="leaveMustmakeButton" class="settings-leave-button" type="button">
+                    Delete account 
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <script src="/js/shared/toast.js"></script>
+    <script src="/js/shared/session.js"></script>
+    <script src="/js/shared/navbar.js"></script>
+    <script type="module" src="/js/features/exercises/settings-delete-account.js"></script>
+</body>
+</html>

@@ -159,6 +159,7 @@ if (fs.existsSync(frontendRoot)) {
         "/signup": "signup.html",
         "/profile": "profile.html",
         "/settings": "settings.html",
+        "/settings/delete-account": "settings-delete-account.html",
         "/edit-profile": "edit-profile.html",
         "/user-profile": "user-profile.html",
         "/competition": "competition.html",

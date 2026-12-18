@@ -11,31 +11,96 @@
     font-size: clamp(1.8rem, 5vw, 2.35rem);
 }
 
+.settings-group {
+    padding: 0;
+}
+
+.settings-group[hidden] {
+    display: none;
+}
+
+.settings-group + .settings-group {
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--glass-border);
+}
+
+.settings-group-title {
+    margin: 0 0 1rem;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.settings-group-items {
+    display: grid;
+    gap: 1.15rem;
+}
+
+.settings-subsection {
+    display: grid;
+    gap: 0.75rem;
+}
+
 .settings-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1.5rem;
-    padding: 0 0 1rem;
+    gap: 1.25rem;
+    padding: 0;
 }
 
 .settings-row[hidden] {
     display: none;
 }
 
-.settings-row h2 {
+.settings-row-lead {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    min-width: 0;
+}
+
+.settings-row-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    color: var(--text-secondary);
+}
+
+.settings-row-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.settings-row-icon-danger {
+    color: #dc2626;
+}
+
+.settings-row h2,
+.settings-row h3,
+.settings-row-title {
     margin: 0;
     color: var(--text-primary);
     font-size: 1rem;
-}
-
-.settings-row-smart-camera {
-    padding-top: 1rem;
+    font-weight: 500;
+    line-height: 1.35;
 }
 
 .settings-row-copy {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.35rem;
 }
 
 .settings-row-copy p {
@@ -46,30 +111,75 @@
     line-height: 1.5;
 }
 
-.settings-select {
-    box-sizing: border-box;
-    flex: 0 0 auto;
-    width: 13rem;
-    min-width: 10.5rem;
-    min-height: 42px;
-    padding: 0.65rem 2.25rem 0.65rem 0.85rem;
-    border: 1px solid var(--glass-border);
-    border-radius: 0.6rem;
+:root body button.settings-expand-trigger {
+    width: 100%;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
     color: var(--text-primary);
-    background: var(--glass-subtle);
+    background: transparent;
+    box-shadow: none;
     font: inherit;
-    font-size: 0.85rem;
+    text-align: left;
     cursor: pointer;
 }
 
-.settings-select:focus-visible {
-    outline: 2px solid #60a5fa;
-    outline-offset: 3px;
+:root body button.settings-expand-trigger:hover {
+    background: transparent;
 }
 
-.settings-select:disabled {
-    cursor: wait;
-    opacity: 0.65;
+:root body button.settings-expand-trigger:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 4px;
+}
+
+.settings-inline-panel {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.1rem 0 0.25rem calc(20px + 0.9rem);
+}
+
+.settings-inline-panel[hidden] {
+    display: none;
+}
+
+.settings-inline-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+}
+
+.settings-inline-control[hidden] {
+    display: none;
+}
+
+.settings-inline-control .settings-current-status {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+@media (max-width: 540px) {
+    .settings-inline-panel {
+        padding-left: calc(20px + 0.75rem);
+    }
+
+    .settings-detail-reminder {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .settings-detail-reminder .settings-reminder-button {
+        width: 100%;
+    }
+}
+
+.settings-reminder-button {
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .settings-confirm-overlay {
@@ -138,16 +248,79 @@
     text-underline-offset: 4px;
 }
 
-@media (max-width: 540px) {
-    .settings-row-reminder {
-        align-items: stretch;
-        flex-direction: column;
-        gap: 0.75rem;
-    }
+:root body button.settings-expand-trigger:hover .settings-row-title {
+    color: var(--text-primary);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
 
-    .settings-row-reminder .settings-select {
-        width: 100%;
-    }
+.settings-back-link:focus-visible,
+.settings-retry-button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+}
+
+.settings-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 1.5rem;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.settings-back-link:hover {
+    color: var(--text-primary);
+}
+
+.settings-loading-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.settings-loading-note[hidden] {
+    display: none;
+}
+
+.settings-error-state {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+}
+
+.settings-error-state[hidden] {
+    display: none;
+}
+
+.settings-error-state p {
+    margin: 0;
+    color: var(--danger);
+    font-size: 0.9rem;
+}
+
+:root body .settings-retry-button {
+    min-height: 40px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 0;
+    color: var(--text-primary);
+    background: transparent;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+:root body .settings-retry-button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.settings-row-copy .settings-current-status {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
 }
 
 .settings-switch {
@@ -202,34 +375,52 @@
     outline-offset: 3px;
 }
 
-.settings-danger-zone {
-    margin-top: 3rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--glass-border);
-    text-align: center;
-}
-
-.settings-delete-button {
-    display: inline-block;
+:root body a.settings-row-link,
+:root body .settings-row-link {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
     padding: 0;
     border: 0;
-    color: #dc2626 !important;
     background: transparent;
     font: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
+    text-decoration: none;
     cursor: pointer;
 }
 
-:root body .settings-delete-button,
+:root body a.settings-delete-button,
 :root body button.settings-delete-button,
 :root body #deleteAccountButton {
     color: #dc2626 !important;
 }
 
+:root body #deleteAccountButton {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+:root body #deleteAccountButton .settings-row-title {
+    color: #dc2626 !important;
+    font-weight: 600;
+}
+
+.settings-delete-chevron {
+    flex: 0 0 auto;
+    color: #dc2626;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
 .settings-delete-button:hover {
     color: #dc2626 !important;
+    text-decoration: none;
+}
+
+.settings-delete-button:hover .settings-row-title {
     text-decoration: underline;
+    text-underline-offset: 4px;
 }
 
 .settings-delete-button:focus-visible {
@@ -239,6 +430,212 @@
 }
 
 .settings-delete-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.settings-delete-step {
+    display: grid;
+    gap: 1.1rem;
+    padding-top: 0.5rem;
+}
+
+.settings-delete-step[hidden] {
+    display: none;
+}
+
+.settings-delete-step h1 {
+    margin: 0;
+    line-height: 1.3;
+}
+
+.settings-delete-title {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: clamp(1.35rem, 3vw, 1.65rem);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.settings-delete-lead {
+    margin-bottom: 1.5rem;
+}
+
+.settings-delete-form {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.settings-delete-label {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+:root body textarea#deleteFeedbackInput,
+:root body .settings-delete-textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 46px;
+    max-height: 160px;
+    padding: 0.72rem 1.15rem;
+    border: 1px solid #363636;
+    border-radius: 22px;
+    color: var(--text-primary);
+    background: #161616;
+    font: inherit;
+    font-size: 0.94rem;
+    line-height: 1.4;
+    resize: none;
+    overflow-y: auto;
+    box-shadow: none;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+:root body textarea#deleteFeedbackInput::placeholder,
+:root body .settings-delete-textarea::placeholder {
+    color: #8e8e8e;
+    opacity: 1;
+}
+
+:root body textarea#deleteFeedbackInput:focus,
+:root body textarea#deleteFeedbackInput:focus-visible,
+:root body .settings-delete-textarea:focus,
+:root body .settings-delete-textarea:focus-visible {
+    border-color: #555555;
+    background: #1a1a1a;
+    outline: none;
+    box-shadow: none;
+}
+
+.settings-delete-error {
+    margin: 0;
+    color: var(--danger);
+    font-size: 0.875rem;
+}
+
+.settings-delete-error[hidden] {
+    display: none;
+}
+
+.settings-delete-farewell-lines {
+    display: grid;
+    gap: 1rem;
+}
+
+.settings-delete-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-top: 0.85rem;
+}
+
+:root body a.settings-flow-button,
+:root body button.settings-flow-button,
+:root body .settings-flow-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0.65rem 1.35rem;
+    border: 1px solid #404040;
+    border-radius: 8px;
+    color: var(--text-primary);
+    background: var(--glass-subtle);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+:root body a.settings-flow-button:hover,
+:root body button.settings-flow-button:hover,
+:root body .settings-flow-button:hover {
+    color: var(--text-primary);
+    border-color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.09);
+    text-decoration: none;
+}
+
+:root body a.settings-flow-button:focus-visible,
+:root body button.settings-flow-button:focus-visible,
+:root body .settings-flow-button:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 3px;
+}
+
+:root body button.settings-flow-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+:root body a.settings-stay-button,
+:root body a#stayMustmakeButton,
+:root body .settings-stay-button {
+    border: 1px solid #c4f542;
+    color: #101010 !important;
+    background: #b0eb23;
+    font-weight: 600;
+}
+
+:root body a.settings-stay-button:hover,
+:root body a#stayMustmakeButton:hover,
+:root body .settings-stay-button:hover {
+    border-color: #d9fc7a;
+    color: #101010 !important;
+    background: #c4f542;
+}
+
+:root body a.settings-stay-button:focus-visible,
+:root body a#stayMustmakeButton:focus-visible,
+:root body .settings-stay-button:focus-visible {
+    outline: 2px solid #c4f542;
+    outline-offset: 3px;
+}
+
+:root body button#leaveMustmakeButton,
+:root body .settings-leave-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0.65rem 1.35rem;
+    border: 1px solid #ef4444;
+    border-radius: 8px;
+    color: #ffffff !important;
+    background: #dc2626;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+:root body button#leaveMustmakeButton:hover:not(:disabled),
+:root body .settings-leave-button:hover:not(:disabled) {
+    color: #ffffff !important;
+    text-decoration: none;
+    border-color: #f87171;
+    background: #b91c1c;
+}
+
+:root body button#leaveMustmakeButton:focus-visible,
+:root body .settings-leave-button:focus-visible {
+    color: #ffffff !important;
+    outline: 2px solid #ef4444;
+    outline-offset: 3px;
+}
+
+:root body button#leaveMustmakeButton:disabled,
+:root body .settings-leave-button:disabled {
+    color: #ffffff !important;
     cursor: wait;
     opacity: 0.65;
 }
