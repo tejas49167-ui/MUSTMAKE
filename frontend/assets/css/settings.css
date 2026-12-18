@@ -187,8 +187,11 @@
     z-index: 1000;
     inset: 0;
     display: grid;
-    place-items: center;
+    grid-template-rows: 1fr auto;
+    justify-items: center;
+    align-items: center;
     padding: 1rem;
+    overflow-y: auto;
     background: rgba(0, 0, 0, 0.46);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
@@ -244,14 +247,14 @@
 
 .settings-confirm-actions button:hover:not(:disabled) {
     background: transparent;
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration: none;
+    opacity: 0.78;
 }
 
 :root body button.settings-expand-trigger:hover .settings-row-title {
     color: var(--text-primary);
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration: none;
+    opacity: 0.78;
 }
 
 .settings-back-link:focus-visible,
@@ -314,8 +317,8 @@
 }
 
 :root body .settings-retry-button:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration: none;
+    opacity: 0.78;
 }
 
 .settings-row-copy .settings-current-status {
@@ -419,8 +422,8 @@
 }
 
 .settings-delete-button:hover .settings-row-title {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration: none;
+    opacity: 0.8;
 }
 
 .settings-delete-button:focus-visible {

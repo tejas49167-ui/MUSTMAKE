@@ -446,6 +446,8 @@ test("Today page edits workouts and updates streak + caches on delete of first d
 
     const editDialog = doc.body.querySelector(".workout-edit-dialog");
     assert.ok(editDialog && editDialog.open);
+    assert.equal(editDialog.querySelector(".workout-dialog-cancel"), null);
+    assert.equal(editDialog.querySelector(".popup-cancel-hint")?.textContent, "Cancel");
     const weightInput = editDialog.querySelector("#workoutEdit-weight");
     const repsInput = editDialog.querySelector("#workoutEdit-reps");
     const setsInput = editDialog.querySelector("#workoutEdit-sets");
@@ -563,7 +565,10 @@ test("History page allows edit and delete only on today's workouts, deletes empt
     const firstDeleteBtn = history.querySelector('[data-action="delete"]');
     await firstDeleteBtn.click();
     const deleteDialog = doc.body.querySelector(".workout-delete-dialog");
-    await deleteDialog.querySelector(".workout-dialog-cancel").click();
+    assert.equal(deleteDialog.querySelector(".workout-dialog-cancel"), null);
+    assert.equal(deleteDialog.querySelector(".popup-cancel-hint")?.textContent, "Cancel");
+    await deleteDialog.click();
+    assert.equal(deleteDialog.open, false);
     assert.equal(getDiscardSoundCalls(), 0);
 
     await firstDeleteBtn.click();
@@ -625,7 +630,7 @@ test("Today page edit dialog enforces exercise-specific distance, jumps, duratio
     editDialog.querySelector("#workoutEdit-durationMinutes").value = "10";
     await form.dispatchEvent({ type: "submit", bubbles: true });
     assert.match(editDialog.querySelector("#workoutEditError").textContent, /Swimming speed cannot exceed 15 km\/h/);
-    await editDialog.querySelector(".workout-dialog-cancel").click();
+    await editDialog.click();
 
     // 2. Skipping Rope: rejects jumps > 10000 and rate > 8 jumps/sec
     await editButtons[1].click();
@@ -640,7 +645,7 @@ test("Today page edit dialog enforces exercise-specific distance, jumps, duratio
     editDialog.querySelector("#workoutEdit-durationMinutes").value = "1";
     await form.dispatchEvent({ type: "submit", bubbles: true });
     assert.match(editDialog.querySelector("#workoutEditError").textContent, /Skipping Rope rate cannot exceed 8 jumps per second/);
-    await editDialog.querySelector(".workout-dialog-cancel").click();
+    await editDialog.click();
 
     // 3. Lateral Raises: rejects weight > 30 kg
     await editButtons[2].click();

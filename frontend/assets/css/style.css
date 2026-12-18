@@ -2157,44 +2157,68 @@ textarea:focus {
 .profile-card .social-links-field > button,
 .profile-card .remove-social-link {
     width: fit-content;
-    padding: 8px 11px;
-    border: 1px solid var(--glass-border);
-    border-radius: 8px;
-    background: var(--glass-panel);
-    color: var(--text-primary);
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-secondary);
     font: inherit;
     cursor: pointer;
+    box-shadow: none;
 }
 
-#add-social-link {
+#firstSetupPage .remove-social-link,
+.profile-card .remove-social-link {
     display: inline-flex;
-    min-height: 38px;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 8px 13px;
-    border: 1px solid var(--glass-border);
-    border-radius: 9px;
+    min-width: 32px;
+    min-height: 38px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    font-size: 18px;
+    line-height: 1;
+}
+
+#firstSetupPage .remove-social-link:hover,
+.profile-card .remove-social-link:hover {
+    color: var(--text-primary);
+    background: transparent;
+}
+
+#firstSetupPage #add-social-link,
+#add-social-link {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 0;
     color: var(--text-secondary);
     background: transparent;
+    box-shadow: none;
     font: inherit;
     font-size: 14px;
     font-weight: 500;
     line-height: 1.2;
-    transition:
-        color 160ms ease,
-        background-color 160ms ease,
-        border-color 160ms ease;
+    transition: color 160ms ease;
 }
 
+#firstSetupPage #add-social-link:hover:not(:disabled),
 #add-social-link:hover:not(:disabled) {
-    border-color: var(--accent);
+    border: 0;
     color: var(--accent);
-    background: var(--accent-soft);
+    background: transparent;
+    text-decoration: none;
 }
 
+#firstSetupPage .remove-social-link:focus-visible,
+.profile-card .remove-social-link:focus-visible,
 #add-social-link:focus-visible {
-    outline: 3px solid var(--focus-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
@@ -2990,8 +3014,7 @@ textarea:focus {
 
 .otp-inline-link:hover {
     opacity: 0.72;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration: none;
 }
 
 .otp-inline-link:disabled {

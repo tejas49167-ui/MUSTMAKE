@@ -368,3 +368,14 @@ test("edit-profile rejects out-of-range age, height, and weight before sending A
     assert.equal(putRequests, 0);
     assert.match(env.toasts.at(-1).message, /Weight must be between 14 and 300 kg/);
 });
+
+test("first-details social link add and remove buttons use borderless embedded text styling", async () => {
+    const [firstDetailsHtml, styleCss] = await Promise.all([
+        readFile(new URL("../pages/firstdetails.html", import.meta.url), "utf8"),
+        readFile(new URL("../assets/css/style.css", import.meta.url), "utf8")
+    ]);
+
+    assert.match(firstDetailsHtml, /<button type="button" id="add-social-link">\+ Add<\/button>/);
+    assert.match(styleCss, /#firstSetupPage \.remove-social-link[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
+    assert.match(styleCss, /#add-social-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
+});

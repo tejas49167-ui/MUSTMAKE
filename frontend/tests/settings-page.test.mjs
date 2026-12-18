@@ -87,10 +87,11 @@ function createSettingsElements() {
 }
 
 test("settings page groups items with plain monochrome left icons and keeps only Delete account as a separate page", async () => {
-    const settingsHtml = await readFile(
-        new URL("../pages/settings.html", import.meta.url),
-        "utf8"
-    );
+    const [settingsHtml, profileHtml, userProfileHtml] = await Promise.all([
+        readFile(new URL("../pages/settings.html", import.meta.url), "utf8"),
+        readFile(new URL("../pages/profile.html", import.meta.url), "utf8"),
+        readFile(new URL("../pages/user-profile.html", import.meta.url), "utf8")
+    ]);
 
     assert.match(settingsHtml, /class="settings-group-title">Camera</);
     assert.match(settingsHtml, /class="settings-group-title">AI &amp; Audio</);
@@ -110,6 +111,9 @@ test("settings page groups items with plain monochrome left icons and keeps only
     assert.match(settingsHtml, /id="privacyLoadingStatus"[^>]*>Wait<\/p>/);
     assert.match(settingsHtml, /id="reminderInlinePanel"/);
     assert.match(settingsHtml, /id="privacyInlinePanel"/);
+    assert.match(settingsHtml, /class="popup-cancel-hint"[^>]*>Cancel<\/p>/);
+    assert.equal((profileHtml.match(/class="popup-cancel-hint"[^>]*>Cancel<\/p>/g) || []).length, 3);
+    assert.match(userProfileHtml, /class="popup-cancel-hint"[^>]*>Cancel<\/p>/);
 });
 
 test("settings page keeps account sections hidden and does not fetch when signed out", () => {

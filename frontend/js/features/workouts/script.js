@@ -359,10 +359,10 @@ function ensureEditDialog() {
             <div id="workoutEditFields" class="workout-dialog-fields"></div>
             <p id="workoutEditError" class="workout-dialog-error" role="alert" hidden></p>
             <div class="workout-dialog-actions">
-                <button type="button" class="workout-dialog-cancel">Cancel</button>
                 <button type="submit" class="workout-dialog-submit">Save</button>
             </div>
         </form>
+        <p class="popup-cancel-hint" aria-hidden="true">Cancel</p>
     `;
     document.body.append(dialog);
 
@@ -371,7 +371,6 @@ function ensureEditDialog() {
     const subtitle = dialog.querySelector("#workoutEditSubtitle");
     const fieldsContainer = dialog.querySelector("#workoutEditFields");
     const errorElement = dialog.querySelector("#workoutEditError");
-    const cancelButton = dialog.querySelector(".workout-dialog-cancel");
     const submitButton = dialog.querySelector(".workout-dialog-submit");
 
     const state = {
@@ -381,7 +380,6 @@ function ensureEditDialog() {
         subtitle,
         fieldsContainer,
         errorElement,
-        cancelButton,
         submitButton,
         busy: false,
         activeContext: null
@@ -395,7 +393,6 @@ function ensureEditDialog() {
         if (restoreFocus) trigger?.focus?.();
     }
 
-    cancelButton.addEventListener("click", () => closeDialog(true));
     dialog.addEventListener("cancel", event => {
         if (state.busy) {
             event.preventDefault();
@@ -436,7 +433,6 @@ function ensureEditDialog() {
 
         state.busy = true;
         submitButton.disabled = true;
-        cancelButton.disabled = true;
         submitButton.textContent = "Saving…";
         const inputs = Array.from(fieldsContainer.querySelectorAll("input"));
         inputs.forEach(input => {
@@ -481,7 +477,6 @@ function ensureEditDialog() {
         } finally {
             state.busy = false;
             submitButton.disabled = false;
-            cancelButton.disabled = false;
             submitButton.textContent = "Save";
             inputs.forEach(input => {
                 input.disabled = false;
@@ -806,6 +801,7 @@ function ensureDeleteDialog() {
     dialog.setAttribute("aria-labelledby", "workoutDeleteTitle");
     dialog.setAttribute("aria-describedby", "workoutDeleteMessage");
     dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("tabindex", "-1");
     dialog.innerHTML = `
         <div class="workout-dialog-form">
             <div class="workout-dialog-header">
@@ -814,23 +810,21 @@ function ensureDeleteDialog() {
             </div>
             <p id="workoutDeleteError" class="workout-dialog-error" role="alert" hidden></p>
             <div class="workout-dialog-actions">
-                <button type="button" class="workout-dialog-cancel">Cancel</button>
                 <button type="button" class="workout-dialog-confirm-delete">Delete</button>
             </div>
         </div>
+        <p class="popup-cancel-hint" aria-hidden="true">Cancel</p>
     `;
     document.body.append(dialog);
 
     const messageElement = dialog.querySelector("#workoutDeleteMessage");
     const errorElement = dialog.querySelector("#workoutDeleteError");
-    const cancelButton = dialog.querySelector(".workout-dialog-cancel");
     const confirmButton = dialog.querySelector(".workout-dialog-confirm-delete");
 
     const state = {
         dialog,
         messageElement,
         errorElement,
-        cancelButton,
         confirmButton,
         busy: false,
         activeContext: null
@@ -844,7 +838,6 @@ function ensureDeleteDialog() {
         if (restoreFocus) trigger?.focus?.();
     }
 
-    cancelButton.addEventListener("click", () => closeDialog(true));
     dialog.addEventListener("cancel", event => {
         if (state.busy) {
             event.preventDefault();
@@ -876,7 +869,6 @@ function ensureDeleteDialog() {
 
         state.busy = true;
         confirmButton.disabled = true;
-        cancelButton.disabled = true;
         confirmButton.textContent = "Deleting…";
 
         try {
@@ -911,7 +903,6 @@ function ensureDeleteDialog() {
         } finally {
             state.busy = false;
             confirmButton.disabled = false;
-            cancelButton.disabled = false;
             confirmButton.textContent = "Delete";
         }
     });
@@ -955,7 +946,7 @@ function openDeleteWorkoutDialog(workout, row, container, trigger) {
     if (!state.dialog.open) {
         state.dialog.showModal();
     }
-    state.cancelButton.focus();
+    state.dialog.focus?.();
 }
 
 async function applyDeletedWorkout(workoutId, workout, row, container, streak) {
