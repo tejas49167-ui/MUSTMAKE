@@ -211,7 +211,6 @@ function setupInlineReminder(doc, win, onUnauthorized) {
                 body: JSON.stringify(updatedPreferences)
             });
             emailPreferences = data.preferences;
-            win.showToast?.("Reminder preference updated.", { type: "success" });
         } catch (error) {
             if (error.status === 401) {
                 await onUnauthorized();
@@ -364,10 +363,11 @@ function setupInlinePrivacy(doc, win, onUnauthorized) {
     confirmButton?.addEventListener("click", async () => {
         if (pendingPrivacyValue === null || saving) return;
         const nextValue = pendingPrivacyValue;
+        const defaultConfirmLabel = confirmButton.textContent || "Confirm";
         saving = true;
         confirmButton.disabled = true;
+        confirmButton.textContent = "Saving…";
         if (privacyToggle) privacyToggle.disabled = true;
-        const saveToast = win.showToast?.("Saving account privacy…", { type: "loading" });
 
         try {
             await requestJson(win, "/api/settings/privacy", {
@@ -380,19 +380,18 @@ function setupInlinePrivacy(doc, win, onUnauthorized) {
             if (confirmOverlay) confirmOverlay.hidden = true;
             syncPrivacyUI();
             privacyToggle?.focus?.();
-            saveToast?.update?.("Account privacy updated.", { type: "success" });
         } catch (error) {
             if (error.status === 401) {
-                saveToast?.dismiss?.();
                 await onUnauthorized();
                 return;
             }
             saving = false;
             closeConfirmation();
-            saveToast?.update?.(error.message || "Could not update account privacy.", { type: "error" });
+            win.showToast?.(error.message || "Could not update account privacy.", { type: "error" });
         } finally {
             saving = false;
             confirmButton.disabled = false;
+            confirmButton.textContent = defaultConfirmLabel;
             if (privacyToggle && typeof isPrivate === "boolean") {
                 privacyToggle.disabled = false;
             }

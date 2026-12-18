@@ -218,18 +218,20 @@ test("inline reminder loads in background on visit, shows Wait if still loading 
     assert.equal(elements.dailyReminderActionButton.disabled, false);
     assert.equal(elements.dailyReminderActionButton.textContent, "Remind me");
     assert.equal(elements.reminderStatusText.textContent, "Current status: Don't remind me");
-    assert.equal(toasts.at(-1).message, "Reminder preference updated.");
+    assert.deepEqual(toasts, []);
 });
 
 test("inline privacy preloads silently on error without toast, retries when opened, and confirms toggle", async () => {
     const elements = createSettingsElements();
     let shouldFail = true;
+    const toasts = [];
     const errorToasts = [];
 
     const win = {
         backend_url: "https://api.example.test",
         MUSTMAKE: { hasSignedInUser: () => true },
         showToast: (message, opts = {}) => {
+            toasts.push({ message, ...opts });
             if (opts.type === "error") errorToasts.push(message);
             return { update() {}, dismiss() {} };
         },
@@ -289,8 +291,10 @@ test("inline privacy preloads silently on error without toast, retries when open
     assert.equal(elements.privacyConfirmOverlay.hidden, false);
     assert.equal(elements.privacyToggle.checked, true);
 
+    toasts.length = 0;
     await elements.privacyConfirmButton.emit("click");
     assert.equal(elements.privacyConfirmOverlay.hidden, true);
     assert.equal(elements.privacyToggle.checked, false);
     assert.equal(elements.privacyStatusText.textContent, "Current status: Public");
+    assert.deepEqual(toasts, []);
 });
