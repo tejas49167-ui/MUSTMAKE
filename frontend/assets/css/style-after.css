@@ -1022,25 +1022,14 @@ body.auth-session-prompt-active .auth-container {
     background: transparent;
     font-size: 12px;
     font-weight: 500;
-    transition: color 160ms ease, background-color 160ms ease;
 }
 
 :root body .workout-edit-btn {
     color: var(--text-secondary);
 }
 
-:root body .workout-edit-btn:hover {
-    color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.08);
-}
-
 :root body .workout-delete-btn {
     color: var(--text-muted);
-}
-
-:root body .workout-delete-btn:hover {
-    color: var(--danger);
-    background: rgba(255, 138, 128, 0.12);
 }
 
 :root body .workout-edit-btn:focus-visible,
@@ -1231,8 +1220,6 @@ body.auth-session-prompt-active .auth-container {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    :root body .workout-edit-btn,
-    :root body .workout-delete-btn,
     :root body .workout-dialog-submit,
     :root body .workout-dialog-confirm-delete {
         transition: none;
