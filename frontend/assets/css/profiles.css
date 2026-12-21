@@ -231,6 +231,10 @@
     margin-top: 14px;
 }
 
+.public-profile-actions[hidden] {
+    display: none;
+}
+
 .public-profile-share-button {
     display: grid;
     width: 40px;

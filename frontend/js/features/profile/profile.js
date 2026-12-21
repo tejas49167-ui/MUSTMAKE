@@ -1,5 +1,14 @@
 const safeSocialUrl = window.MUSTMAKE.safeSocialUrl;
 const profileSessionCache = window.MUSTMAKE.sessionCache;
+const profileShareActions = document.getElementById("profileShareActions");
+const profileShareButton = profileShareActions?.querySelector(".public-profile-share-button");
+const profileShareMenu = document.getElementById("profileShareMenu");
+
+function closeProfileShareMenu() {
+    if (!profileShareMenu || !profileShareButton) return;
+    profileShareMenu.hidden = true;
+    profileShareButton.setAttribute("aria-expanded", "false");
+}
 
 function optimizeCloudinaryImage(url) {
     if (!url) return url;
@@ -37,6 +46,21 @@ function renderProfile(data) {
     document.getElementById("profileNameEdit").textContent = user.name;
     document.getElementById("profileNameEdit").disabled = false;
     document.getElementById("profileUsername").textContent = `@${user.username}`;
+
+    const userId = user._id ?? user.id;
+    if (profileShareActions && userId != null && String(userId).trim()) {
+        const profileUrl = `https://www.mustmake.site/user-profile?id=${encodeURIComponent(String(userId))}`;
+        const shareText = `Check out my MUSTMAKE profile: ${profileUrl}`;
+        document.getElementById("profileShareWhatsApp").href =
+            `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+        document.getElementById("profileShareMessages").href =
+            `sms:?body=${encodeURIComponent(profileUrl)}`;
+        document.getElementById("profileShareEmail").href =
+            `mailto:?subject=${encodeURIComponent("My MUSTMAKE profile")}&body=${encodeURIComponent(profileUrl)}`;
+        profileShareActions.hidden = false;
+    } else if (profileShareActions) {
+        profileShareActions.hidden = true;
+    }
 
     const age = Number.isInteger(user.age) ? user.age : null;
     const hasAge = age !== null;
@@ -76,6 +100,51 @@ function renderProfile(data) {
         : Object.values(user.socials || {});
     document.getElementById("addProfileSocial").disabled = socialLinks.filter(Boolean).length >= 10;
 }
+
+profileShareButton?.addEventListener("click", () => {
+    if (!profileShareMenu) return;
+    profileShareMenu.hidden = !profileShareMenu.hidden;
+    profileShareButton.setAttribute("aria-expanded", String(!profileShareMenu.hidden));
+});
+document.getElementById("profileShareCopy")?.addEventListener("click", async () => {
+    const userId = profileData?.user?._id ?? profileData?.user?.id;
+    if (userId == null) return;
+    const profileUrl = `https://www.mustmake.site/user-profile?id=${encodeURIComponent(String(userId))}`;
+    try {
+        if (!window.navigator?.clipboard?.writeText) {
+            throw new Error("Copying the profile link is not supported in this browser.");
+        }
+        await window.navigator.clipboard.writeText(profileUrl);
+        closeProfileShareMenu();
+        window.showToast("Profile link copied.", { type: "success" });
+    } catch (error) {
+        console.error("Profile link copy error:", error);
+        window.showToast(error.message || "Could not copy the profile link.", {
+            type: "error"
+        });
+    }
+});
+profileShareMenu?.addEventListener("click", event => {
+    if (event.target !== profileShareMenu && event.target.id !== "profileShareCopy") {
+        closeProfileShareMenu();
+    }
+});
+document.addEventListener("click", event => {
+    if (
+        profileShareMenu &&
+        profileShareButton &&
+        !profileShareMenu.hidden &&
+        !profileShareActions.contains(event.target)
+    ) {
+        closeProfileShareMenu();
+    }
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && profileShareMenu && !profileShareMenu.hidden) {
+        closeProfileShareMenu();
+        profileShareButton?.focus();
+    }
+});
 
 async function loadProfile() {
     const cachedProfile = readProfileCache();
