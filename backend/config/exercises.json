@@ -6,6 +6,8 @@
         "media": { "src": "/assets/images/pushups.webp", "type": "image" },
         "modes": ["ai", "manual"],
         "manualType": "sets-reps",
+        "variantLabel": "Push-up type",
+        "variants": ["Normal", "Incline", "Decline"],
         "fields": [
             { "name": "reps", "label": "Reps", "min": 1, "max": 100, "step": 1 },
             { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }

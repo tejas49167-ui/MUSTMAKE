@@ -75,7 +75,7 @@ async function getWorkoutHistoryPage(user, query = {}, options = {}) {
     }
 
     const workouts = await Workout.find(filter)
-        .select("exercise reps sets weight amount duration unit date createdAt")
+        .select("exercise variant reps sets weight amount duration unit date createdAt")
         .sort({ date: -1, createdAt: -1, _id: -1 })
         .limit(limit + 1)
         .lean();

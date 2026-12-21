@@ -138,6 +138,8 @@ const FALLBACK_EXERCISE_CONFIGS = Object.freeze({
     "Push-ups": {
         name: "Push-ups",
         manualType: "sets-reps",
+        variantLabel: "Push-up type",
+        variants: ["Normal", "Incline", "Decline"],
         fields: [
             { name: "reps", label: "Reps", min: 1, max: 100, step: 1 },
             { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
@@ -434,7 +436,7 @@ function ensureEditDialog() {
         state.busy = true;
         submitButton.disabled = true;
         submitButton.textContent = "Saving…";
-        const inputs = Array.from(fieldsContainer.querySelectorAll("input"));
+        const inputs = Array.from(fieldsContainer.querySelectorAll("input, select"));
         inputs.forEach(input => {
             input.disabled = true;
         });
@@ -497,6 +499,22 @@ function isAlignedToStep(value, min, step) {
 function buildEditPayload(config, form) {
     const manualType = config.manualType;
     const payload = { exercise: config.name };
+
+    if (Array.isArray(config.variants) && config.variants.length > 0) {
+        const variantInput = form.elements.namedItem("variant");
+        const rawVariant = variantInput?.value?.trim() ?? "";
+        if (rawVariant === "") {
+            payload.variant = null;
+        } else if (config.variants.includes(rawVariant)) {
+            payload.variant = rawVariant;
+        } else {
+            return {
+                valid: false,
+                message: `Select a valid ${(config.variantLabel || "type").toLowerCase()}.`,
+                focusElement: variantInput
+            };
+        }
+    }
 
     if (manualType === "sets-reps" || manualType === "weighted-sets-reps") {
         const repsInput = form.elements.namedItem("reps");
@@ -712,8 +730,34 @@ async function openEditWorkoutDialog(workout, row, container, trigger) {
 
     const isOptionalDurationType =
         config.manualType === "jumps-duration" || config.manualType === "distance-duration";
+    const hasVariants = Array.isArray(config.variants) && config.variants.length > 0;
+    const variantHTML = hasVariants
+        ? (() => {
+              const currentVariant = typeof workout.variant === "string" &&
+                  config.variants.includes(workout.variant)
+                  ? workout.variant
+                  : "";
+              const variantLabel = config.variantLabel || "Type";
+              const options = [
+                  ...(currentVariant === ""
+                      ? ['<option value="" selected>Not specified</option>']
+                      : []),
+                  ...config.variants.map(variant => `
+                      <option value="${escapeHTML(variant)}"${currentVariant === variant ? " selected" : ""}>${escapeHTML(variant)}</option>
+                  `)
+              ].join("");
+              return `
+                  <div class="workout-dialog-field">
+                      <label for="workoutEdit-variant">${escapeHTML(variantLabel)}</label>
+                      <select id="workoutEdit-variant" name="variant">
+                          ${options}
+                      </select>
+                  </div>
+              `;
+          })()
+        : "";
 
-    state.fieldsContainer.innerHTML = (config.fields || []).map(field => {
+    state.fieldsContainer.innerHTML = variantHTML + (config.fields || []).map(field => {
         const inputId = `workoutEdit-${field.name}`;
         let currentValue = "";
         let minAttr = field.min == null ? "" : `min="${escapeHTML(field.min)}"`;
@@ -756,7 +800,7 @@ async function openEditWorkoutDialog(workout, row, container, trigger) {
     if (!state.dialog.open) {
         state.dialog.showModal();
     }
-    const firstInput = state.fieldsContainer.querySelector("input");
+    const firstInput = state.fieldsContainer.querySelector("input, select");
     firstInput?.focus?.();
     firstInput?.select?.();
 }

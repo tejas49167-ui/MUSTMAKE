@@ -19,6 +19,16 @@ const MAX_DURATION_SECONDS = Math.max(
     Math.round(maxFieldValue("durationMinutes", 720) * 60)
 );
 
+function allExerciseVariants() {
+    return [
+        ...new Set(
+            exercises.flatMap(exercise =>
+                Array.isArray(exercise.variants) ? exercise.variants : []
+            )
+        )
+    ];
+}
+
 const workoutSchema = new mongoose.Schema(
     {
         user: {
@@ -71,6 +81,12 @@ const workoutSchema = new mongoose.Schema(
         unit: {
             type: String,
             enum: [null, "km", "jumps"],
+            default: null
+        },
+
+        variant: {
+            type: String,
+            enum: allExerciseVariants(),
             default: null
         },
 

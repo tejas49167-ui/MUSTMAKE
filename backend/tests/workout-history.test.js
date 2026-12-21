@@ -16,6 +16,7 @@ test("workout history caps large requests and returns a bounded cursor page", as
         createdAt: new Date(Date.UTC(2026, 10, 4, 12, 0, 0) - index),
         date: "2026-11-04",
         exercise: `Exercise ${index}`,
+        variant: index % 2 === 0 ? "Decline" : null,
         reps: 10,
         sets: 2,
         weight: null,
@@ -32,7 +33,7 @@ test("workout history caps large requests and returns a bounded cursor page", as
             select(fields) {
                 assert.equal(
                     fields,
-                    "exercise reps sets weight amount duration unit date createdAt"
+                    "exercise variant reps sets weight amount duration unit date createdAt"
                 );
                 return this;
             },
@@ -58,6 +59,7 @@ test("workout history caps large requests and returns a bounded cursor page", as
     assert.equal(page.workouts.length, 50);
     assert.ok(page.nextCursor);
     assert.equal(page.workouts[0].exercise, "Exercise 0");
+    assert.equal(page.workouts[0].variant, "Decline");
     assert.equal(Object.hasOwn(page.workouts[0], "_id"), false);
     assert.equal(Object.hasOwn(page.workouts[0], "createdAt"), false);
 });

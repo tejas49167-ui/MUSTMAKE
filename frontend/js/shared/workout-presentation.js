@@ -28,22 +28,34 @@
         const durationText = Number.isFinite(duration) && duration > 0
             ? formatWorkoutDuration(duration)
             : "";
+        const variant = typeof workout.variant === "string" && workout.variant.trim()
+            ? workout.variant.trim()
+            : "";
 
         if (workout.reps != null && workout.sets != null) {
             const reps = Number(workout.reps);
             const sets = Number(workout.sets);
-            const weight = workout.weight != null
-                ? `${workout.weight} kg each hand · `
-                : "";
-            return `${weight}${reps} reps × ${sets} sets = ${reps * sets} reps`;
+            const parts = [];
+            if (variant) parts.push(variant);
+            if (workout.weight != null) parts.push(`${workout.weight} kg each hand`);
+            parts.push(`${reps} reps × ${sets} sets = ${reps * sets} reps`);
+            return parts.join(" · ");
         }
 
         if (workout.amount != null) {
             const amount = `${workout.amount}${workout.unit ? ` ${workout.unit}` : ""}`;
-            return durationText ? `${amount} · ${durationText}` : amount;
+            const parts = [];
+            if (variant) parts.push(variant);
+            parts.push(amount);
+            if (durationText) parts.push(durationText);
+            return parts.join(" · ");
         }
 
-        return durationText;
+        if (variant && durationText) {
+            return `${variant} · ${durationText}`;
+        }
+
+        return durationText || variant;
     }
 
     function formatDate(dateString, options = {}) {

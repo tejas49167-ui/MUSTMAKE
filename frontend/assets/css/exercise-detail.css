@@ -136,7 +136,8 @@
     font-weight: 650;
 }
 
-.exercise-form-field input {
+.exercise-form-field input,
+.exercise-form-field select {
     width: 100%;
     min-height: 46px;
     padding: 10px 12px;
@@ -148,7 +149,8 @@
     font-size: 15px;
 }
 
-.exercise-form-field input:focus {
+.exercise-form-field input:focus,
+.exercise-form-field select:focus {
     border-color: var(--accent);
     outline: 3px solid var(--focus-ring);
     outline-offset: 1px;

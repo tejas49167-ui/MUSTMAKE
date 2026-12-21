@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const User = require("../models/User");
+const Competition = require("../models/Competition");
 const mongoose = require("mongoose");
 const {
     getWorkoutStreak,
@@ -660,5 +661,117 @@ test("updateWorkout edits only today's owned workout and rejects editing past da
     assert.equal(changeDateRes.statusCode, 403);
     assert.equal(changeDateRes.body.message, "Only today's workouts can be edited.");
     assert.equal(updateCalled, false);
+});
+
+test("workout and competition endpoints preserve and project push-up variants", async t => {
+    const workoutController = require("../controllers/workout.controller");
+    const competitionController = require("../controllers/competition.controller");
+    const Workout = require("../models/Workout");
+    const today = getDateString();
+    const workoutId = new mongoose.Types.ObjectId();
+
+    const originalCreate = Workout.create;
+    const originalFindOne = Workout.findOne;
+    const originalFindOneAndUpdate = Workout.findOneAndUpdate;
+    const originalFind = Workout.find;
+    const originalUserFindById = User.findById;
+    const originalUserUpdateOne = User.updateOne;
+    const originalCompetitionFind = Competition.find;
+
+    let createdDoc = null;
+    let storedWorkout = null;
+    let selectedCompetitionFields = null;
+
+    Workout.create = async doc => {
+        createdDoc = { _id: workoutId, ...doc };
+        storedWorkout = { ...createdDoc };
+        return createdDoc;
+    };
+    Workout.findOne = async () => (storedWorkout ? { ...storedWorkout } : null);
+    Workout.findOneAndUpdate = async (_filter, update) => {
+        storedWorkout = { ...storedWorkout, ...update.$set };
+        return { ...storedWorkout };
+    };
+    Workout.find = () => ({
+        select(fields) {
+            selectedCompetitionFields = fields;
+            return this;
+        },
+        sort() {
+            return this;
+        },
+        lean: async () => [storedWorkout]
+    });
+    User.findById = () => ({
+        select: () => ({
+            lean: async () => ({ streak: 1, lastWorkoutDate: today })
+        })
+    });
+    User.updateOne = async () => {};
+    Competition.find = () => ({
+        populate() {
+            return this;
+        },
+        sort: async () => [
+            {
+                competitor: {
+                    _id: "user-1",
+                    name: "Athlete",
+                    username: "athlete",
+                    profilePicture: null,
+                    isPrivate: false
+                }
+            }
+        ]
+    });
+
+    t.after(() => {
+        Workout.create = originalCreate;
+        Workout.findOne = originalFindOne;
+        Workout.findOneAndUpdate = originalFindOneAndUpdate;
+        Workout.find = originalFind;
+        User.findById = originalUserFindById;
+        User.updateOne = originalUserUpdateOne;
+        Competition.find = originalCompetitionFind;
+    });
+
+    const createResponseStub = () => ({
+        statusCode: 200,
+        body: null,
+        status(code) {
+            this.statusCode = code;
+            return this;
+        },
+        json(body) {
+            this.body = body;
+            return this;
+        }
+    });
+
+    const addRes = createResponseStub();
+    await workoutController.addWorkout({
+        userId: "user-1",
+        body: { exercise: "Push-ups", variant: "Decline", reps: 15, sets: 3 }
+    }, addRes);
+    assert.equal(addRes.statusCode, 201);
+    assert.equal(createdDoc.variant, "Decline");
+
+    const updateRes = createResponseStub();
+    await workoutController.updateWorkout({
+        userId: "user-1",
+        params: { id: String(workoutId) },
+        body: { exercise: "Push-ups", variant: "Incline", reps: 18, sets: 3 }
+    }, updateRes);
+    assert.equal(updateRes.statusCode, 200);
+    assert.equal(updateRes.body.workout.variant, "Incline");
+
+    const compRes = createResponseStub();
+    await competitionController.getCompetitors({ userId: "viewer-1" }, compRes);
+    assert.equal(compRes.statusCode, 200);
+    assert.equal(
+        selectedCompetitionFields,
+        "user exercise variant reps sets weight amount duration unit date createdAt"
+    );
+    assert.equal(compRes.body[0].todayWorkouts[0].variant, "Incline");
 });
 

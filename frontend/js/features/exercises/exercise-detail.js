@@ -102,12 +102,31 @@
         `;
     }
 
+    function renderVariantField(exercise) {
+        if (!Array.isArray(exercise.variants) || exercise.variants.length === 0) {
+            return "";
+        }
+        const id = "workout-variant";
+        const label = exercise.variantLabel || "Type";
+        return `
+            <div class="exercise-form-field">
+                <label for="${escapeHTML(id)}">${escapeHTML(label)}</label>
+                <select id="${escapeHTML(id)}" name="variant" required>
+                    ${exercise.variants.map((variant, index) => `
+                        <option value="${escapeHTML(variant)}"${index === 0 ? " selected" : ""}>${escapeHTML(variant)}</option>
+                    `).join("")}
+                </select>
+            </div>
+        `;
+    }
+
     function renderManualMode(exercise) {
         const signInPromptHidden = localStorage.getItem("user") ? "hidden" : "";
         return `
             <div class="exercise-mode-content">
                 <form id="manualWorkoutForm" class="exercise-workout-form">
                     <div class="exercise-form-grid">
+                        ${renderVariantField(exercise)}
                         ${exercise.fields.map(renderField).join("")}
                     </div>
                     <p id="manualSignInPrompt" class="exercise-form-message" role="status" ${signInPromptHidden}>
@@ -509,6 +528,17 @@
     function validateManualForm(exercise, form) {
         const values = new FormData(form);
 
+        if (Array.isArray(exercise.variants) && exercise.variants.length > 0) {
+            const selectedVariant = String(values.get("variant") ?? "").trim();
+            if (!exercise.variants.includes(selectedVariant)) {
+                return {
+                    valid: false,
+                    message: `Select a valid ${(exercise.variantLabel || "type").toLowerCase()}.`,
+                    focusElement: form.elements.namedItem("variant")
+                };
+            }
+        }
+
         for (const field of exercise.fields || []) {
             const raw = String(values.get(field.name) ?? "").trim();
             const number = raw === "" ? NaN : Number(raw);
@@ -580,6 +610,10 @@
         const values = new FormData(form);
         const payload = { exercise: exercise.name };
 
+        if (Array.isArray(exercise.variants) && exercise.variants.length > 0) {
+            payload.variant = String(values.get("variant") ?? "").trim();
+        }
+
         exercise.fields.forEach(field => {
             const value = Number(values.get(field.name));
 
@@ -613,6 +647,16 @@
         const signInLink = signInPrompt?.querySelector("a");
 
         if (pendingWorkout?.mode === "manual") {
+            if (Array.isArray(exercise.variants) && exercise.variants.length > 0) {
+                const variantInput = form.elements.namedItem("variant");
+                if (
+                    variantInput &&
+                    typeof pendingWorkout.payload.variant === "string" &&
+                    exercise.variants.includes(pendingWorkout.payload.variant)
+                ) {
+                    variantInput.value = pendingWorkout.payload.variant;
+                }
+            }
             exercise.fields.forEach(field => {
                 const input = form.elements.namedItem(field.name);
                 if (input && pendingWorkout.payload[field.name] != null) {

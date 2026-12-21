@@ -112,7 +112,7 @@ const getCompetitors = async (req, res) => {
 
         const today = getDateString();
         const records = await Workout.find({ user: { $in: ids }, date: today })
-            .select("user exercise reps sets weight amount duration unit date createdAt")
+            .select("user exercise variant reps sets weight amount duration unit date createdAt")
             .sort({ createdAt: 1 })
             .lean();
 

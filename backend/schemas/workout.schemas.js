@@ -33,13 +33,38 @@ function getMaxDurationSeconds(config) {
         : Infinity;
 }
 
+function parseExerciseVariant(config, variant) {
+    const variants = Array.isArray(config?.variants) ? config.variants : [];
+    if (variants.length === 0 || variant === undefined || variant === null) {
+        return { valid: true, value: null };
+    }
+    if (typeof variant !== "string") {
+        const label = config.variantLabel || "Type";
+        return invalid(`${label} must be one of: ${variants.join(", ")}.`);
+    }
+    const trimmed = variant.trim();
+    const matched = variants.find(
+        option => option.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (!matched) {
+        const label = config.variantLabel || "Type";
+        return invalid(`${label} must be one of: ${variants.join(", ")}.`);
+    }
+    return { valid: true, value: matched };
+}
+
 function parseWorkoutFields(exercise, rawValues) {
-    const { reps, sets, weight, amount, duration } = rawValues;
+    const { reps, sets, weight, amount, duration, variant } = rawValues;
     const config = exercisesByName.get(exercise);
     const manualType = config?.manualType;
 
     if (typeof exercise !== "string" || !manualType) {
         return invalid("Select a supported exercise.");
+    }
+
+    const parsedVariant = parseExerciseVariant(config, variant);
+    if (!parsedVariant.valid) {
+        return parsedVariant;
     }
 
     const workoutValues = {
@@ -48,7 +73,8 @@ function parseWorkoutFields(exercise, rawValues) {
         weight: null,
         amount: null,
         duration: null,
-        unit: null
+        unit: null,
+        variant: parsedVariant.value
     };
 
     if (manualType === "sets-reps" || manualType === "weighted-sets-reps") {
@@ -247,7 +273,8 @@ function parseUpdateWorkout(body, existingWorkout = {}) {
         sets: pickField("sets"),
         weight: pickField("weight"),
         amount: pickField("amount"),
-        duration: pickField("duration")
+        duration: pickField("duration"),
+        variant: pickField("variant")
     });
     if (!parsed.valid) return parsed;
 

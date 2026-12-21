@@ -1,7 +1,7 @@
 (function () {
     "use strict";
 
-    const CACHE_KEY = "mustmake_exercises_v5";
+    const CACHE_KEY = "mustmake_exercises_v6";
     let catalogRequest;
 
     function readCachedCatalog() {
@@ -16,7 +16,7 @@
 
         catalogRequest = (async () => {
             const response = await fetch(
-                `${window.backend_url}/api/exercises?v=5`,
+                `${window.backend_url}/api/exercises?v=6`,
                 { cache: "no-cache" }
             );
             if (!response.ok) {

@@ -45,7 +45,16 @@ function parseFragment(html, doc) {
 
     while ((match = tokenRegex.exec(html))) {
         if (match[1]) {
-            if (stack.length > 1) stack.pop();
+            if (stack.length > 1) {
+                const closed = stack.pop();
+                if (
+                    closed.tagName === "option" &&
+                    closed.parentNode?.tagName === "select" &&
+                    closed.attributes.has("selected")
+                ) {
+                    closed.parentNode.value = closed.value;
+                }
+            }
             continue;
         }
         if (match[2]) {
@@ -238,6 +247,9 @@ class MockElement {
     }
 
     matches(selector) {
+        if (selector.includes(",")) {
+            return selector.split(",").some(part => this.matches(part.trim()));
+        }
         if (selector.startsWith(".")) {
             return this._className.split(/\s+/).includes(selector.slice(1));
         }
@@ -283,9 +295,9 @@ class MockElement {
     }
 
     get elements() {
-        const inputs = this.querySelectorAll("input");
+        const controls = this.querySelectorAll("input, select");
         return {
-            namedItem: name => inputs.find(input => input.name === name) || null
+            namedItem: name => controls.find(control => control.name === name) || null
         };
     }
 }
@@ -658,4 +670,107 @@ test("Today page edit dialog enforces exercise-specific distance, jumps, duratio
     assert.match(editDialog.querySelector("#workoutEditError").textContent, /Weight must be between 0 and 30 kg/);
 
     assert.equal(fetchCalls.some(call => call.method === "PUT"), false);
+});
+
+test("Today page edits Push-ups type (Normal, Incline, Decline) and preserves unspecified AI Push-ups type", async () => {
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const putBodies = [];
+    let currentWorkouts = [
+        { _id: "w-push-manual", exercise: "Push-ups", variant: "Decline", reps: 15, sets: 3, date: todayStr },
+        { _id: "w-push-ai", exercise: "Push-ups", variant: null, reps: 12, sets: 1, date: todayStr }
+    ];
+
+    const { context, doc, sessionStorageMock } = createHarness({
+        page: "today",
+        fetchHandler: async (url, init = {}) => {
+            if (url.endsWith("/api/workouts/dashboard")) {
+                return {
+                    status: 200,
+                    ok: true,
+                    json: async () => ({ workouts: currentWorkouts, streak: 2 })
+                };
+            }
+            if (init.method === "PUT") {
+                const id = url.split("/").pop();
+                const payload = JSON.parse(init.body);
+                putBodies.push({ id, payload });
+                currentWorkouts = currentWorkouts.map(item =>
+                    item._id === id
+                        ? { ...item, ...payload }
+                        : item
+                );
+                return {
+                    status: 200,
+                    ok: true,
+                    json: async () => ({
+                        workout: currentWorkouts.find(item => item._id === id),
+                        streak: 2
+                    })
+                };
+            }
+            throw new Error(`Unexpected fetch: ${init.method || "GET"} ${url}`);
+        }
+    });
+
+    vm.runInContext(workoutScriptSource, context);
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    const userWorkouts = doc.getElementById("userWorkouts");
+    const detailTexts = userWorkouts.querySelectorAll(".workout-details").map(el => el.textContent);
+    assert.deepEqual(detailTexts, [
+        "Decline · 15 reps × 3 sets = 45 reps",
+        "12 reps × 1 sets = 12 reps"
+    ]);
+
+    const editButtons = userWorkouts.querySelectorAll('[data-action="edit"]');
+    assert.equal(editButtons.length, 2);
+
+    // Edit manual Push-ups: pre-selects Decline, updates to Incline + 20 reps
+    await editButtons[0].click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    let editDialog = doc.body.querySelector(".workout-edit-dialog");
+    let variantSelect = editDialog.querySelector("#workoutEdit-variant");
+    assert.ok(variantSelect);
+    assert.equal(variantSelect.value, "Decline");
+    assert.deepEqual(
+        variantSelect.querySelectorAll("option").map(option => option.value),
+        ["Normal", "Incline", "Decline"]
+    );
+    variantSelect.value = "Incline";
+    editDialog.querySelector("#workoutEdit-reps").value = "20";
+    await editDialog.querySelector("form").dispatchEvent({ type: "submit", bubbles: true });
+
+    assert.equal(editDialog.open, false);
+    assert.deepEqual(putBodies[0], {
+        id: "w-push-manual",
+        payload: { exercise: "Push-ups", variant: "Incline", reps: 20, sets: 3 }
+    });
+    assert.equal(
+        userWorkouts.querySelectorAll(".workout-details")[0].textContent,
+        "Incline · 20 reps × 3 sets = 60 reps"
+    );
+    const cachedAfterManualEdit = JSON.parse(sessionStorageMock.getItem("mustmake_today_workouts_user-1"));
+    assert.equal(cachedAfterManualEdit[0].variant, "Incline");
+
+    // Edit AI Push-ups (variant: null): keeps Not specified selected and sends variant: null when only reps change
+    await editButtons[1].click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    editDialog = doc.body.querySelector(".workout-edit-dialog");
+    variantSelect = editDialog.querySelector("#workoutEdit-variant");
+    assert.equal(variantSelect.value, "");
+    assert.deepEqual(
+        variantSelect.querySelectorAll("option").map(option => option.value),
+        ["", "Normal", "Incline", "Decline"]
+    );
+    editDialog.querySelector("#workoutEdit-reps").value = "14";
+    await editDialog.querySelector("form").dispatchEvent({ type: "submit", bubbles: true });
+
+    assert.deepEqual(putBodies[1], {
+        id: "w-push-ai",
+        payload: { exercise: "Push-ups", variant: null, reps: 14, sets: 1 }
+    });
+    assert.equal(
+        userWorkouts.querySelectorAll(".workout-details")[1].textContent,
+        "14 reps × 1 sets = 14 reps"
+    );
 });

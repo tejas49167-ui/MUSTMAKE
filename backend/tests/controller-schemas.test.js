@@ -182,8 +182,16 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         "Reps must be between 1 and 100, and sets between 1 and 10."
     );
     assertInvalid(
-        parseAddWorkout({ exercise: "Push-ups", reps: 101, sets: 1 }),
-        "Reps must be between 1 and 100, and sets between 1 and 10."
+        parseAddWorkout({ exercise: "Push-ups", reps: 10, sets: 2, variant: "" }),
+        "Push-up type must be one of: Normal, Incline, Decline."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Push-ups", reps: 10, sets: 2, variant: "Diamond" }),
+        "Push-up type must be one of: Normal, Incline, Decline."
+    );
+    assertInvalid(
+        parseAddWorkout({ exercise: "Push-ups", reps: 10, sets: 2, variant: 123 }),
+        "Push-up type must be one of: Normal, Incline, Decline."
     );
     assertInvalid(
         parseAddWorkout({ exercise: "Pull-ups", reps: 51, sets: 1 }),
@@ -284,8 +292,36 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         weight: null,
         amount: null,
         duration: null,
-        unit: null
+        unit: null,
+        variant: null
     });
+
+    const parsedDecline = parseAddWorkout({
+        exercise: "Push-ups",
+        reps: "15",
+        sets: "3",
+        variant: "Decline"
+    });
+    assert.equal(parsedDecline.valid, true);
+    assert.equal(parsedDecline.values.variant, "Decline");
+
+    const parsedInclineNormalized = parseAddWorkout({
+        exercise: "Push-ups",
+        reps: "12",
+        sets: "2",
+        variant: " incline "
+    });
+    assert.equal(parsedInclineNormalized.valid, true);
+    assert.equal(parsedInclineNormalized.values.variant, "Incline");
+
+    const parsedSquatsIgnoresVariant = parseAddWorkout({
+        exercise: "Squats",
+        reps: "10",
+        sets: "2",
+        variant: "Decline"
+    });
+    assert.equal(parsedSquatsIgnoresVariant.valid, true);
+    assert.equal(parsedSquatsIgnoresVariant.values.variant, null);
     assert.equal(parsed.date, "2026-12-01");
     assert.equal(parseAddWorkout({ exercise: "Plank", duration: 30 }).date, null);
     assert.equal(parseAddWorkout({ exercise: "Plank", duration: 30, date: null }).date, null);
@@ -322,6 +358,7 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         amount: null,
         duration: null,
         unit: null,
+        variant: "Decline",
         date: "2026-12-01"
     };
     const partialUpdate = parseUpdateWorkout({ reps: "15" }, existingPushups);
@@ -334,8 +371,17 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         weight: null,
         amount: null,
         duration: null,
-        unit: null
+        unit: null,
+        variant: "Decline"
     });
+
+    const variantUpdate = parseUpdateWorkout({ variant: "Incline" }, existingPushups);
+    assert.equal(variantUpdate.valid, true);
+    assert.equal(variantUpdate.values.variant, "Incline");
+
+    const clearedVariantUpdate = parseUpdateWorkout({ variant: null }, existingPushups);
+    assert.equal(clearedVariantUpdate.valid, true);
+    assert.equal(clearedVariantUpdate.values.variant, null);
 
     const clearedDurationUpdate = parseUpdateWorkout(
         { exercise: "Running", amount: 5, duration: null },
@@ -348,7 +394,8 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         weight: null,
         amount: 5,
         duration: null,
-        unit: "km"
+        unit: "km",
+        variant: null
     });
 
     const switchExerciseUpdate = parseUpdateWorkout(
@@ -363,7 +410,8 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         weight: null,
         amount: null,
         duration: 45,
-        unit: null
+        unit: null,
+        variant: null
     });
 
     assertInvalid(
@@ -444,7 +492,38 @@ test("User and Workout Mongoose models enforce scientifically verified bounds", 
             assert.ok(Number.isFinite(field.max), `${exercise.slug}.${field.name} needs finite max`);
             assert.ok(field.max >= field.min, `${exercise.slug}.${field.name} max >= min`);
         }
+        if (exercise.variants !== undefined) {
+            assert.ok(Array.isArray(exercise.variants) && exercise.variants.length > 0);
+        }
     }
+
+    const pushupsConfig = exercises.find(exercise => exercise.slug === "push-ups");
+    assert.deepEqual(pushupsConfig.variants, ["Normal", "Incline", "Decline"]);
+    for (const exercise of exercises) {
+        if (exercise.slug !== "push-ups") {
+            assert.equal(exercise.variants, undefined, `${exercise.slug} should not define push-up variants`);
+        }
+    }
+
+    const validPushupVariantWorkout = new Workout({
+        user: new mongoose.Types.ObjectId(),
+        exercise: "Push-ups",
+        reps: 15,
+        sets: 3,
+        variant: "Decline",
+        date: "2026-12-18"
+    });
+    await validPushupVariantWorkout.validate();
+
+    const invalidPushupVariantWorkout = new Workout({
+        user: new mongoose.Types.ObjectId(),
+        exercise: "Push-ups",
+        reps: 15,
+        sets: 3,
+        variant: "Diamond",
+        date: "2026-12-18"
+    });
+    await assert.rejects(invalidPushupVariantWorkout.validate());
 
     const invalidWorkout = new Workout({
         user: new mongoose.Types.ObjectId(),

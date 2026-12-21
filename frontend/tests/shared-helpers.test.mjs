@@ -41,6 +41,42 @@ test("workout presentation helpers share safe formatting and the app timezone", 
     assert.equal(presentation.escapeHTML("<workout>"), "&lt;workout&gt;");
     assert.equal(
         presentation.formatWorkoutDetails({
+            exercise: "Push-ups",
+            variant: "Decline",
+            reps: 15,
+            sets: 3
+        }),
+        "Decline · 15 reps × 3 sets = 45 reps"
+    );
+    assert.equal(
+        presentation.formatWorkoutDetails({
+            exercise: "Push-ups",
+            variant: "Incline",
+            reps: 12,
+            sets: 2
+        }),
+        "Incline · 12 reps × 2 sets = 24 reps"
+    );
+    assert.equal(
+        presentation.formatWorkoutDetails({
+            exercise: "Push-ups",
+            variant: "Normal",
+            reps: 20,
+            sets: 1
+        }),
+        "Normal · 20 reps × 1 sets = 20 reps"
+    );
+    assert.equal(
+        presentation.formatWorkoutDetails({
+            exercise: "Push-ups",
+            variant: null,
+            reps: 10,
+            sets: 1
+        }),
+        "10 reps × 1 sets = 10 reps"
+    );
+    assert.equal(
+        presentation.formatWorkoutDetails({
             reps: 10,
             sets: 2,
             weight: 5
@@ -138,7 +174,7 @@ test("exercise catalog fetch is shared and the response is cached", async () => 
     assert.equal(first[0].slug, catalog[0].slug);
     assert.equal(second[0].slug, catalog[0].slug);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0][0], "/api/exercises?v=5");
+    assert.equal(calls[0][0], "/api/exercises?v=6");
     const cached = await window.MUSTMAKE.loadExerciseCatalog();
     assert.equal(cached[0].slug, catalog[0].slug);
     assert.equal(calls.length, 1);
