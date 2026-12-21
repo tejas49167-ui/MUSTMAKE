@@ -21,11 +21,12 @@ const firstDetailsHtml = await readFile(
 );
 
 class FakeInput {
-    constructor(id, { value = "", disabled = false, checked = false } = {}) {
+    constructor(id, { value = "", disabled = false, checked = false, files = [] } = {}) {
         this.id = id;
         this.value = value;
         this.disabled = disabled;
         this.checked = checked;
+        this.files = files;
         this.listeners = new Map();
     }
 
@@ -46,6 +47,10 @@ function runEditProfileScript({
     isFirstSetup = false,
     pendingSignup = false,
     cachedUser = { _id: "user-1", name: "Alex", username: "alexfit" },
+    selectedPhoto,
+    uploadPhotoImpl = async () => ({
+        secure_url: "https://res.cloudinary.test/user-photo.jpg"
+    }),
     fetchImpl
 }) {
     const storage = new Map();
@@ -59,6 +64,9 @@ function runEditProfileScript({
     const heightInput = new FakeInput("height");
     const weightInput = new FakeInput("weight");
     const consentInput = isFirstSetup ? new FakeInput("legalConsent") : null;
+    const profilePictureInput = new FakeInput("profilePicture", {
+        files: selectedPhoto ? [selectedPhoto] : []
+    });
     const submitButton = new FakeInput("submit", { disabled: true });
     const profileForm = new FakeInput("profileForm");
     profileForm.querySelector = selector =>
@@ -71,6 +79,7 @@ function runEditProfileScript({
         height: heightInput,
         weight: weightInput,
         legalConsent: consentInput,
+        profilePicture: profilePictureInput,
         profileForm
     };
 
@@ -87,6 +96,9 @@ function runEditProfileScript({
         },
         saveAuthenticatedSession: user => {
             storage.set("user", JSON.stringify(user));
+        },
+        MUSTMAKE: {
+            uploadCloudinaryImage: uploadPhotoImpl
         },
         showToast: (message, opts) => {
             const entry = { message, opts, dismissed: false };
@@ -138,6 +150,7 @@ function runEditProfileScript({
 
     return {
         elements,
+        profilePictureInput,
         submitButton,
         storage,
         toasts,
@@ -320,6 +333,167 @@ test("first-details setup flow still uses /api/profile/first-details and redirec
         "https://api.example.test/api/profile/first-details"
     );
     assert.deepEqual(env.redirects, ["first-details-redirect"]);
+});
+
+test("signup creates the account before uploading and attaching a selected profile photo", async () => {
+    const requests = [];
+    const uploads = [];
+    const photo = { name: "avatar.png", type: "image/png", size: 1024 };
+    const env = runEditProfileScript({
+        isFirstSetup: true,
+        pendingSignup: true,
+        selectedPhoto: photo,
+        uploadPhotoImpl: async file => {
+            uploads.push(file);
+            return { secure_url: "https://res.cloudinary.test/user-photo.png" };
+        },
+        fetchImpl: async (url, init = {}) => {
+            requests.push({ url, init });
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    user: {
+                        _id: "user-3",
+                        name: "Jordan",
+                        username: "jordan",
+                        ...(url.endsWith("/api/profile")
+                            ? {
+                                  profilePicture:
+                                      "https://res.cloudinary.test/user-photo.png"
+                              }
+                            : {})
+                    }
+                })
+            };
+        }
+    });
+
+    env.elements.name.value = "Jordan";
+    await env.elements.name.dispatch("input");
+    env.elements.legalConsent.checked = true;
+    await env.elements.legalConsent.dispatch("change");
+    await env.elements.profileForm.dispatch("submit");
+
+    assert.deepEqual(
+        requests.map(request => request.url),
+        [
+            "https://api.example.test/api/auth/complete-signup",
+            "https://api.example.test/api/profile"
+        ]
+    );
+    assert.equal(requests[0].init.method, "PUT");
+    assert.equal("profilePicture" in JSON.parse(requests[0].init.body), false);
+    assert.deepEqual(uploads, [photo]);
+    assert.equal(
+        JSON.parse(requests[1].init.body).profilePicture,
+        "https://res.cloudinary.test/user-photo.png"
+    );
+    assert.equal(
+        JSON.parse(env.storage.get("user")).profilePicture,
+        "https://res.cloudinary.test/user-photo.png"
+    );
+    assert.equal(env.redirects.length, 1);
+});
+
+test("signup without a profile photo creates the account without an upload", async () => {
+    const requests = [];
+    let uploads = 0;
+    const env = runEditProfileScript({
+        isFirstSetup: true,
+        pendingSignup: true,
+        uploadPhotoImpl: async () => {
+            uploads += 1;
+            return { secure_url: "https://res.cloudinary.test/user-photo.png" };
+        },
+        fetchImpl: async (url, init = {}) => {
+            requests.push({ url, init });
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    user: { _id: "user-4", name: "Jordan", username: "jordan" }
+                })
+            };
+        }
+    });
+
+    env.elements.name.value = "Jordan";
+    await env.elements.name.dispatch("input");
+    env.elements.legalConsent.checked = true;
+    await env.elements.legalConsent.dispatch("change");
+    await env.elements.profileForm.dispatch("submit");
+
+    assert.deepEqual(
+        requests.map(request => request.url),
+        ["https://api.example.test/api/auth/complete-signup"]
+    );
+    assert.equal("profilePicture" in JSON.parse(requests[0].init.body), false);
+    assert.equal(uploads, 0);
+    assert.equal(env.redirects.length, 1);
+});
+
+test("signup stays complete and allows retry when the post-signup photo step fails", async () => {
+    const requests = [];
+    let uploads = 0;
+    const photo = { name: "avatar.png", type: "image/png", size: 1024 };
+    const env = runEditProfileScript({
+        isFirstSetup: true,
+        pendingSignup: true,
+        selectedPhoto: photo,
+        uploadPhotoImpl: async () => {
+            uploads += 1;
+            return { secure_url: "https://res.cloudinary.test/user-photo.png" };
+        },
+        fetchImpl: async (url, init = {}) => {
+            requests.push({ url, init });
+            if (url.endsWith("/api/profile")) {
+                return {
+                    ok: false,
+                    status: 503,
+                    json: async () => ({
+                        message: "Photo profile update unavailable."
+                    })
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    user: { _id: "user-5", name: "Jordan", username: "jordan" }
+                })
+            };
+        }
+    });
+
+    env.elements.name.value = "Jordan";
+    await env.elements.name.dispatch("input");
+    env.elements.legalConsent.checked = true;
+    await env.elements.legalConsent.dispatch("change");
+    await env.elements.profileForm.dispatch("submit");
+
+    assert.equal(
+        requests[0].url,
+        "https://api.example.test/api/auth/complete-signup"
+    );
+    assert.equal(env.redirects.length, 0);
+    assert.match(env.toasts.at(-1).message, /account was created.*retry/i);
+    assert.equal(env.profilePictureInput.files[0], photo);
+
+    await env.elements.profileForm.dispatch("submit");
+
+    assert.equal(
+        requests.filter(request =>
+            request.url.endsWith("/api/auth/complete-signup")
+        ).length,
+        1
+    );
+    assert.equal(
+        requests.at(-1).url,
+        "https://api.example.test/api/profile/first-details"
+    );
+    assert.equal(uploads, 2);
+    assert.equal(env.redirects.length, 1);
 });
 
 test("edit-profile rejects out-of-range age, height, and weight before sending API requests", async () => {

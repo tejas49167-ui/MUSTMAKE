@@ -26,7 +26,7 @@ const PROFILE_LIMITS = {
     weightMax: 300,
     socialUrlMaxLength: 500
 };
-const pendingSignup = sessionStorage.getItem("pendingSignup") === "true";
+let pendingSignup = sessionStorage.getItem("pendingSignup") === "true";
 let profileLoaded = pendingSignup;
 let profileSaving = false;
 let profileSaved = false;
@@ -198,6 +198,7 @@ profileForm.addEventListener("submit", async event => {
     profileSaving = true;
     updateSubmitButton();
     const saveToast = window.showToast("Saving your profile…", { type: "loading" });
+    let signupCreated = false;
 
     try {
         const name = nameInput?.value.trim();
@@ -267,7 +268,7 @@ profileForm.addEventListener("submit", async event => {
         }
 
         const selectedPhoto = profilePictureInput?.files?.[0];
-        if (selectedPhoto) {
+        if (selectedPhoto && !pendingSignup) {
             const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
             payload.profilePicture = uploadResult.secure_url;
         }
@@ -296,8 +297,9 @@ profileForm.addEventListener("submit", async event => {
             throw new Error(data.message || "Could not save profile.");
         }
 
-        profileSaved = true;
         if (pendingSignup) {
+            signupCreated = true;
+            pendingSignup = false;
             sessionStorage.removeItem("pendingSignup");
             window.saveAuthenticatedSession(data.user);
         } else {
@@ -315,6 +317,23 @@ profileForm.addEventListener("submit", async event => {
             localStorage.setItem("user", JSON.stringify(mergedUser));
         }
 
+        if (signupCreated && selectedPhoto) {
+            const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
+            const photoResponse = await fetch(`${window.backend_url}/api/profile`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ profilePicture: uploadResult.secure_url })
+            });
+            const photoData = await photoResponse.json();
+            if (!photoResponse.ok) {
+                throw new Error(photoData.message || "Could not save profile photo.");
+            }
+            window.saveAuthenticatedSession(photoData.user);
+        }
+
+        profileSaved = true;
         saveToast?.dismiss();
         window.queueToast("Profile saved.", "success");
         setTimeout(() => {
@@ -326,7 +345,10 @@ profileForm.addEventListener("submit", async event => {
         }, 700);
     } catch (error) {
         console.error(error);
-        saveToast?.update(error.message || "Could not save profile.", { type: "error" });
+        const message = signupCreated
+            ? "Your account was created, but we couldn't save your profile photo. Select Create account to retry."
+            : error.message || "Could not save profile.";
+        saveToast?.update(message, { type: "error" });
     } finally {
         profileSaving = false;
         updateSubmitButton();
