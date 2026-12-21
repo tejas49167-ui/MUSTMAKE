@@ -1228,3 +1228,44 @@ body.auth-session-prompt-active .auth-container {
     cursor: wait;
     opacity: 0.5;
 }
+
+.fetch-loading {
+    margin: 0;
+}
+
+.fetch-loading::after,
+.settings-loading-note::after {
+    --chain-loader-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 28 28' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E");
+    content: "";
+    display: inline-block;
+    width: 1.05em;
+    height: 1.05em;
+    margin-left: 0.45rem;
+    vertical-align: -0.15em;
+    opacity: 0.85;
+    transform-origin: center;
+    background: var(--chain-loader-svg) center / contain no-repeat;
+    animation: mustmake-chain-spin 1.4s linear infinite;
+}
+
+@supports ((-webkit-mask-image: url("")) or (mask-image: url(""))) {
+    .fetch-loading::after,
+    .settings-loading-note::after {
+        background: currentColor;
+        -webkit-mask: var(--chain-loader-svg) center / contain no-repeat;
+        mask: var(--chain-loader-svg) center / contain no-repeat;
+    }
+}
+
+@keyframes mustmake-chain-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fetch-loading::after,
+    .settings-loading-note::after {
+        animation: none;
+    }
+}
