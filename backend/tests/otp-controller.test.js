@@ -28,6 +28,7 @@ function responseStub() {
     return {
         statusCode: 200,
         body: null,
+        headers: {},
         cookies: [],
         status(code) {
             this.statusCode = code;
@@ -37,7 +38,10 @@ function responseStub() {
             this.body = body;
             return this;
         },
-        set() {
+        set(name, value) {
+            if (name !== undefined) {
+                this.headers[name] = value;
+            }
             return this;
         },
         cookie(...args) {
@@ -50,7 +54,8 @@ function responseStub() {
     };
 }
 
-function installControllerStubs(t, overrides = {}) {
+function installControllerStubs(t, overrides = {}, options = {}) {
+    const { stubAbuseService = true } = options;
     const models = {
         User,
         OTP,
@@ -68,16 +73,40 @@ function installControllerStubs(t, overrides = {}) {
     const originalMongoUri = process.env.MONGO_URI;
     const originalJwtSecret = process.env.JWT_SECRET;
     const originalOtpSecret = process.env.OTP_SECRET;
-    const originalSendLimit = otpAbuseService.allowOtpSend;
-    const originalVerifyLimit = otpAbuseService.allowOtpVerification;
+    const originalAbuseMethods = {
+        allowOtpSend: otpAbuseService.allowOtpSend,
+        allowOtpVerification: otpAbuseService.allowOtpVerification,
+        reserveOtpVerification: otpAbuseService.reserveOtpVerification,
+        recordOtpVerificationFailure: otpAbuseService.recordOtpVerificationFailure,
+        clearOtpVerificationSuccess: otpAbuseService.clearOtpVerificationSuccess,
+        resetRequesterVerificationLimits: otpAbuseService.resetRequesterVerificationLimits,
+        ensureVerificationClientId: otpAbuseService.ensureVerificationClientId,
+        applyVerificationFriction: otpAbuseService.applyVerificationFriction
+    };
     const previousEmails = sentEmails.splice(0);
 
     process.env.MONGO_URI = "mongodb://127.0.0.1:27017/mustmake-security-test";
     process.env.JWT_SECRET = "otp-controller-test-jwt-secret";
     process.env.OTP_SECRET = "otp-controller-test-otp-secret";
     mongoose.connection.readyState = 1;
-    otpAbuseService.allowOtpSend = async () => true;
-    otpAbuseService.allowOtpVerification = async () => true;
+    if (stubAbuseService) {
+        otpAbuseService.allowOtpSend = async () => true;
+        otpAbuseService.allowOtpVerification = async () => true;
+        otpAbuseService.reserveOtpVerification = async () => ({
+            allowed: true,
+            retryAfterMs: 0,
+            canRequestNewCode: false,
+            frictionDelayMs: 0,
+            requesterEmailKeys: [],
+            requesterGlobalKeys: [],
+            challengeKeyHash: null
+        });
+        otpAbuseService.recordOtpVerificationFailure = async () => {};
+        otpAbuseService.clearOtpVerificationSuccess = async () => {};
+        otpAbuseService.resetRequesterVerificationLimits = async () => {};
+        otpAbuseService.ensureVerificationClientId = () => null;
+        otpAbuseService.applyVerificationFriction = async () => {};
+    }
     for (const [name, methods] of Object.entries(overrides)) {
         Object.assign(models[name], methods);
     }
@@ -91,8 +120,7 @@ function installControllerStubs(t, overrides = {}) {
         else process.env.JWT_SECRET = originalJwtSecret;
         if (originalOtpSecret === undefined) delete process.env.OTP_SECRET;
         else process.env.OTP_SECRET = originalOtpSecret;
-        otpAbuseService.allowOtpSend = originalSendLimit;
-        otpAbuseService.allowOtpVerification = originalVerifyLimit;
+        Object.assign(otpAbuseService, originalAbuseMethods);
         sentEmails.splice(0, sentEmails.length, ...previousEmails);
     });
 }
@@ -810,4 +838,493 @@ test("OTP expires and the fifth wrong code locks and consumes the challenge", as
 
     assert.ok(statuses.every(status => status === 401));
     assert.equal(deleted, true);
+});
+
+function installStatefulOtpEnvironment(t, user) {
+    const throttles = new Map();
+    const guards = new Map();
+    let activeOtp = null;
+    let otpSeq = 0;
+
+    const guardKey = (email, purpose) => `${email}:${purpose}`;
+
+    installControllerStubs(t, {
+        User: {
+            findOne: query => {
+                const matched = query.email === user.email ? user : null;
+                return {
+                    then: (resolve, reject) => Promise.resolve(matched).then(resolve, reject),
+                    select: async () => matched
+                };
+            }
+        },
+        OTP: {
+            init: async () => OTP,
+            findOne: async query => (
+                activeOtp &&
+                activeOtp.email === query.email &&
+                activeOtp.purpose === query.purpose
+                    ? activeOtp
+                    : null
+            ),
+            deleteMany: async query => {
+                if (activeOtp && activeOtp.email === query.email && activeOtp.purpose === query.purpose) {
+                    activeOtp = null;
+                    return { deletedCount: 1 };
+                }
+                return { deletedCount: 0 };
+            },
+            deleteOne: async query => {
+                if (activeOtp && (!query._id || activeOtp._id === query._id)) {
+                    activeOtp = null;
+                    return { deletedCount: 1 };
+                }
+                return { deletedCount: 0 };
+            },
+            create: async record => {
+                activeOtp = {
+                    _id: `otp-${++otpSeq}`,
+                    attempts: 0,
+                    createdAt: new Date(),
+                    ...record
+                };
+                return activeOtp;
+            },
+            findOneAndUpdate: async (query, update) => {
+                if (!activeOtp || activeOtp._id !== query._id) return null;
+                if (query.attempts?.$lt !== undefined && !(activeOtp.attempts < query.attempts.$lt)) {
+                    return null;
+                }
+                if (query.expiresAt?.$gt && !(activeOtp.expiresAt > query.expiresAt.$gt)) {
+                    return null;
+                }
+                activeOtp.attempts += update.$inc.attempts;
+                return { ...activeOtp };
+            },
+            findOneAndDelete: async query => {
+                if (
+                    !activeOtp ||
+                    activeOtp._id !== query._id ||
+                    activeOtp.otpHash !== query.otpHash ||
+                    activeOtp.challengeHash !== query.challengeHash ||
+                    !(activeOtp.expiresAt > query.expiresAt.$gt) ||
+                    !(activeOtp.attempts < query.attempts.$lt)
+                ) {
+                    return null;
+                }
+                const deleted = activeOtp;
+                activeOtp = null;
+                return deleted;
+            }
+        },
+        OTPGuard: {
+            init: async () => OTPGuard,
+            findOne: async query => guards.get(guardKey(query.email, query.purpose)) || null,
+            findOneAndUpdate: async (query, update, options) => {
+                const key = guardKey(query.email, query.purpose);
+                const existing = guards.get(key) || {
+                    email: query.email,
+                    purpose: query.purpose,
+                    failedAttempts: 0
+                };
+                if (query.$and) {
+                    const resendCutoff = query.$and[0].$or[1].lastSentAt.$lte;
+                    const attemptCutoff = query.$and[1].$or[1].attemptWindowStartedAt.$lte;
+                    const maxAttempts = query.$and[1].$or[2].failedAttempts.$lt;
+                    if (existing.lastSentAt && !(existing.lastSentAt <= resendCutoff)) return null;
+                    if (
+                        existing.attemptWindowStartedAt &&
+                        existing.attemptWindowStartedAt > attemptCutoff &&
+                        !(existing.failedAttempts < maxAttempts)
+                    ) {
+                        return null;
+                    }
+                    const next = { ...existing, lastSentAt: update.$set.lastSentAt };
+                    guards.set(key, next);
+                    return next;
+                }
+                if (query.attemptWindowStartedAt?.$gt) {
+                    if (!existing.attemptWindowStartedAt || !(existing.attemptWindowStartedAt > query.attemptWindowStartedAt.$gt)) {
+                        return null;
+                    }
+                    existing.failedAttempts += update.$inc.failedAttempts;
+                    guards.set(key, existing);
+                    return { ...existing };
+                }
+                if (options?.upsert) {
+                    const next = {
+                        ...existing,
+                        failedAttempts: update.$set.failedAttempts,
+                        attemptWindowStartedAt: update.$set.attemptWindowStartedAt
+                    };
+                    guards.set(key, next);
+                    return { ...next };
+                }
+                return null;
+            },
+            updateOne: async (query, update) => {
+                const existing = guards.get(guardKey(query.email, query.purpose));
+                if (!existing) return { modifiedCount: 0 };
+                if (update.$set?.failedAttempts !== undefined) {
+                    existing.failedAttempts = update.$set.failedAttempts;
+                }
+                if (update.$unset?.attemptWindowStartedAt) {
+                    delete existing.attemptWindowStartedAt;
+                }
+                if (update.$unset?.lastSentAt) {
+                    delete existing.lastSentAt;
+                }
+                return { modifiedCount: 1 };
+            }
+        },
+        OTPThrottle: {
+            init: async () => OTPThrottle,
+            findOne: filter => ({
+                async lean() {
+                    const record = throttles.get(filter.keyHash);
+                    if (!record) return null;
+                    if (filter.windowStartedAt?.$gt && !(record.windowStartedAt > filter.windowStartedAt.$gt)) {
+                        return null;
+                    }
+                    return { ...record };
+                }
+            }),
+            findOneAndUpdate: (filter, pipeline) => ({
+                async lean() {
+                    const existing = throttles.get(filter.keyHash);
+                    const cutoff = pipeline[0].$set._resetWindow.$or[1].$lte[1];
+                    const expiresAt = pipeline[1].$set.expiresAt;
+                    const now = pipeline[1].$set.windowStartedAt.$cond[1];
+                    const resetWindow = !existing || existing.windowStartedAt <= cutoff;
+                    const nextCond = pipeline[1].$set.count.$cond[2];
+                    const maxCount = nextCond.$cond ? nextCond.$cond[0].$gte[1] : null;
+                    let count;
+                    if (resetWindow) {
+                        count = 1;
+                    } else if (maxCount != null && existing.count >= maxCount) {
+                        count = existing.count;
+                    } else {
+                        count = existing.count + 1;
+                    }
+                    const updated = {
+                        keyHash: filter.keyHash,
+                        count,
+                        windowStartedAt: resetWindow ? now : existing.windowStartedAt,
+                        expiresAt
+                    };
+                    throttles.set(filter.keyHash, updated);
+                    return { ...updated };
+                }
+            }),
+            updateOne: async (filter, update) => {
+                const record = throttles.get(filter.keyHash);
+                if (!record) return { modifiedCount: 0 };
+                if (filter.count?.$gt !== undefined && !(record.count > filter.count.$gt)) {
+                    return { modifiedCount: 0 };
+                }
+                record.count += update.$inc.count;
+                return { modifiedCount: 1 };
+            },
+            deleteMany: async filter => {
+                let deletedCount = 0;
+                for (const key of filter.keyHash?.$in || []) {
+                    if (throttles.delete(key)) deletedCount += 1;
+                }
+                return { deletedCount };
+            }
+        }
+    }, { stubAbuseService: false });
+
+    return {
+        getActiveOtp: () => activeOtp,
+        getGuard: purpose => guards.get(guardKey(user.email, purpose))
+    };
+}
+
+test("unauthenticated attacker exhausting OTP verification from another IP cannot lock out the legitimate user", async t => {
+    const user = {
+        _id: "0123456789abcdef01234570",
+        name: "Legit User",
+        username: "legit_user",
+        email: "victim@example.test",
+        profilePicture: null,
+        age: null,
+        async save() {}
+    };
+    const state = installStatefulOtpEnvironment(t, user);
+    const frictionDelays = [];
+    otpAbuseService.applyVerificationFriction = async ms => {
+        frictionDelays.push(ms);
+    };
+
+    // 1. Legitimate user requests an OTP from their IP.
+    const sendRes = responseStub();
+    await authController.sendOtp({
+        body: { email: user.email, purpose: "login" },
+        ip: "203.0.113.50"
+    }, sendRes);
+    assert.equal(sendRes.statusCode, 202);
+    const victimChallenge = sendRes.body.challengeToken;
+    const victimOtp = sentEmails[0].otp;
+    const victimCookie = `${sendRes.cookies[0][0]}=${sendRes.cookies[0][1]}`;
+
+    // 2. Attacker from another IP hammers verifyOtp without the challengeToken (including matching digits).
+    const attackerStatuses = [];
+    for (let i = 0; i < otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT + 5; i += 1) {
+        const res = responseStub();
+        await authController.verifyOtp({
+            body: {
+                email: user.email,
+                otp: i === 0 ? victimOtp : "000000",
+                challengeToken: i % 2 === 0 ? "" : "attacker-wrong-challenge",
+                purpose: "login"
+            },
+            ip: "198.51.100.20"
+        }, res);
+        attackerStatuses.push(res);
+    }
+
+    assert.equal(
+        attackerStatuses.slice(0, otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT).every(r => r.statusCode === 401),
+        true
+    );
+    const blockedAttackerRes = attackerStatuses.slice(otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT);
+    assert.equal(blockedAttackerRes.every(r => r.statusCode === 429), true);
+    assert.equal(blockedAttackerRes[0].body.canRequestNewCode, true);
+    assert.ok(blockedAttackerRes[0].body.retryAfterMs > 0);
+    assert.ok(Number(blockedAttackerRes[0].headers["Retry-After"]) >= 1);
+    assert.ok(frictionDelays.length > 0);
+
+    // Victim's active OTP and guard must remain intact.
+    assert.equal(state.getActiveOtp().attempts, 0);
+    assert.equal(state.getGuard("login").failedAttempts, 0);
+
+    // 3. Legitimate user verifies from their IP and cookie without hitting 429.
+    const verifyRes = responseStub();
+    await authController.verifyOtp({
+        headers: { cookie: victimCookie },
+        body: {
+            email: user.email,
+            otp: victimOtp,
+            challengeToken: victimChallenge,
+            purpose: "login"
+        },
+        ip: "203.0.113.50"
+    }, verifyRes);
+    assert.equal(verifyRes.statusCode, 200);
+    assert.equal(verifyRes.body.success, true);
+    assert.equal(verifyRes.cookies[0][0], "mustmake_session");
+});
+
+test("distributed attackers without challengeToken induce progressive friction without blocking valid OTP verification", async t => {
+    const user = {
+        _id: "0123456789abcdef01234571",
+        name: "Target User",
+        username: "target_user",
+        email: "distributed-target@example.test",
+        profilePicture: null,
+        age: null,
+        async save() {}
+    };
+    installStatefulOtpEnvironment(t, user);
+    const frictionDelays = [];
+    otpAbuseService.applyVerificationFriction = async ms => {
+        frictionDelays.push(ms);
+    };
+
+    const sendRes = responseStub();
+    await authController.sendOtp({
+        body: { email: user.email, purpose: "login" },
+        ip: "203.0.113.60"
+    }, sendRes);
+    const victimChallenge = sendRes.body.challengeToken;
+    const victimOtp = sentEmails[0].otp;
+
+    // 25 distinct attacker IPs probe the email without the valid challengeToken.
+    for (let i = 0; i < 25; i += 1) {
+        const res = responseStub();
+        await authController.verifyOtp({
+            body: {
+                email: user.email,
+                otp: String(100000 + i),
+                challengeToken: `wrong-challenge-${i}`,
+                purpose: "login"
+            },
+            ip: `192.0.2.${i + 1}`
+        }, res);
+        assert.equal(res.statusCode, 401);
+    }
+
+    assert.ok(frictionDelays.some(ms => ms >= otpAbuseService.OTP_VERIFY_FRICTION_BASE_MS));
+
+    // Legitimate user still succeeds cleanly with valid OTP + challengeToken.
+    const victimRes = responseStub();
+    await authController.verifyOtp({
+        body: {
+            email: user.email,
+            otp: victimOtp,
+            challengeToken: victimChallenge,
+            purpose: "login"
+        },
+        ip: "203.0.113.60"
+    }, victimRes);
+    assert.equal(victimRes.statusCode, 200);
+    assert.equal(victimRes.body.success, true);
+});
+
+test("distributed brute force sharing a challengeToken is still blocked across all IPs", async t => {
+    const user = {
+        _id: "0123456789abcdef01234572",
+        name: "Challenge User",
+        username: "challenge_user",
+        email: "challenge-target@example.test",
+        profilePicture: null,
+        age: null,
+        async save() {}
+    };
+    const state = installStatefulOtpEnvironment(t, user);
+    otpAbuseService.applyVerificationFriction = async () => {};
+
+    const sendRes = responseStub();
+    await authController.sendOtp({
+        body: { email: user.email, purpose: "login" },
+        ip: "198.51.100.1"
+    }, sendRes);
+    const issuedChallenge = sendRes.body.challengeToken;
+    const realOtp = sentEmails[0].otp;
+
+    const statuses = [];
+    for (let i = 0; i < otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT + 3; i += 1) {
+        const res = responseStub();
+        await authController.verifyOtp({
+            body: {
+                email: user.email,
+                otp: "000000",
+                challengeToken: issuedChallenge,
+                purpose: "login"
+            },
+            ip: `198.51.100.${i + 10}`
+        }, res);
+        statuses.push(res.statusCode);
+    }
+
+    assert.equal(state.getActiveOtp(), null);
+    assert.deepEqual(
+        statuses.slice(0, otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT).every(s => s === 401),
+        true
+    );
+    assert.deepEqual(
+        statuses.slice(otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT).every(s => s === 429),
+        true
+    );
+
+    // Even guessing the real OTP later with the burned challengeToken is rejected.
+    const replayRes = responseStub();
+    await authController.verifyOtp({
+        body: {
+            email: user.email,
+            otp: realOtp,
+            challengeToken: issuedChallenge,
+            purpose: "login"
+        },
+        ip: "198.51.100.99"
+    }, replayRes);
+    assert.equal(replayRes.statusCode, 429);
+});
+
+test("exhausted requester on a shared IP recovers by requesting a fresh OTP and verifies valid code at boundary", async t => {
+    const user = {
+        _id: "0123456789abcdef01234573",
+        name: "Recovery User",
+        username: "recovery_user",
+        email: "recover-nat@example.test",
+        profilePicture: null,
+        age: null,
+        async save() {}
+    };
+    const state = installStatefulOtpEnvironment(t, user);
+    otpAbuseService.applyVerificationFriction = async () => {};
+
+    const sharedIp = "203.0.113.99";
+    const firstSend = responseStub();
+    await authController.sendOtp({
+        body: { email: user.email, purpose: "login" },
+        ip: sharedIp
+    }, firstSend);
+    assert.equal(firstSend.statusCode, 202);
+    const firstChallenge = firstSend.body.challengeToken;
+    const firstOtp = sentEmails[0].otp;
+
+    // 9 wrong attempts (missing challengeToken) from sharedIp, followed by valid 10th attempt.
+    for (let i = 0; i < otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT - 1; i += 1) {
+        const res = responseStub();
+        await authController.verifyOtp({
+            body: { email: user.email, otp: "000000", purpose: "login" },
+            ip: sharedIp
+        }, res);
+        assert.equal(res.statusCode, 401);
+    }
+    const boundarySuccess = responseStub();
+    await authController.verifyOtp({
+        body: {
+            email: user.email,
+            otp: firstOtp,
+            challengeToken: firstChallenge,
+            purpose: "login"
+        },
+        ip: sharedIp
+    }, boundarySuccess);
+    assert.equal(boundarySuccess.statusCode, 200);
+
+    // Now exhaust the sharedIp bucket completely (10 wrong attempts -> 11th returns 429).
+    const secondSend = responseStub();
+    state.getGuard("login").lastSentAt = new Date(Date.now() - 120_000);
+    await authController.sendOtp({
+        body: { email: user.email, purpose: "login" },
+        ip: sharedIp
+    }, secondSend);
+    assert.equal(secondSend.statusCode, 202);
+
+    for (let i = 0; i < otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT; i += 1) {
+        const res = responseStub();
+        await authController.verifyOtp({
+            body: { email: user.email, otp: "000000", purpose: "login" },
+            ip: sharedIp
+        }, res);
+        assert.equal(res.statusCode, 401);
+    }
+    const blockedRes = responseStub();
+    await authController.verifyOtp({
+        body: {
+            email: user.email,
+            otp: sentEmails[1].otp,
+            challengeToken: secondSend.body.challengeToken,
+            purpose: "login"
+        },
+        ip: sharedIp
+    }, blockedRes);
+    assert.equal(blockedRes.statusCode, 429);
+    assert.equal(blockedRes.body.canRequestNewCode, true);
+
+    // User requests a fresh OTP after cooldown -> recovers requester bucket and verifies new OTP.
+    state.getGuard("login").lastSentAt = new Date(Date.now() - 120_000);
+    const recoverySend = responseStub();
+    await authController.sendOtp({
+        body: { email: user.email, purpose: "login" },
+        ip: sharedIp
+    }, recoverySend);
+    assert.equal(recoverySend.statusCode, 202);
+
+    const recoveryVerify = responseStub();
+    await authController.verifyOtp({
+        body: {
+            email: user.email,
+            otp: sentEmails[2].otp,
+            challengeToken: recoverySend.body.challengeToken,
+            purpose: "login"
+        },
+        ip: sharedIp
+    }, recoveryVerify);
+    assert.equal(recoveryVerify.statusCode, 200);
+    assert.equal(recoveryVerify.body.success, true);
 });
