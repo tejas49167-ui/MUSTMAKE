@@ -377,6 +377,7 @@ function createHarness({ page, fetchHandler }) {
 }
 
 test("Today page edits workouts and updates streak + caches on delete of first daily workout", async () => {
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
     const fetchCalls = [];
     let currentWorkouts = [
         {
@@ -385,7 +386,7 @@ test("Today page edits workouts and updates streak + caches on delete of first d
             weight: 0,
             reps: 10,
             sets: 2,
-            date: "2026-12-18"
+            date: todayStr
         }
     ];
     let currentStreak = 1;
@@ -409,7 +410,7 @@ test("Today page edits workouts and updates streak + caches on delete of first d
                     weight: payload.weight,
                     reps: payload.reps,
                     sets: payload.sets,
-                    date: "2026-12-18"
+                    date: todayStr
                 }];
                 return {
                     status: 200,

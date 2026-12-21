@@ -174,7 +174,7 @@
                 <dialog id="monitorSummary" class="monitor-summary" aria-labelledby="monitorSummaryTitle" aria-modal="true">
                     <div class="monitor-section-heading">
                         <div>
-                            <h3 id="monitorSummaryTitle">Review</h3>
+                            <h2 id="monitorSummaryTitle">Review</h2>
                             <p>${escapeHTML(exercise.name)}</p>
                         </div>
                     </div>
@@ -396,7 +396,8 @@
             </header>
 
             <div class="exercise-detail-layout">
-                <section class="exercise-demo-panel" aria-label="Exercise demonstration">
+                <section class="exercise-demo-panel" aria-labelledby="exerciseDemoHeading">
+                    <h2 id="exerciseDemoHeading" class="visually-hidden">Exercise demonstration</h2>
                     <div class="exercise-detail-media-content">
                         ${renderMedia(exercise)}
                         <p class="exercise-growth-tagline">
@@ -405,7 +406,8 @@
                     </div>
                 </section>
 
-                <section class="exercise-workout-panel" aria-label="Workout modes">
+                <section class="exercise-workout-panel" aria-labelledby="exerciseModesHeading">
+                    <h2 id="exerciseModesHeading" class="visually-hidden">Workout modes</h2>
                     ${modeButtons}
                     ${unsupportedAiMessage}
 

@@ -343,13 +343,11 @@ const photoInput = document.getElementById("profilePhotoInput");
 const photoPreview = document.getElementById("profilePhotoPreview");
 const savePhotoButton = document.getElementById("saveProfilePhoto");
 const photoPreviewHistoryKey = "mustmakeProfilePhotoPreview";
-let selectedPhotoData = "";
 let selectedPhotoFile = null;
 
 function closePhotoDialog() {
     photoDialog.hidden = true;
     photoInput.value = "";
-    selectedPhotoData = "";
     selectedPhotoFile = null;
     savePhotoButton.disabled = true;
     document.getElementById("profilePhotoButton").focus();
@@ -384,7 +382,6 @@ photoInput.addEventListener("change", () => {
         window.MUSTMAKE.validateCloudinaryImage(file);
     } catch (error) {
         window.showToast(error.message, { type: "warning" });
-        selectedPhotoData = "";
         selectedPhotoFile = null;
         savePhotoButton.disabled = true;
         photoPreview.src = document.getElementById("profilePhoto").src;
@@ -398,17 +395,14 @@ photoInput.addEventListener("change", () => {
     reader.onload = () => {
         if (typeof reader.result !== "string") {
             window.showToast("Could not preview this photo.", { type: "error" });
-            selectedPhotoData = "";
             savePhotoButton.disabled = true;
             return;
         }
-        selectedPhotoData = reader.result;
-        photoPreview.src = selectedPhotoData;
+        photoPreview.src = reader.result;
         savePhotoButton.disabled = false;
     };
     reader.onerror = () => {
         window.showToast("Could not preview this photo.", { type: "error" });
-        selectedPhotoData = "";
         savePhotoButton.disabled = true;
     };
     reader.readAsDataURL(file);

@@ -103,7 +103,6 @@ async function validateGoogleOAuthState(req, res, next) {
 
 module.exports = {
     STATE_COOKIE_NAME,
-    STATE_TTL_MS,
     stateCookieOptions,
     limitGoogleOAuthStart,
     beginGoogleOAuth,

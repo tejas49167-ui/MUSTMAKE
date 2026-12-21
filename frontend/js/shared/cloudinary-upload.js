@@ -2,11 +2,30 @@
     "use strict";
 
     const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
-    const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const ALLOWED_IMAGE_TYPES = new Set([
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp"
+    ]);
+    const ALLOWED_IMAGE_EXT = /\.(?:jpe?g|png|webp)$/i;
 
     function validateCloudinaryImage(file) {
-        if (!file || !ALLOWED_IMAGE_TYPES.has(file.type)) {
+        const normalizedType = typeof file?.type === "string"
+            ? file.type.trim().toLowerCase()
+            : "";
+        if (!file || !ALLOWED_IMAGE_TYPES.has(normalizedType)) {
             throw new Error("Please select a JPG, PNG or WebP image.");
+        }
+        if (
+            typeof file.name === "string" &&
+            file.name.trim() !== "" &&
+            !ALLOWED_IMAGE_EXT.test(file.name.trim())
+        ) {
+            throw new Error("Please select a JPG, PNG or WebP image.");
+        }
+        if (typeof file.size !== "number" || !Number.isFinite(file.size) || file.size <= 0) {
+            throw new Error("Please select a valid image file.");
         }
         if (file.size > MAX_IMAGE_SIZE) {
             throw new Error("Profile photo must be smaller than 2 MB.");
@@ -16,12 +35,25 @@
     async function uploadCloudinaryImage(file) {
         validateCloudinaryImage(file);
 
+        const uploadMetadata = {
+            fileType: file.type,
+            fileSize: file.size
+        };
+        if (typeof file.name === "string" && file.name.trim() !== "") {
+            uploadMetadata.fileName = file.name.trim();
+        }
+
         const signatureResponse = await fetch(
             `${window.backend_url}/api/profile/upload-signature`,
-            { method: "POST" }
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(uploadMetadata)
+            }
         );
         if (!signatureResponse.ok) {
-            throw new Error("Could not authorize photo upload.");
+            const errorData = await signatureResponse.json?.().catch(() => null);
+            throw new Error(errorData?.message || "Could not authorize photo upload.");
         }
 
         const {
@@ -32,7 +64,11 @@
             folder,
             public_id,
             publicId,
-            overwrite
+            overwrite,
+            upload_preset,
+            uploadPreset,
+            allowed_formats,
+            allowedFormats
         } = await signatureResponse.json();
 
         const formData = new FormData();
@@ -49,15 +85,28 @@
         if (overwrite) {
             formData.append("overwrite", "true");
         }
+        const resolvedUploadPreset = upload_preset || uploadPreset;
+        if (resolvedUploadPreset) {
+            formData.append("upload_preset", resolvedUploadPreset);
+        }
+        const resolvedAllowedFormats = allowed_formats || allowedFormats;
+        if (resolvedAllowedFormats) {
+            formData.append("allowed_formats", resolvedAllowedFormats);
+        }
 
         const uploadResponse = await fetch(
             `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
             { method: "POST", body: formData }
         );
         if (!uploadResponse.ok) {
+            const errorData = await uploadResponse.json?.().catch(() => null);
+            throw new Error(errorData?.error?.message || "Photo upload failed.");
+        }
+        const result = await uploadResponse.json();
+        if (!result || typeof result.secure_url !== "string" || !result.secure_url) {
             throw new Error("Photo upload failed.");
         }
-        return uploadResponse.json();
+        return result;
     }
 
     window.MUSTMAKE = window.MUSTMAKE || {};

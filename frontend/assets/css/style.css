@@ -167,7 +167,8 @@ a {
     margin-bottom: 45px;
 }
 
-.hero h1 {
+.hero h1,
+.hero .guest-hero-title {
     color: var(--text-primary);
 
 }
@@ -1209,8 +1210,10 @@ small,
 
 h1,
 .hero h1,
+.hero .guest-hero-title,
 .exercise-detail-heading h1,
-.auth-content h1 {
+.auth-content h1,
+.auth-content h2 {
     font-size: clamp(2rem, 4vw, 2.5rem);
     font-weight: 600;
     line-height: 1.12;
@@ -1221,7 +1224,6 @@ h2,
 .person-top h2,
 .public-profile-header h2,
 .workout-section h3,
-.exercise-section-heading h2,
 .library-heading h2,
 .social-section h2,
 .profile-socials h3,
@@ -1239,6 +1241,7 @@ p,
 
 .topbar nav button,
 .hero h1,
+.hero .guest-hero-title,
 .person-top h2,
 .workout-name,
 .history-date,
@@ -1246,6 +1249,7 @@ p,
 .public-profile-header h2,
 .profile-detail strong,
 .auth-content h1,
+.auth-content h2,
 .auth-footer a,
 .competition-user-info strong {
     color: var(--text-primary);
@@ -1289,7 +1293,8 @@ p,
     border-color: var(--glass-border);
 }
 
-.hero h1 {
+.hero h1,
+.hero .guest-hero-title {
     font-size: clamp(2rem, 4vw, 2.5rem);
     font-weight: 600;
     line-height: 1.12;
@@ -1470,7 +1475,8 @@ textarea:focus-visible {
 }
 
 @media (max-width: 800px) {
-    .hero h1 {
+    .hero h1,
+    .hero .guest-hero-title {
         font-size: clamp(2rem, 7vw, 2.5rem);
     }
 
@@ -2959,7 +2965,8 @@ textarea:focus {
     padding: 38px 16px 48px;
 }
 
-.otp-login-page .otp-login-form h1 {
+.otp-login-page .otp-login-form h1,
+.otp-login-page .otp-login-form h2 {
     margin-bottom: 12px;
     font-size: clamp(2.25rem, 7vw, 2.6rem);
     font-weight: 600;
@@ -3262,35 +3269,6 @@ body {
     gap: clamp(28px, 4vw, 42px);
 }
 
-.exercise-section {
-    min-width: 0;
-}
-
-.exercise-section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 15px;
-}
-
-.exercise-section-heading h2 {
-    color: var(--text-primary);
-    font-size: clamp(18px, 1.7vw, 21px);
-    letter-spacing: -0.025em;
-}
-
-.exercise-section .exercise-card-content {
-    min-height: 0;
-    padding: 15px 16px;
-}
-
-.exercise-section .exercise-card h3 {
-    min-height: 0;
-    margin: 0;
-    font-size: clamp(15px, 1.15vw, 17px);
-}
-
 body.app-page .exercise-library-page .exercise-card h3 {
     text-align: center;
 }
@@ -3389,8 +3367,6 @@ body.app-page .exercise-library-page .exercise-card h3 {
         margin-top: 0;
         order: 1;
     }
-    .exercise-section-heading { margin-bottom: clamp(11px, 3vw, 15px); }
-    .exercise-section-heading h2 { font-size: clamp(20px, 4.7vw, 24px); }
     .exercise-library-groups { gap: clamp(25px, 7vw, 36px); }
     .library-heading { align-items: center; flex-direction: row; gap: var(--mobile-space); margin-bottom: clamp(14px, 3vw, 18px); }
     .library-heading h2 { font-size: clamp(20px, 5.3vw, 23px); letter-spacing: -0.02em; }
@@ -3399,12 +3375,12 @@ body.app-page .exercise-library-page .exercise-card h3 {
     .exercise-card-media { height: clamp(112px, 31vw, 142px); }
     .exercise-card-media > svg { width: 96%; }
     .exercise-card-content { min-height: clamp(180px, 51vw, 205px); padding: clamp(10px, 3vw, 14px); }
-    .exercise-section .exercise-card-content { min-height: 0; padding: clamp(12px, 3vw, 15px); }
     .exercise-card h3 { min-height: 39px; margin-bottom: 6px; font-size: clamp(14px, 3.8vw, 15px); }
 
     .profile-card { border-radius: 18px; }
 
-    .hero h1 { font-size: clamp(2rem, 7vw, 2.5rem); }
+    .hero h1,
+    .hero .guest-hero-title { font-size: clamp(2rem, 7vw, 2.5rem); }
     body,
     body * { writing-mode: horizontal-tb; text-orientation: mixed; }
 }

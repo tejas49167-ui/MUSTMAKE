@@ -35,6 +35,10 @@ const addWorkout = async (req, res) => {
 
         return res.status(201).json(workout);
     } catch (error) {
+        if (error?.name === "ValidationError") {
+            const firstMessage = Object.values(error.errors || {})[0]?.message;
+            return res.status(400).json({ message: firstMessage || "Invalid workout data." });
+        }
         logFailure("Save workout failed.", error);
         return res.status(500).json({ message: "Could not save workout." });
     }
@@ -186,6 +190,10 @@ const updateWorkout = async (req, res) => {
 
         return res.json({ workout, streak });
     } catch (error) {
+        if (error?.name === "ValidationError") {
+            const firstMessage = Object.values(error.errors || {})[0]?.message;
+            return res.status(400).json({ message: firstMessage || "Invalid workout data." });
+        }
         logFailure("Update workout failed.", error);
         return res.status(500).json({ message: "Could not update workout." });
     }

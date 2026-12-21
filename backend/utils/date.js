@@ -19,38 +19,49 @@ function getDateString(date = new Date()) {
     return `${values.year}-${values.month}-${values.day}`;
 }
 
+function isValidDateString(value) {
+    if (typeof value !== "string") return false;
+    const trimmed = value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
+    const year = Number(trimmed.slice(0, 4));
+    if (year < 1) return false;
+    const parsed = new Date(`${trimmed}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === trimmed;
+}
+
 function previousDateString(dateString) {
-    const date = new Date(`${dateString}T00:00:00.000Z`);
+    if (!isValidDateString(dateString)) return null;
+    const date = new Date(`${dateString.trim()}T00:00:00.000Z`);
     date.setUTCDate(date.getUTCDate() - 1);
     return date.toISOString().split("T")[0];
 }
 
 function calculateStreak(workouts, today = getDateString()) {
-    if (!workouts || workouts.length === 0) {
+    if (!workouts || workouts.length === 0 || !isValidDateString(today)) {
         return 0;
     }
 
     const dates = new Set(
         workouts
-            .map(workout => String(
-                typeof workout === "string" ? workout : workout.date || ""
-            ).slice(0, 10))
-            .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date))
+            .filter(workout => workout !== null && workout !== undefined)
+            .map(workout => {
+                const rawDate = typeof workout === "string"
+                    ? workout
+                    : (typeof workout.date === "string" ? workout.date : "");
+                return rawDate.trim().slice(0, 10);
+            })
+            .filter(isValidDateString)
     );
 
     let streak = 0;
-    let currentDate = today;
+    let currentDate = today.trim();
 
     // Keep yesterday's streak alive until the current app-local day ends.
     if (!dates.has(currentDate)) {
         currentDate = previousDateString(currentDate);
     }
 
-    while (true) {
-        if (!dates.has(currentDate)) {
-            break;
-        }
-
+    while (currentDate && dates.has(currentDate)) {
         streak++;
         currentDate = previousDateString(currentDate);
     }
@@ -60,6 +71,7 @@ function calculateStreak(workouts, today = getDateString()) {
 
 module.exports = {
     getDateString,
+    isValidDateString,
     previousDateString,
     calculateStreak
 };

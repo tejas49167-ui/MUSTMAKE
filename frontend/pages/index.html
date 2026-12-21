@@ -18,9 +18,10 @@
     <div id="navbar"></div>
 
     <main class="container">
+        <h1 class="visually-hidden">Today</h1>
         <section id="guestCta" class="today-guest" hidden>
             <section class="hero">
-                <h1>Today</h1>
+                <h2 class="guest-hero-title">Today</h2>
                 <p class="subtitle">Log in to see your workouts and daily streak.</p>
             </section>
             <p class="auth-footer"><a href="/login">Sign in</a> · <a href="/signup">Create account</a></p>
@@ -51,7 +52,9 @@
 
         <section class="exercise-library-page">
             <section class="exercise-library" aria-labelledby="workoutChoiceTitle">
-                <div class="library-heading"></div>
+                <div class="library-heading">
+                    <h2 id="workoutChoiceTitle" class="visually-hidden">Choose an exercise</h2>
+                </div>
                 <div id="exerciseGrid" class="exercise-library-groups" aria-live="polite"></div>
             </section>
         </section>

@@ -130,7 +130,6 @@ module.exports = {
     OTP_VERIFY_EMAIL_LIMIT,
     OTP_VERIFY_IP_LIMIT,
     OTP_SEND_WINDOW_MS,
-    OTP_VERIFY_WINDOW_MS,
     createCounterPipeline,
     hashKey,
     allowRequest,

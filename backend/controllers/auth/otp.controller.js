@@ -493,18 +493,5 @@ const verifyOtp = async (req, res) => {
 
 module.exports = {
     sendOtp,
-    verifyOtp,
-    // Exported for unit testing individual responsibilities without Express mocks
-    _helpers: {
-        verifyHashesTimingSafe,
-        resolveSignupData,
-        isOtpLocked,
-        isWithinCooldown,
-        claimOtpSend,
-        incrementOtpFailures,
-        resetOtpGuard,
-        createAndDispatchOtp,
-        recordFailedVerification,
-        finalizeLoginSession
-    }
+    verifyOtp
 };

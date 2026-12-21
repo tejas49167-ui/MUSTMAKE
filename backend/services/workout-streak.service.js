@@ -1,6 +1,11 @@
 const User = require("../models/User");
 const Workout = require("../models/Workout");
-const { calculateStreak, getDateString, previousDateString } = require("../utils/date");
+const {
+    calculateStreak,
+    getDateString,
+    isValidDateString,
+    previousDateString
+} = require("../utils/date");
 
 async function getWorkoutStreak(userId, today = getDateString(), userModelOrDependencies = User) {
     let userModel = User;
@@ -79,8 +84,9 @@ async function recalculateUserStreak(userId, today = getDateString(), dependenci
     });
 
     const validDates = (workoutDates || [])
-        .map(d => String(d).slice(0, 10))
-        .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .filter(d => typeof d === "string")
+        .map(d => d.trim().slice(0, 10))
+        .filter(isValidDateString)
         .sort();
 
     const lastWorkoutDate = validDates.length > 0 ? validDates[validDates.length - 1] : null;

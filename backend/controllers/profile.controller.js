@@ -17,10 +17,13 @@ const {
 } = require("../utils/auth-cookie");
 const { getCookieValue } = require("../utils/cookie");
 const {
+    MAX_PROFILE_IMAGE_SIZE,
     parsePrivacyUpdate,
     parseProfileFields,
     parseProfilePicture,
-    parseSignupProfile
+    parseSignupProfile,
+    validateProfileUploadRequest,
+    validateUploadedImageMetadata
 } = require("../schemas/profile.schemas");
 const { getDateString } = require("../utils/date");
 const { logFailure } = require("../utils/safe-log");
@@ -36,20 +39,35 @@ const getUploadSignature = async (req, res) => {
         if (!req.userId) {
             return res.status(401).json({ message: "Authentication required." });
         }
+
+        const uploadValidation = validateProfileUploadRequest(req.body);
+        if (!uploadValidation.valid) {
+            return sendProfileValidationError(res, uploadValidation);
+        }
+
         const timestamp = Math.round(Date.now() / 1000);
         const folder = "just-do-it/profile-pictures";
         const public_id = `user_${req.userId}`;
+        const allowed_formats = "jpg,jpeg,png,webp";
+        const upload_preset = process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET?.trim();
         const config = cloudinary.config();
 
         if (!config.api_key || !config.api_secret || !config.cloud_name) {
             return res.status(500).json({ message: "Cloudinary is not configured." });
         }
+        if (!upload_preset) {
+            return res.status(500).json({
+                message: "Cloudinary profile upload preset is not configured."
+            });
+        }
 
         const paramsToSign = {
+            allowed_formats,
             folder,
             overwrite: true,
             public_id,
-            timestamp
+            timestamp,
+            upload_preset
         };
 
         const signature = cloudinary.utils.api_sign_request(
@@ -65,7 +83,12 @@ const getUploadSignature = async (req, res) => {
             folder,
             public_id,
             publicId: public_id,
-            overwrite: true
+            overwrite: true,
+            upload_preset,
+            uploadPreset: upload_preset,
+            allowed_formats,
+            allowedFormats: allowed_formats,
+            maxFileSize: MAX_PROFILE_IMAGE_SIZE
         });
     } catch (error) {
         logFailure("Generate upload signature failed.", error);
@@ -106,6 +129,43 @@ function applyNormalizedProfile(user, values, profilePictureUrl) {
     if (hasSocials) user.socials = socials;
 }
 
+async function verifyUploadedProfileImage(publicId, userId) {
+    const expectedPublicId = `just-do-it/profile-pictures/user_${userId}`;
+    let resource;
+    try {
+        resource = await cloudinary.api.resource(publicId, {
+            resource_type: "image"
+        });
+    } catch (error) {
+        const statusCode = error?.http_code || error?.error?.http_code;
+        if (statusCode === 404) {
+            return {
+                valid: false,
+                status: 400,
+                message: "Uploaded profile photo could not be found."
+            };
+        }
+        logFailure("Verify Cloudinary profile image failed.", error);
+        return {
+            valid: false,
+            status: 502,
+            message: "Could not verify uploaded profile photo."
+        };
+    }
+
+    const metadataValidation = validateUploadedImageMetadata(resource);
+    if (!metadataValidation.valid) {
+        if (publicId === expectedPublicId) {
+            await cloudinary.uploader
+                .destroy(publicId, { resource_type: "image" })
+                .catch(() => {});
+        }
+        return metadataValidation;
+    }
+
+    return { valid: true };
+}
+
 async function applyProfileData(user, body, requireName) {
     const normalized = parseProfileFields(body, { requireName });
     if (!normalized.valid) return normalized;
@@ -115,6 +175,17 @@ async function applyProfileData(user, body, requireName) {
         : undefined;
     const picture = parseProfilePicture(normalized.values.profilePicture, pictureCloudName);
     if (!picture.valid) return picture;
+
+    if (picture.value && picture.value !== user.profilePicture) {
+        const publicId = extractCloudinaryPublicId(picture.value);
+        if (!publicId) {
+            return { valid: false, status: 400, message: "Invalid profile photo." };
+        }
+        const verification = await verifyUploadedProfileImage(publicId, user._id);
+        if (!verification.valid) {
+            return verification;
+        }
+    }
 
     applyNormalizedProfile(user, normalized.values, picture.value);
     return null;

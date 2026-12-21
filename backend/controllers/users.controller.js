@@ -8,6 +8,10 @@ const { getWorkoutHistoryPage } = require("../services/workout-history.service")
 const { logFailure } = require("../utils/safe-log");
 
 const searchUsers = async (req, res) => {
+    if (!req.userId) {
+        return res.status(401).json({ message: "Authentication required." });
+    }
+
     const query = typeof req.query.q === "string"
         ? req.query.q.trim().slice(0, 100)
         : "";
@@ -40,6 +44,10 @@ const searchUsers = async (req, res) => {
 };
 
 const getPublicProfile = async (req, res) => {
+    if (!req.userId) {
+        return res.status(401).json({ message: "Authentication required." });
+    }
+
     if (!mongoose.isValidObjectId(req.params.id)) {
         return res.status(400).json({ message: "Invalid user ID." });
     }
@@ -52,8 +60,9 @@ const getPublicProfile = async (req, res) => {
             return res.status(404).json({ message: "User not found." });
         }
 
-        if (user.isPrivate && String(user._id) !== String(req.userId)) {
-            return res.status(404).json({ message: "User not found." });
+        const isOwner = String(user._id) === String(req.userId);
+        if (user.isPrivate && !isOwner) {
+            return res.status(403).json({ message: "This account is private." });
         }
 
         const historyPage = await getWorkoutHistoryPage(user._id, req.query);

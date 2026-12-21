@@ -21,8 +21,10 @@
     <div id="navbar"></div>
 
     <main class="container">
+        <h1 class="visually-hidden">Competition</h1>
 
-        <section class="competition-search-area" aria-label="Find people">
+        <section class="competition-search-area" aria-labelledby="findPeopleTitle">
+            <h2 id="findPeopleTitle" class="visually-hidden">Find people</h2>
             <div class="search-control" id="peopleSearch">
                 <button
                     class="search-trigger"
@@ -49,8 +51,8 @@
             <div id="searchResults" class="competition-results" aria-live="polite"></div>
         </section>
 
-        <section class="competition-people">
-   
+        <section class="competition-people" aria-labelledby="competitorsTitle">
+            <h2 id="competitorsTitle" class="visually-hidden">Your competitors</h2>
             <div id="competitionList" class="competition-grid">Work hard with good mindset</div>
         </section>
 

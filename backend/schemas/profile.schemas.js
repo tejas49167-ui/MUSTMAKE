@@ -2,9 +2,20 @@ const {
     MAX_SOCIAL_LINKS,
     PROFILE_LIMITS,
     coerceSocialsInput,
+    escapeRegex,
     isPlainObject,
     parseSocialUrl
 } = require("../utils/validation");
+
+const MAX_PROFILE_IMAGE_SIZE = 2 * 1024 * 1024;
+const ALLOWED_PROFILE_IMAGE_FORMATS = new Set(["jpg", "jpeg", "png", "webp"]);
+const ALLOWED_PROFILE_IMAGE_TYPES = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp"
+]);
+const ALLOWED_PROFILE_IMAGE_EXT = /\.(?:jpe?g|png|webp)$/i;
 
 function invalid(message) {
     return { valid: false, status: 400, message };
@@ -142,18 +153,124 @@ function parseProfilePicture(profilePicture, cloudName) {
     }
 
     if (typeof profilePicture === "string") {
-        const pattern = cloudName
-            ? new RegExp(
-                  `^https://res\\.cloudinary\\.com/${cloudName}/image/upload/.+`,
-                  "i"
-              )
-            : /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/.+/i;
-        if (pattern.test(profilePicture)) {
+        let parsedUrl;
+        try {
+            parsedUrl = new URL(profilePicture);
+        } catch {
+            return invalid("Invalid profile photo.");
+        }
+
+        if (
+            parsedUrl.protocol !== "https:" ||
+            parsedUrl.hostname !== "res.cloudinary.com" ||
+            parsedUrl.search ||
+            parsedUrl.hash ||
+            parsedUrl.username ||
+            parsedUrl.password
+        ) {
+            return invalid("Invalid profile photo.");
+        }
+
+        let decodedPath;
+        try {
+            decodedPath = decodeURIComponent(parsedUrl.pathname);
+        } catch {
+            return invalid("Invalid profile photo.");
+        }
+
+        if (decodedPath.includes("..") || decodedPath.includes("\\")) {
+            return invalid("Invalid profile photo.");
+        }
+
+        const cloudSegment = cloudName ? escapeRegex(cloudName) : "[^/]+";
+        const pattern = new RegExp(
+            `^/${cloudSegment}/image/upload/(?:v\\d+/)?.+\\.(?:jpe?g|png|webp)$`,
+            "i"
+        );
+        if (pattern.test(decodedPath)) {
             return { valid: true, value: profilePicture };
         }
     }
 
     return invalid("Invalid profile photo.");
+}
+
+function validateProfileUploadRequest(body) {
+    if (body === undefined || body === null) {
+        return { valid: true };
+    }
+    if (!isPlainObject(body)) {
+        return invalid("Upload metadata must be an object.");
+    }
+
+    const fileType = body.fileType ?? body.mimeType ?? body.type;
+    if (fileType !== undefined) {
+        if (
+            typeof fileType !== "string" ||
+            !ALLOWED_PROFILE_IMAGE_TYPES.has(fileType.trim().toLowerCase())
+        ) {
+            return invalid("Only JPG, JPEG, PNG and WebP images are allowed.");
+        }
+    }
+
+    if (body.format !== undefined) {
+        const normalizedFormat = typeof body.format === "string"
+            ? body.format.trim().toLowerCase().replace(/^\./, "")
+            : "";
+        if (!ALLOWED_PROFILE_IMAGE_FORMATS.has(normalizedFormat)) {
+            return invalid("Only JPG, JPEG, PNG and WebP images are allowed.");
+        }
+    }
+
+    const fileName = body.fileName ?? body.filename ?? body.originalName;
+    if (fileName !== undefined) {
+        if (
+            typeof fileName !== "string" ||
+            !fileName.trim() ||
+            !ALLOWED_PROFILE_IMAGE_EXT.test(fileName.trim())
+        ) {
+            return invalid("Only JPG, JPEG, PNG and WebP images are allowed.");
+        }
+    }
+
+    const fileSize = body.fileSize ?? body.size;
+    if (fileSize !== undefined) {
+        if (typeof fileSize !== "number" || !Number.isFinite(fileSize)) {
+            return invalid("Invalid profile photo file size.");
+        }
+        if (fileSize <= 0) {
+            return invalid("Profile photo cannot be empty.");
+        }
+        if (fileSize > MAX_PROFILE_IMAGE_SIZE) {
+            return invalid("Profile photo must be 2 MB or smaller.");
+        }
+    }
+
+    return { valid: true };
+}
+
+function validateUploadedImageMetadata(resource) {
+    if (!isPlainObject(resource)) {
+        return invalid("Could not verify uploaded profile photo.");
+    }
+
+    const format = typeof resource.format === "string"
+        ? resource.format.trim().toLowerCase()
+        : "";
+    if (!ALLOWED_PROFILE_IMAGE_FORMATS.has(format)) {
+        return invalid("Only JPG, JPEG, PNG and WebP images are allowed.");
+    }
+
+    if (
+        typeof resource.bytes !== "number" ||
+        !Number.isFinite(resource.bytes) ||
+        resource.bytes <= 0 ||
+        resource.bytes > MAX_PROFILE_IMAGE_SIZE
+    ) {
+        return invalid("Profile photo must be 2 MB or smaller.");
+    }
+
+    return { valid: true };
 }
 
 function parseSignupProfile(body) {
@@ -176,8 +293,11 @@ function parsePrivacyUpdate(body) {
 }
 
 module.exports = {
+    MAX_PROFILE_IMAGE_SIZE,
     parsePrivacyUpdate,
     parseProfileFields,
     parseProfilePicture,
-    parseSignupProfile
+    parseSignupProfile,
+    validateProfileUploadRequest,
+    validateUploadedImageMetadata
 };

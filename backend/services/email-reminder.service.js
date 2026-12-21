@@ -327,12 +327,7 @@ async function runDueReminders(now = new Date(), dependencies = {}) {
 }
 
 module.exports = {
-    MAX_ATTEMPTS,
     NOTIFICATION_TYPE,
-    claimNotification,
-    hasExerciseToday,
-    isReminderEligible,
     processDueUser,
-    runDueReminders,
-    scheduleNextReminder
+    runDueReminders
 };

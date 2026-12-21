@@ -171,7 +171,9 @@ test("Cloudinary image uploads validate files and submit the signed multipart fo
                         cloudName: "cloud",
                         folder: "profiles",
                         publicId: "user-1",
-                        overwrite: true
+                        overwrite: true,
+                        uploadPreset: "mustmake_profile_uploads",
+                        allowedFormats: "jpg,jpeg,png,webp"
                     })
                 };
             }
@@ -189,17 +191,30 @@ test("Cloudinary image uploads validate files and submit the signed multipart fo
         /JPG, PNG or WebP/
     );
     assert.throws(
+        () => validateCloudinaryImage({ type: "image/png", name: "fake.svg", size: 100 }),
+        /JPG, PNG or WebP/
+    );
+    assert.throws(
+        () => validateCloudinaryImage({ type: "image/png", size: 0 }),
+        /valid image file/
+    );
+    assert.throws(
         () => validateCloudinaryImage({ type: "image/png", size: 2 * 1024 * 1024 + 1 }),
         /smaller than 2 MB/
     );
 
-    const file = { type: "image/webp", size: 2 * 1024 * 1024 };
+    const file = { type: "image/webp", name: "avatar.webp", size: 2 * 1024 * 1024 };
     const result = await uploadCloudinaryImage(file);
     assert.equal(result.secure_url, "https://res.cloudinary.test/photo.jpg");
     assert.deepEqual(calls.map(([url, options]) => [url, options.method]), [
         ["https://api.example.test/api/profile/upload-signature", "POST"],
         ["https://api.cloudinary.com/v1_1/cloud/image/upload", "POST"]
     ]);
+    assert.deepEqual(JSON.parse(calls[0][1].body), {
+        fileType: "image/webp",
+        fileSize: 2 * 1024 * 1024,
+        fileName: "avatar.webp"
+    });
     assert.deepEqual(calls[1][1].body.fields, [
         ["file", file],
         ["api_key", "api-key"],
@@ -207,7 +222,9 @@ test("Cloudinary image uploads validate files and submit the signed multipart fo
         ["signature", "signature"],
         ["folder", "profiles"],
         ["public_id", "user-1"],
-        ["overwrite", "true"]
+        ["overwrite", "true"],
+        ["upload_preset", "mustmake_profile_uploads"],
+        ["allowed_formats", "jpg,jpeg,png,webp"]
     ]);
 });
 

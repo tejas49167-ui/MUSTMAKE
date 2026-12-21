@@ -7,6 +7,7 @@ const Competition = require("../models/Competition");
 const workoutController = require("../controllers/workout.controller");
 const profileController = require("../controllers/profile.controller");
 const competitionController = require("../controllers/competition.controller");
+const usersController = require("../controllers/users.controller");
 
 function responseStub() {
     return {
@@ -223,4 +224,108 @@ test("Competition model defines secondary index on competitor", () => {
         ([fields]) => fields.competitor === 1 && Object.keys(fields).length === 1
     );
     assert.ok(competitorIndex, "Index on competitor: 1 should exist");
+});
+
+test("private profiles enforce 401 for anonymous requests and 403 for non-owners while allowing owners", async t => {
+    const ownerId = new mongoose.Types.ObjectId();
+    const otherUserId = new mongoose.Types.ObjectId();
+    const missingUserId = new mongoose.Types.ObjectId();
+    const privateUser = {
+        _id: ownerId,
+        name: "Private Athlete",
+        username: "private_athlete",
+        isPrivate: true
+    };
+    const publicUser = {
+        _id: otherUserId,
+        name: "Public Athlete",
+        username: "public_athlete",
+        isPrivate: false
+    };
+
+    installStubs(t, {
+        User: {
+            findById: id => ({
+                select: async () => {
+                    if (String(id) === String(ownerId)) return privateUser;
+                    if (String(id) === String(otherUserId)) return publicUser;
+                    return null;
+                }
+            })
+        },
+        Workout: {
+            find: () => ({
+                select() { return this; },
+                sort() { return this; },
+                limit() { return this; },
+                lean: async () => []
+            })
+        }
+    });
+
+    const unauthProfileRes = responseStub();
+    await usersController.getPublicProfile({ params: { id: ownerId.toString() }, query: {} }, unauthProfileRes);
+    assert.equal(unauthProfileRes.statusCode, 401);
+
+    const unauthSearchRes = responseStub();
+    await usersController.searchUsers({ query: { q: "athlete" } }, unauthSearchRes);
+    assert.equal(unauthSearchRes.statusCode, 401);
+
+    const forbiddenRes = responseStub();
+    await usersController.getPublicProfile({
+        userId: otherUserId.toString(),
+        params: { id: ownerId.toString() },
+        query: {}
+    }, forbiddenRes);
+    assert.equal(forbiddenRes.statusCode, 403);
+    assert.equal(forbiddenRes.body.message, "This account is private.");
+    assert.equal(forbiddenRes.body.user, undefined);
+
+    const ownerRes = responseStub();
+    await usersController.getPublicProfile({
+        userId: ownerId.toString(),
+        params: { id: ownerId.toString() },
+        query: {}
+    }, ownerRes);
+    assert.equal(ownerRes.statusCode, 200);
+    assert.equal(ownerRes.body.user.username, "private_athlete");
+
+    const missingRes = responseStub();
+    await usersController.getPublicProfile({
+        userId: otherUserId.toString(),
+        params: { id: missingUserId.toString() },
+        query: {}
+    }, missingRes);
+    assert.equal(missingRes.statusCode, 404);
+});
+
+test("competition creation rejects unauthenticated requests with 401 and private accounts with 403", async t => {
+    const privateId = new mongoose.Types.ObjectId().toString();
+    let createCalled = false;
+
+    installStubs(t, {
+        User: {
+            findById: async id => (id === privateId ? { _id: privateId, isPrivate: true } : null)
+        },
+        Competition: {
+            findOne: async () => null,
+            create: async () => {
+                createCalled = true;
+                return {};
+            }
+        }
+    });
+
+    const unauthRes = responseStub();
+    await competitionController.addCompetitor({ body: { competitorId: privateId } }, unauthRes);
+    assert.equal(unauthRes.statusCode, 401);
+
+    const forbiddenRes = responseStub();
+    await competitionController.addCompetitor({
+        userId: "other-user",
+        body: { competitorId: privateId }
+    }, forbiddenRes);
+    assert.equal(forbiddenRes.statusCode, 403);
+    assert.equal(forbiddenRes.body.message, "This account is private.");
+    assert.equal(createCalled, false);
 });

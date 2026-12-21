@@ -127,6 +127,48 @@ test("profile consent, privacy, and Cloudinary URL schemas preserve their errors
         ).value,
         "https://res.cloudinary.com/demo/image/upload/photo.jpg"
     );
+    assert.equal(
+        parseProfilePicture(
+            "https://res.cloudinary.com/demo/image/upload/v123/photo.jpeg",
+            "demo"
+        ).valid,
+        true
+    );
+    assert.equal(
+        parseProfilePicture(
+            "https://res.cloudinary.com/demo/image/upload/v123/photo.webp",
+            "demo"
+        ).valid,
+        true
+    );
+    assertInvalid(
+        parseProfilePicture(
+            "https://res.cloudinary.com/demo/image/upload/v123/evil.svg",
+            "demo"
+        ),
+        "Invalid profile photo."
+    );
+    assertInvalid(
+        parseProfilePicture(
+            "https://res.cloudinary.com/demo/image/upload/v123/anim.gif",
+            "demo"
+        ),
+        "Invalid profile photo."
+    );
+    assertInvalid(
+        parseProfilePicture(
+            "https://res.cloudinary.com/other/image/upload/v123/photo.jpg",
+            "demo"
+        ),
+        "Invalid profile photo."
+    );
+    assertInvalid(
+        parseProfilePicture(
+            "https://res.cloudinary.com/demo/image/upload/v123/photo.jpg?x=1",
+            "demo"
+        ),
+        "Invalid profile photo."
+    );
 });
 
 test("workout schema rejects invalid exercise-specific values and normalizes valid entries", () => {
@@ -245,11 +287,31 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         unit: null
     });
     assert.equal(parsed.date, "2026-12-01");
+    assert.equal(parseAddWorkout({ exercise: "Plank", duration: 30 }).date, null);
+    assert.equal(parseAddWorkout({ exercise: "Plank", duration: 30, date: null }).date, null);
     assert.equal(
-        parseAddWorkout({ exercise: "Plank", duration: 30, date: "not-a-date" })
-            .date,
-        null
+        parseAddWorkout({ exercise: "Plank", duration: 30, date: "2024-02-29" }).date,
+        "2024-02-29"
     );
+    for (const badDate of [
+        "not-a-date",
+        "2026-02-29",
+        "2026-02-30",
+        "2026-04-31",
+        "2026-13-01",
+        "2026-00-10",
+        "2026-1-5",
+        "2026-12-01T12:00:00Z",
+        "",
+        "   ",
+        12345,
+        {}
+    ]) {
+        assertInvalid(
+            parseAddWorkout({ exercise: "Plank", duration: 30, date: badDate }),
+            "Date must be in YYYY-MM-DD format."
+        );
+    }
 
     assertInvalid(parseUpdateWorkout(null, {}), "Workout data must be an object.");
     const existingPushups = {
@@ -392,4 +454,12 @@ test("User and Workout Mongoose models enforce scientifically verified bounds", 
         date: "2026-12-18"
     });
     await assert.rejects(invalidWorkout.validate());
+
+    const invalidDateWorkout = new Workout({
+        user: new mongoose.Types.ObjectId(),
+        exercise: "Plank",
+        duration: 30,
+        date: "2026-02-30"
+    });
+    await assert.rejects(invalidDateWorkout.validate(), /Date must be in YYYY-MM-DD format/);
 });

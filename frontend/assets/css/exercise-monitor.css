@@ -20,6 +20,7 @@
 }
 
 .monitor-heading h2,
+.monitor-section-heading h2,
 .monitor-section-heading h3 {
     margin: 0;
     color: var(--text-primary);
@@ -574,6 +575,7 @@ body.smart-camera-fullscreen > :not(.monitor-preview) {
     justify-content: flex-start;
 }
 
+.monitor-section-heading h2,
 .monitor-section-heading h3 {
     font-size: 13px;
 }

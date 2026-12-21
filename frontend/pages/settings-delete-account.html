@@ -20,9 +20,10 @@
     <div id="navbar"></div>
 
     <main class="settings-container settings-delete-flow" data-delete-account-flow>
+        <h1 class="visually-hidden">Delete account</h1>
 
         <section id="deleteFeedbackStep" class="settings-delete-step" aria-labelledby="deleteFeedbackHeading">
-            <h1 id="deleteFeedbackHeading" class="settings-delete-title">Why you did not like MUSTMAKE?</h1>
+            <h2 id="deleteFeedbackHeading" class="settings-delete-title">Why you did not like MUSTMAKE?</h2>
             <form id="deleteFeedbackForm" class="settings-delete-form" novalidate>
                 <textarea
                     id="deleteFeedbackInput"
@@ -44,10 +45,10 @@
         </section>
 
         <section id="deleteSorryStep" class="settings-delete-step" aria-labelledby="deleteSorryHeading" hidden>
-            <h1 id="deleteSorryHeading" class="settings-delete-lead">
+            <h2 id="deleteSorryHeading" class="settings-delete-lead">
                 We are sorry that you felt that way.
-            </h1>
-            <h1>We will try to improve MUSTMAKE.</h1>
+            </h2>
+            <p class="settings-delete-line">We will try to improve MUSTMAKE.</p>
             <div class="settings-delete-actions">
                 <a id="staySorryButton" class="settings-flow-button settings-stay-button" href="/index.html">
                     Stay
@@ -57,10 +58,10 @@
         </section>
 
         <section id="deleteFarewellStep" class="settings-delete-step settings-delete-farewell" aria-labelledby="deleteFarewellMessage" hidden>
-            <h1 id="deleteFarewellMessage" class="settings-delete-lead settings-delete-farewell-greeting"></h2>
+            <h2 id="deleteFarewellMessage" class="settings-delete-lead settings-delete-farewell-greeting"></h2>
             <div class="settings-delete-farewell-lines">
-                <h1>Don't stop your growth, discipline is the key.</h1>
-                <h1>All the best for your life!</h1>
+                <p class="settings-delete-line">Don't stop your growth, discipline is the key.</p>
+                <p class="settings-delete-line">All the best for your life!</p>
             </div>
             
             <p id="deleteAccountError" class="settings-delete-error" role="alert" hidden></p>

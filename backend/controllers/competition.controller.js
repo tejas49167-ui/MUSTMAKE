@@ -10,6 +10,10 @@ const {
 const { logFailure } = require("../utils/safe-log");
 
 const addCompetitor = async (req, res) => {
+    if (!req.userId) {
+        return res.status(401).json({ message: "Authentication required." });
+    }
+
     try {
         const parsed = parseAddCompetitor(req.body, req.userId);
         if (!parsed.valid) {
@@ -21,6 +25,10 @@ const addCompetitor = async (req, res) => {
         const competitor = await User.findById(competitorId);
         if (!competitor) {
             return res.status(404).json({ message: "User not found." });
+        }
+
+        if (competitor.isPrivate && String(competitor._id) !== String(req.userId)) {
+            return res.status(403).json({ message: "This account is private." });
         }
 
         const existing = await Competition.findOne({
@@ -56,6 +64,10 @@ const addCompetitor = async (req, res) => {
 };
 
 const removeCompetitor = async (req, res) => {
+    if (!req.userId) {
+        return res.status(401).json({ message: "Authentication required." });
+    }
+
     try {
         const parsed = parseRemoveCompetitorId(req.params.userId);
         if (!parsed.valid) {
@@ -83,6 +95,10 @@ const removeCompetitor = async (req, res) => {
 };
 
 const getCompetitors = async (req, res) => {
+    if (!req.userId) {
+        return res.status(401).json({ message: "Authentication required." });
+    }
+
     try {
         await connectDB();
         const competitions = await Competition.find({ owner: req.userId })

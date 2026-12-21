@@ -443,8 +443,7 @@ body.mobile-nav-open {
     background: transparent;
 }
 
-.exercise-card-content,
-.exercise-section .exercise-card-content {
+.exercise-card-content {
     min-height: 0;
     padding: 14px 0 18px;
 }
@@ -632,17 +631,6 @@ body.mobile-nav-open {
     border-color: #dadce0;
     opacity: 1;
     visibility: visible;
-}
-
-#navbar .topbar-start > .guest-menu-toggle {
-    display: flex !important;
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-}
-
-#navbar .topbar-start > .guest-menu-toggle:hover {
-    background: transparent;
 }
 
 :root .mobile-nav-panel.guest-mobile-nav-panel {
@@ -841,7 +829,6 @@ body.app-page .exercise-library-page .exercise-card-media {
     .profile-container,
     .exercise-library,
     .exercise-library-groups,
-    .exercise-section,
     .workout-section,
     .social-section,
     .competition-people,

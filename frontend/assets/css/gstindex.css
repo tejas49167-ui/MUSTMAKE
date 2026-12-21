@@ -32,47 +32,10 @@
             margin-inline: auto;
         }
 
-        .site-header {
-            border-bottom: 1px solid #222;
-        }
-
-        .nav {
-            min-height: 76px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 24px;
-        }
-
-        .brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 12px;
-            font-weight: 800;
-            letter-spacing: .12em;
-            text-decoration: none;
-        }
-
-        .brand img {
-            width: 38px;
-            height: 38px;
-            border-radius: 11px;
-        }
-
-        .nav-links {
-            display: flex;
-            align-items: center;
-            gap: 26px;
-            color: var(--muted);
-            font-size: .92rem;
-        }
-
-        .nav-links a,
         .footer-inner a {
             text-decoration: none;
         }
 
-        .nav-links a:hover,
         .text-link:hover {
             color: #fff;
         }
@@ -139,6 +102,8 @@
         }
 
         #hero-title {
+            max-width: 680px;
+            margin: 24px 0;
             font-size: clamp(3.2rem, 7vw, 6.4rem);
             font-weight: 600;
             line-height: .96;
@@ -384,24 +349,6 @@
         }
 
         @media (max-width: 760px) {
-            .nav {
-                min-height: 68px;
-            }
-
-            .nav-links {
-                gap: 14px;
-                font-size: .82rem;
-            }
-
-            .nav-links .about-link {
-                display: none;
-            }
-
-            .nav-links .button {
-                min-height: 40px;
-                padding-inline: 13px;
-            }
-
             .hero {
                 grid-template-columns: 1fr;
                 gap: 32px;
@@ -430,24 +377,6 @@
 
             .intro-title-text {
                 font-size: 72px;
-            }
-
-            .brand {
-                gap: 8px;
-                font-size: .88rem;
-            }
-
-            .brand img {
-                width: 32px;
-                height: 32px;
-            }
-
-            .nav-links {
-                gap: 10px;
-            }
-
-            .nav-links .exercise-link {
-                display: none;
             }
 
             .footer-inner {

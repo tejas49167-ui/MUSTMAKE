@@ -34,6 +34,5 @@ function parseEmailPreferences(body) {
 }
 
 module.exports = {
-    BOOLEAN_PREFERENCES,
     parseEmailPreferences
 };

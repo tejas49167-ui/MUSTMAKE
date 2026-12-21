@@ -103,3 +103,34 @@ test("workout history can preserve _id for authenticated owner management", asyn
     assert.equal(page.workouts[0]._id, workoutId);
     assert.equal(Object.hasOwn(page.workouts[0], "createdAt"), false);
 });
+
+test("workout history rejects impossible calendar date cursors and tolerates corrupted dates safely", async t => {
+    const originalFind = Workout.find;
+    t.after(() => {
+        Workout.find = originalFind;
+    });
+
+    const user = new mongoose.Types.ObjectId();
+    const invalidDateCursor = Buffer.from(JSON.stringify({
+        date: "2026-02-30",
+        createdAt: "2026-02-28T12:00:00.000Z",
+        id: new mongoose.Types.ObjectId().toString()
+    })).toString("base64url");
+
+    const invalidPage = await getWorkoutHistoryPage(user, { cursor: invalidDateCursor });
+    assert.deepEqual(invalidPage, { invalidCursor: true });
+
+    Workout.find = () => ({
+        select() { return this; },
+        sort() { return this; },
+        limit() { return this; },
+        lean: async () => [
+            { _id: new mongoose.Types.ObjectId(), date: "invalid-date", createdAt: null, exercise: "Plank", duration: 30 },
+            { _id: new mongoose.Types.ObjectId(), date: "2026-11-04", createdAt: new Date("2026-11-04T12:00:00.000Z"), exercise: "Plank", duration: 30 }
+        ]
+    });
+
+    const page = await getWorkoutHistoryPage(user, { limit: "1" });
+    assert.equal(page.workouts.length, 1);
+    assert.equal(page.nextCursor, null);
+});

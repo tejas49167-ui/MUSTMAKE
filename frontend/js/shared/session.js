@@ -49,16 +49,17 @@
     window.MUSTMAKE.hasSignedInUser = function () {
         return Boolean(window.MUSTMAKE.readCachedUser());
     };
-    window.MUSTMAKE.markAccountDeleted = function () {
+    function clearAccountDeleted() {
         try {
-            getSessionStorage()?.setItem?.(ACCOUNT_DELETED_KEY, "true");
+            getSessionStorage()?.removeItem?.(ACCOUNT_DELETED_KEY);
         } catch {
             // Ignore storage access failures.
         }
-    };
-    window.MUSTMAKE.clearAccountDeleted = function () {
+    }
+
+    window.MUSTMAKE.markAccountDeleted = function () {
         try {
-            getSessionStorage()?.removeItem?.(ACCOUNT_DELETED_KEY);
+            getSessionStorage()?.setItem?.(ACCOUNT_DELETED_KEY, "true");
         } catch {
             // Ignore storage access failures.
         }
@@ -124,7 +125,7 @@
 
     function guardPostDeleteNavigation() {
         if (window.MUSTMAKE.hasSignedInUser() || isPendingSignup()) {
-            window.MUSTMAKE.clearAccountDeleted();
+            clearAccountDeleted();
             return;
         }
 

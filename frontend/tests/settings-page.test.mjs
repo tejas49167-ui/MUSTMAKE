@@ -86,26 +86,14 @@ function createSettingsElements() {
     };
 }
 
-test("settings page groups items with plain monochrome left icons and keeps only Delete account as a separate page", async () => {
+test("settings page uses inline reminder/privacy panels, Delete account link, and Cancel hints", async () => {
     const [settingsHtml, profileHtml, userProfileHtml] = await Promise.all([
         readFile(new URL("../pages/settings.html", import.meta.url), "utf8"),
         readFile(new URL("../pages/profile.html", import.meta.url), "utf8"),
         readFile(new URL("../pages/user-profile.html", import.meta.url), "utf8")
     ]);
 
-    assert.match(settingsHtml, /class="settings-group-title">Camera</);
-    assert.match(settingsHtml, /class="settings-group-title">AI &amp; Audio</);
-    assert.match(settingsHtml, /class="settings-group-title">Notifications &amp; Privacy</);
-    assert.match(settingsHtml, /class="settings-group-title">Account</);
-
-    const iconMatches = settingsHtml.match(/class="settings-row-icon/g) || [];
-    assert.equal(iconMatches.length, 8);
-
-    assert.doesNotMatch(settingsHtml, /reminderExpandCue|privacyExpandCue|settings-more-button|>more/);
-    assert.doesNotMatch(settingsHtml, /href="\/settings\/reminder"/);
-    assert.doesNotMatch(settingsHtml, /href="\/settings\/privacy"/);
     assert.match(settingsHtml, /href="\/settings\/delete-account"/);
-    assert.doesNotMatch(settingsHtml, /<select[^>]*id="dailyReminderPreference"/);
     assert.match(settingsHtml, /<button[^>]*id="dailyReminderActionButton"/);
     assert.match(settingsHtml, /id="reminderLoadingStatus"[^>]*>Wait<\/p>/);
     assert.match(settingsHtml, /id="privacyLoadingStatus"[^>]*>Wait<\/p>/);

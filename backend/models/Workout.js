@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { isValidDateString } = require("../utils/date");
 const exercises = require("../config/exercises.json");
 
 function maxFieldValue(fieldName, fallback) {
@@ -75,7 +76,12 @@ const workoutSchema = new mongoose.Schema(
 
         date: {
             type: String,
-            required: true
+            required: true,
+            trim: true,
+            validate: {
+                validator: isValidDateString,
+                message: "Date must be in YYYY-MM-DD format."
+            }
         }
     },
     {

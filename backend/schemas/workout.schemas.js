@@ -3,6 +3,7 @@ const {
     isPlainObject,
     parseWorkoutNumber
 } = require("../utils/validation");
+const { isValidDateString } = require("../utils/date");
 const exercises = require("../config/exercises.json");
 
 const exercisesByName = new Map(
@@ -30,14 +31,6 @@ function getMaxDurationSeconds(config) {
     return durationMinutesField?.max != null
         ? Math.round(durationMinutesField.max * 60)
         : Infinity;
-}
-
-function isValidDateString(value) {
-    if (typeof value !== "string") return false;
-    const trimmed = value.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
-    const parsed = new Date(`${trimmed}T00:00:00.000Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === trimmed;
 }
 
 function parseWorkoutFields(exercise, rawValues) {
@@ -220,13 +213,17 @@ function parseAddWorkout(body) {
     const parsed = parseWorkoutFields(body.exercise, body);
     if (!parsed.valid) return parsed;
 
+    let date = null;
+    if (body.date !== undefined && body.date !== null) {
+        if (!isValidDateString(body.date)) {
+            return invalid("Date must be in YYYY-MM-DD format.");
+        }
+        date = body.date.trim();
+    }
+
     return {
         ...parsed,
-        date:
-            typeof body.date === "string" &&
-            isValidDateString(body.date)
-                ? body.date.trim()
-                : null
+        date
     };
 }
 

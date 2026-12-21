@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Workout = require("../models/Workout");
+const { isValidDateString } = require("../utils/date");
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 50;
@@ -11,11 +12,13 @@ function decodeCursor(value) {
 
     try {
         const cursor = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+        if (!cursor || typeof cursor !== "object") {
+            return null;
+        }
         const createdAt = new Date(cursor.createdAt);
 
         if (
-            typeof cursor.date !== "string" ||
-            !/^\d{4}-\d{2}-\d{2}$/.test(cursor.date) ||
+            !isValidDateString(cursor.date) ||
             Number.isNaN(createdAt.getTime()) ||
             !mongoose.isValidObjectId(cursor.id)
         ) {
@@ -23,7 +26,7 @@ function decodeCursor(value) {
         }
 
         return {
-            date: cursor.date,
+            date: cursor.date.trim(),
             createdAt,
             id: new mongoose.Types.ObjectId(cursor.id)
         };
@@ -33,9 +36,18 @@ function decodeCursor(value) {
 }
 
 function encodeCursor(workout) {
+    if (!workout || !isValidDateString(workout.date) || !workout._id) {
+        return null;
+    }
+    const createdAt = workout.createdAt instanceof Date
+        ? workout.createdAt
+        : new Date(workout.createdAt);
+    if (Number.isNaN(createdAt.getTime())) {
+        return null;
+    }
     return Buffer.from(JSON.stringify({
-        date: workout.date,
-        createdAt: workout.createdAt.toISOString(),
+        date: workout.date.trim(),
+        createdAt: createdAt.toISOString(),
         id: workout._id.toString()
     })).toString("base64url");
 }

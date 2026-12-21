@@ -199,6 +199,6 @@ test("privacy route serves mobile-privacy.html with legal styles and frontend ro
         assert.match(html, /href="\/assets\/css\/legal\.css"/);
         assert.match(html, /href="https:\/\/mustmake\.site\/privacy"/);
         assert.match(html, /Google MediaPipe/);
-        assert.match(html, /tejas49167@gmail\.com/);
+        assert.match(html, /mustmakeofficial@gmail\.com/);
     }
 });

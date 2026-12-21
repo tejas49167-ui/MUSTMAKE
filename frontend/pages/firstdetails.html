@@ -21,13 +21,15 @@
     <div id="navbar"></div>
     <div class="setup-shell">
         <main class="setup-layout">
+            <h1 class="visually-hidden">Set up your profile</h1>
            
                 <p class="intro-copy">
                     A few details help make your profile feel like you. You can update them any time.
                 </p>
          
 
-            <section>
+            <section aria-labelledby="setupSectionTitle">
+                <h2 id="setupSectionTitle" class="visually-hidden">Profile details</h2>
                 <div class="card-heading">
                     <p id="setupFormTitle">Your name is required. The other profile details are optional.</p>
                 
@@ -92,7 +94,7 @@
                                 <img id="photoPreview" src="" alt="Profile photo preview" class="profile-photo">
                             </div>
                             <div class="photo-picker">
-                                <input type="file" id="profilePicture" accept="image/jpeg,image/png,image/webp" aria-describedby="photoHint">
+                                <input type="file" id="profilePicture" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="photoHint">
                                 <small id="photoHint">JPG, PNG or WebP · up to 2 MB</small>
                             </div>
                         </div>

@@ -496,14 +496,12 @@
 
     window.showToast = showToast;
     window.queueToast = queueToast;
-    window.queueWorkoutCelebration = queueWorkoutCelebration;
     window.queueWorkoutCompletion = queueWorkoutCompletion;
     window.playDiscardSound = playDiscardSound;
     window.MUSTMAKE = window.MUSTMAKE || {};
     window.MUSTMAKE.toast = showToast;
     window.MUSTMAKE.updateOrShowToast = updateOrShowToast;
     window.MUSTMAKE.networkToast = networkToast;
-    window.MUSTMAKE.queueWorkoutCelebration = queueWorkoutCelebration;
     window.MUSTMAKE.queueWorkoutCompletion = queueWorkoutCompletion;
     window.MUSTMAKE.playDiscardSound = playDiscardSound;
 
