@@ -1253,6 +1253,10 @@ body.auth-session-prompt-active .auth-container {
     background: rgba(8, 12, 16, 0.86);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.6;
 }
 
 .account-creation-loader[hidden] {
@@ -1268,8 +1272,9 @@ body.auth-session-prompt-active .auth-container {
 
 .account-creation-loader-content p {
     margin: 0;
-    font-size: 1rem;
-    font-weight: 500;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
 }
 
 .account-creation-spinner {
