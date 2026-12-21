@@ -6,9 +6,15 @@ const OTP = require("../models/OTP");
 const OTPGuard = require("../models/OTPGuard");
 const PendingSignup = require("../models/PendingSignup");
 const EmailNotificationLog = require("../models/EmailNotificationLog");
+const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
+const ProfilePhotoCleanup = require("../models/ProfilePhotoCleanup");
 const connectDB = require("../config/database");
 const cloudinary = require("../config/cloudinary");
 const { hashOTP, createAuthSession } = require("../services/auth.service");
+const {
+    ensureOwnedProfilePhotoAsset,
+    processPendingProfilePhotoCleanups
+} = require("../services/profile-photo-cleanup.service");
 const {
     PENDING_SIGNUP_COOKIE_NAME,
     setSessionCookie,
@@ -30,8 +36,22 @@ const { logFailure } = require("../utils/safe-log");
 
 function extractCloudinaryPublicId(url) {
     if (typeof url !== "string") return null;
-    const match = url.match(/\/image\/upload\/(?:v\d+\/)?([^.?#]+)/);
-    return match ? decodeURIComponent(match[1]) : null;
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(url);
+    } catch {
+        return null;
+    }
+
+    const match = parsedUrl.pathname.match(
+        /\/image\/upload\/(?:v\d+\/)?(.+)\.(?:jpe?g|png|webp)$/i
+    );
+    if (!match) return null;
+    try {
+        return decodeURIComponent(match[1]);
+    } catch {
+        return null;
+    }
 }
 
 const getUploadSignature = async (req, res) => {
@@ -176,14 +196,24 @@ async function applyProfileData(user, body, requireName) {
     const picture = parseProfilePicture(normalized.values.profilePicture, pictureCloudName);
     if (!picture.valid) return picture;
 
-    if (picture.value && picture.value !== user.profilePicture) {
+    if (picture.value) {
         const publicId = extractCloudinaryPublicId(picture.value);
         if (!publicId) {
             return { valid: false, status: 400, message: "Invalid profile photo." };
         }
-        const verification = await verifyUploadedProfileImage(publicId, user._id);
-        if (!verification.valid) {
-            return verification;
+        if (picture.value !== user.profilePicture) {
+            const verification = await verifyUploadedProfileImage(publicId, user._id);
+            if (!verification.valid) {
+                return verification;
+            }
+        }
+        const isOwned = await ensureOwnedProfilePhotoAsset(user._id, publicId);
+        if (!isOwned) {
+            return {
+                valid: false,
+                status: 403,
+                message: "Profile photo does not belong to this account."
+            };
         }
     }
 
@@ -337,9 +367,21 @@ const deleteAccount = async (req, res) => {
         let user = null;
         await session.withTransaction(async () => {
             user = await User.findById(req.userId)
-                .select("email profilePicture")
+                .select("email")
                 .session(session);
             if (!user) return;
+
+            const ownedAssets = await ProfilePhotoAsset.find({ userId: req.userId })
+                .session(session);
+            if (ownedAssets.length) {
+                await ProfilePhotoCleanup.insertMany(
+                    ownedAssets.map(asset => ({
+                        userId: req.userId,
+                        publicId: asset.publicId
+                    })),
+                    { session }
+                );
+            }
 
             await Workout.deleteMany({ user: req.userId }, { session });
             await Competition.deleteMany({
@@ -351,6 +393,7 @@ const deleteAccount = async (req, res) => {
             await OTP.deleteMany({ email: user.email }, { session });
             await OTPGuard.deleteMany({ email: user.email }, { session });
             await EmailNotificationLog.deleteMany({ user: req.userId }, { session });
+            await ProfilePhotoAsset.deleteMany({ userId: req.userId }, { session });
             await User.deleteOne({ _id: req.userId }, { session });
         });
 
@@ -358,33 +401,10 @@ const deleteAccount = async (req, res) => {
             return res.status(404).json({ message: "Account not found." });
         }
 
-        let isCloudinaryProfilePicture = false;
         try {
-            isCloudinaryProfilePicture =
-                new URL(user.profilePicture).hostname === "res.cloudinary.com";
-        } catch {
-            // Invalid URLs are not eligible for Cloudinary cleanup.
-        }
-
-        if (isCloudinaryProfilePicture) {
-            try {
-                const publicId = extractCloudinaryPublicId(user.profilePicture);
-                const targetPublicId = (publicId && publicId.startsWith("just-do-it/profile-pictures/"))
-                    ? publicId
-                    : `just-do-it/profile-pictures/user_${req.userId}`;
-                await cloudinary.uploader.destroy(
-                    targetPublicId,
-                    { resource_type: "image" }
-                );
-                if (targetPublicId !== `just-do-it/profile-pictures/user_${req.userId}`) {
-                    await cloudinary.uploader.destroy(
-                        `just-do-it/profile-pictures/user_${req.userId}`,
-                        { resource_type: "image" }
-                    ).catch(() => {});
-                }
-            } catch (error) {
-                logFailure("Could not remove deleted account's profile photo.", error);
-            }
+            await processPendingProfilePhotoCleanups({ userId: req.userId });
+        } catch (error) {
+            logFailure("Could not process deleted account's profile photo cleanup.", error);
         }
 
         clearSessionCookie(res);

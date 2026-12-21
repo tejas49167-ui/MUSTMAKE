@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
 const cloudinary = require("../config/cloudinary");
 const profileController = require("../controllers/profile.controller");
+const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
 const User = require("../models/User");
 
 // Set readyState so connectDB() passes in unit tests
@@ -179,9 +180,10 @@ test("profile update rejects non-Cloudinary photo URLs with 400", async t => {
 
 test("profile update saves verified Cloudinary secure_url directly without server upload", async t => {
     const cloudName = cloudinary.config().cloud_name;
-    const validCloudinaryUrl = `https://res.cloudinary.com/${cloudName}/image/upload/v1234567890/just-do-it/profile-pictures/user_photo.jpg`;
+    const validCloudinaryUrl = `https://res.cloudinary.com/${cloudName}/image/upload/v1234567890/just-do-it/profile-pictures/user_user-1.jpg`;
 
     let saved = false;
+    const createdAssets = [];
     const user = {
         _id: "user-1",
         name: "Athlete",
@@ -194,13 +196,22 @@ test("profile update saves verified Cloudinary secure_url directly without serve
 
     const originalFindById = User.findById;
     const originalResource = cloudinary.api.resource;
+    const originalAssetFindOne = ProfilePhotoAsset.findOne;
+    const originalAssetCreate = ProfilePhotoAsset.create;
     User.findById = () => ({
         select: async () => user
     });
     cloudinary.api.resource = async () => ({ format: "jpg", bytes: 256 * 1024 });
+    ProfilePhotoAsset.findOne = async () => null;
+    ProfilePhotoAsset.create = async asset => {
+        createdAssets.push(asset);
+        return asset;
+    };
     t.after(() => {
         User.findById = originalFindById;
         cloudinary.api.resource = originalResource;
+        ProfilePhotoAsset.findOne = originalAssetFindOne;
+        ProfilePhotoAsset.create = originalAssetCreate;
     });
 
     const res = responseStub();
@@ -214,6 +225,85 @@ test("profile update saves verified Cloudinary secure_url directly without serve
     assert.equal(res.statusCode, 200);
     assert.equal(saved, true);
     assert.equal(user.profilePicture, validCloudinaryUrl);
+    assert.deepEqual(createdAssets, [{
+        userId: "user-1",
+        publicId: "just-do-it/profile-pictures/user_user-1"
+    }]);
+});
+
+test("profile update rejects another user's Cloudinary photo", async t => {
+    const cloudName = cloudinary.config().cloud_name;
+    const otherUsersUrl = `https://res.cloudinary.com/${cloudName}/image/upload/v1/just-do-it/profile-pictures/user_user-2.jpg`;
+    let saved = false;
+    const user = {
+        _id: "user-1",
+        name: "Athlete",
+        email: "athlete@example.test",
+        profilePicture: otherUsersUrl,
+        async save() {
+            saved = true;
+        }
+    };
+
+    const originalFindById = User.findById;
+    const originalResource = cloudinary.api.resource;
+    const originalAssetFindOne = ProfilePhotoAsset.findOne;
+    User.findById = () => ({ select: async () => user });
+    cloudinary.api.resource = async () => ({ format: "jpg", bytes: 256 * 1024 });
+    ProfilePhotoAsset.findOne = async () => ({ userId: "user-2" });
+    t.after(() => {
+        User.findById = originalFindById;
+        cloudinary.api.resource = originalResource;
+        ProfilePhotoAsset.findOne = originalAssetFindOne;
+    });
+
+    const res = responseStub();
+    await profileController.updateProfile({
+        userId: "user-1",
+        body: { profilePicture: otherUsersUrl }
+    }, res);
+
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.message, "Profile photo does not belong to this account.");
+    assert.equal(saved, false);
+    assert.equal(user.profilePicture, otherUsersUrl);
+});
+
+test("profile update accepts an explicitly owned legacy random public ID", async t => {
+    const cloudName = cloudinary.config().cloud_name;
+    const legacyUrl = `https://res.cloudinary.com/${cloudName}/image/upload/v1234567890/just-do-it/profile-pictures/a8f10b2c3d4e.png`;
+    let saved = false;
+    const user = {
+        _id: "user-1",
+        name: "Athlete",
+        email: "athlete@example.test",
+        profilePicture: null,
+        async save() {
+            saved = true;
+        }
+    };
+
+    const originalFindById = User.findById;
+    const originalResource = cloudinary.api.resource;
+    const originalAssetFindOne = ProfilePhotoAsset.findOne;
+    User.findById = () => ({ select: async () => user });
+    cloudinary.api.resource = async () => ({ format: "png", bytes: 256 * 1024 });
+    ProfilePhotoAsset.findOne = async () => ({ userId: "user-1" });
+    t.after(() => {
+        User.findById = originalFindById;
+        cloudinary.api.resource = originalResource;
+        ProfilePhotoAsset.findOne = originalAssetFindOne;
+    });
+
+    const res = responseStub();
+    await profileController.updateProfile({
+        userId: "user-1",
+        body: { profilePicture: legacyUrl }
+    }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(saved, true);
+    assert.equal(user.profilePicture, legacyUrl);
 });
 
 test("profile update rejects oversized or disallowed Cloudinary assets without updating profilePicture", async t => {

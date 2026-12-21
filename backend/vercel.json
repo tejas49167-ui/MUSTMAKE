@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/exercise-reminders",
       "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/cron/profile-photo-cleanup",
+      "schedule": "15 * * * *"
     }
   ]
 }

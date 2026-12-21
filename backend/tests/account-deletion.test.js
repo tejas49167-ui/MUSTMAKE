@@ -7,6 +7,8 @@ const Competition = require("../models/Competition");
 const OTP = require("../models/OTP");
 const OTPGuard = require("../models/OTPGuard");
 const EmailNotificationLog = require("../models/EmailNotificationLog");
+const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
+const ProfilePhotoCleanup = require("../models/ProfilePhotoCleanup");
 const cloudinary = require("../config/cloudinary");
 const { deleteAccount } = require("../controllers/profile.controller");
 
@@ -30,14 +32,32 @@ function responseStub() {
     };
 }
 
-function stubAccountDeletion(t, { failAt = null, accountExists = true, profilePicture = null } = {}) {
-    const models = [User, Workout, Competition, OTP, OTPGuard, EmailNotificationLog];
+function stubAccountDeletion(t, {
+    failAt = null,
+    accountExists = true,
+    profilePicture = null,
+    ownedAssets = [],
+    failDestroy = false
+} = {}) {
+    const models = [
+        User,
+        Workout,
+        Competition,
+        OTP,
+        OTPGuard,
+        EmailNotificationLog,
+        ProfilePhotoAsset,
+        ProfilePhotoCleanup
+    ];
     const originalMethods = models.map(model => ({
         model,
         methods: {
             findById: model.findById,
+            find: model.find,
             deleteOne: model.deleteOne,
-            deleteMany: model.deleteMany
+            deleteMany: model.deleteMany,
+            insertMany: model.insertMany,
+            updateOne: model.updateOne
         }
     }));
     const originalStartSession = mongoose.startSession;
@@ -47,8 +67,10 @@ function stubAccountDeletion(t, { failAt = null, accountExists = true, profilePi
     const originalDestroy = cloudinary.uploader.destroy;
     const calls = [];
     const destroyedPublicIds = [];
+    const cleanupRecords = [];
     cloudinary.uploader.destroy = async (publicId, options) => {
         destroyedPublicIds.push({ publicId, options });
+        if (failDestroy) throw new Error("Cloudinary unavailable");
         return { result: "ok" };
     };
     const session = {
@@ -81,7 +103,7 @@ function stubAccountDeletion(t, { failAt = null, accountExists = true, profilePi
     mongoose.startSession = async () => session;
     User.findById = () => ({
         select(fields) {
-            assert.equal(fields, "email profilePicture");
+            assert.equal(fields, "email");
             return this;
         },
         session(value) {
@@ -94,6 +116,51 @@ function stubAccountDeletion(t, { failAt = null, accountExists = true, profilePi
     OTP.deleteMany = deleteMany("OTP");
     OTPGuard.deleteMany = deleteMany("OTPGuard");
     EmailNotificationLog.deleteMany = deleteMany("EmailNotificationLog");
+    ProfilePhotoAsset.find = filter => ({
+        session(value) {
+            assert.deepEqual(filter, { userId: "user-1" });
+            assert.equal(value, session);
+            return Promise.resolve(ownedAssets);
+        }
+    });
+    ProfilePhotoAsset.deleteMany = deleteMany("ProfilePhotoAsset");
+    ProfilePhotoCleanup.insertMany = async (records, options) => {
+        calls.push({ modelName: "ProfilePhotoCleanup", records, options });
+        if (failAt === "ProfilePhotoCleanup") {
+            throw new Error("delete failure: ProfilePhotoCleanup");
+        }
+        records.forEach((record, index) => {
+            cleanupRecords.push({
+                ...record,
+                _id: `cleanup-${index}`,
+                status: "pending",
+                attempts: 0,
+                nextAttemptAt: new Date()
+            });
+        });
+        return cleanupRecords;
+    };
+    ProfilePhotoCleanup.find = filter => ({
+        sort() {
+            return this;
+        },
+        limit: async () => cleanupRecords.filter(record =>
+            record.status === filter.status &&
+            (!filter.userId || record.userId === filter.userId)
+        )
+    });
+    ProfilePhotoCleanup.deleteOne = async filter => {
+        calls.push({ modelName: "ProfilePhotoCleanup.deleteOne", filter });
+        const index = cleanupRecords.findIndex(record => record._id === filter._id);
+        if (index >= 0) cleanupRecords.splice(index, 1);
+        return { deletedCount: index >= 0 ? 1 : 0 };
+    };
+    ProfilePhotoCleanup.updateOne = async (filter, update) => {
+        calls.push({ modelName: "ProfilePhotoCleanup.updateOne", filter, update });
+        const record = cleanupRecords.find(item => item._id === filter._id);
+        if (record) Object.assign(record, update.$set);
+        return { modifiedCount: record ? 1 : 0 };
+    };
     User.deleteOne = async (filter, options) => {
         calls.push({ modelName: "User", filter, options });
         if (failAt === "User") throw new Error("delete failure: User");
@@ -112,7 +179,7 @@ function stubAccountDeletion(t, { failAt = null, accountExists = true, profilePi
         else process.env.MONGO_URI = originalMongoUri;
     });
 
-    return { calls, session, destroyedPublicIds };
+    return { calls, session, destroyedPublicIds, cleanupRecords };
 }
 
 test("account deletion transaction removes owned records, relationships and OTP state", async t => {
@@ -132,6 +199,7 @@ test("account deletion transaction removes owned records, relationships and OTP 
         "OTP",
         "OTPGuard",
         "EmailNotificationLog",
+        "ProfilePhotoAsset",
         "User"
     ]);
     assert.ok(calls.every(call => call.options.session === session));
@@ -139,7 +207,8 @@ test("account deletion transaction removes owned records, relationships and OTP 
     assert.deepEqual(calls[2].filter, { email: "athlete@example.test" });
     assert.deepEqual(calls[3].filter, { email: "athlete@example.test" });
     assert.deepEqual(calls[4].filter, { user: "user-1" });
-    assert.deepEqual(calls[5].filter, { _id: "user-1" });
+    assert.deepEqual(calls[5].filter, { userId: "user-1" });
+    assert.deepEqual(calls[6].filter, { _id: "user-1" });
 });
 
 test("account deletion aborts on dependent-data failure and leaves the account record untouched", async t => {
@@ -169,9 +238,9 @@ test("account deletion returns 404 without deleting records for an unknown accou
     assert.equal(calls.length, 0);
 });
 
-test("account deletion destroys Cloudinary photo using user ID public_id", async t => {
+test("account deletion does not destroy an unowned Cloudinary asset from the stored URL", async t => {
     const { session, destroyedPublicIds } = stubAccountDeletion(t, {
-        profilePicture: "https://res.cloudinary.com/demo/image/upload/v12345/just-do-it/profile-pictures/user_user-1.jpg"
+        profilePicture: "https://res.cloudinary.com/demo/image/upload/v12345/just-do-it/profile-pictures/another-users-photo.png"
     });
     const res = responseStub();
 
@@ -179,14 +248,13 @@ test("account deletion destroys Cloudinary photo using user ID public_id", async
 
     assert.equal(res.statusCode, 200);
     assert.equal(session.committed, true);
-    assert.equal(destroyedPublicIds.length, 1);
-    assert.equal(destroyedPublicIds[0].publicId, "just-do-it/profile-pictures/user_user-1");
-    assert.deepEqual(destroyedPublicIds[0].options, { resource_type: "image" });
+    assert.deepEqual(destroyedPublicIds, []);
 });
 
-test("account deletion destroys legacy random-hash Cloudinary photo extracted from URL", async t => {
-    const { session, destroyedPublicIds } = stubAccountDeletion(t, {
-        profilePicture: "https://res.cloudinary.com/demo/image/upload/v12345/just-do-it/profile-pictures/a8f10b2c3d4e.png"
+test("account deletion destroys only explicitly owned profile photo IDs", async t => {
+    const publicId = "just-do-it/profile-pictures/user_user-1";
+    const { session, destroyedPublicIds, cleanupRecords } = stubAccountDeletion(t, {
+        ownedAssets: [{ publicId, userId: "user-1" }]
     });
     const res = responseStub();
 
@@ -194,6 +262,46 @@ test("account deletion destroys legacy random-hash Cloudinary photo extracted fr
 
     assert.equal(res.statusCode, 200);
     assert.equal(session.committed, true);
-    assert.ok(destroyedPublicIds.some(item => item.publicId === "just-do-it/profile-pictures/a8f10b2c3d4e"));
-    assert.ok(destroyedPublicIds.some(item => item.publicId === "just-do-it/profile-pictures/user_user-1"));
+    assert.deepEqual(destroyedPublicIds, [{
+        publicId,
+        options: { resource_type: "image" }
+    }]);
+    assert.deepEqual(cleanupRecords, []);
+});
+
+test("account deletion cleans up a legacy random public ID only when ownership is recorded", async t => {
+    const publicId = "just-do-it/profile-pictures/a8f10b2c3d4e";
+    const { destroyedPublicIds } = stubAccountDeletion(t, {
+        profilePicture: `https://res.cloudinary.com/demo/image/upload/v12345/${publicId}.png`,
+        ownedAssets: [{ publicId, userId: "user-1" }]
+    });
+    const res = responseStub();
+
+    await deleteAccount({ userId: "user-1" }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(destroyedPublicIds.map(item => item.publicId), [publicId]);
+});
+
+test("account deletion keeps a durable retry record when Cloudinary destroy fails", async t => {
+    const publicId = "just-do-it/profile-pictures/user_user-1";
+    const { calls, cleanupRecords, destroyedPublicIds } = stubAccountDeletion(t, {
+        ownedAssets: [{ publicId, userId: "user-1" }],
+        failDestroy: true
+    });
+    const res = responseStub();
+
+    await deleteAccount({ userId: "user-1" }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, { success: true });
+    assert.deepEqual(destroyedPublicIds.map(item => item.publicId), [publicId]);
+    assert.equal(cleanupRecords.length, 1);
+    assert.equal(cleanupRecords[0].status, "pending");
+    assert.equal(cleanupRecords[0].attempts, 1);
+    assert.equal(cleanupRecords[0].lastError, "Cloudinary unavailable");
+    assert.ok(
+        calls.findIndex(call => call.modelName === "ProfilePhotoCleanup") <
+        calls.findIndex(call => call.modelName === "User")
+    );
 });

@@ -9,6 +9,8 @@
     "format:check": "prettier --check .",
     "backfill:user-search": "node scripts/backfill-user-search-grams.js",
     "backfill:streaks": "node scripts/backfill-user-streaks.js",
+    "backfill:profile-photo-ownership": "node scripts/backfill-profile-photo-ownership.js",
+    "retry:profile-photo-cleanup": "node scripts/retry-profile-photo-cleanup.js",
     "start": "node server.js"
   },
   "keywords": [],
