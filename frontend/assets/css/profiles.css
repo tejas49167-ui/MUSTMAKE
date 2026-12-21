@@ -185,6 +185,7 @@
 /* PUBLIC PROFILE */
 
 .public-profile-header {
+    position: relative;
     text-align: center;
 
     padding-bottom: 28px;
@@ -221,6 +222,89 @@
     font-size: 28px;
 
     margin-bottom: 5px;
+}
+
+.public-profile-actions {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+}
+
+.public-profile-share-button {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: 50%;
+    color: var(--text-primary);
+    background: var(--glass-subtle);
+    cursor: pointer;
+}
+
+.public-profile-share-button:hover {
+    border-color: var(--accent);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.public-profile-share-button:focus-visible,
+.profile-share-menu a:focus-visible,
+.profile-share-menu button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+}
+
+.public-profile-share-button svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.profile-share-menu {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 8px);
+    left: 50%;
+    display: grid;
+    width: 190px;
+    padding: 6px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    background: var(--glass-panel);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+    transform: translateX(-50%);
+}
+
+.profile-share-menu[hidden] {
+    display: none;
+}
+
+.profile-share-menu a,
+.profile-share-menu button {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--text-primary);
+    background: transparent;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.profile-share-menu a:hover,
+.profile-share-menu button:hover {
+    background: var(--glass-subtle);
 }
 
 .public-workout-history {

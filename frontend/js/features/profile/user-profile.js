@@ -197,6 +197,7 @@ function displayProfile({
     const currentUserId = String(cachedUser?._id ?? cachedUser?.id ?? "");
     const userId = String(user._id ?? user.id ?? "");
     const isOwnProfile = currentUserId && currentUserId === userId;
+    const profileShareUrl = `https://www.mustmake.site/user-profile?id=${encodeURIComponent(userId)}`;
     const photo = safeImageUrl(user.profilePicture) || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || "User")}&background=181818&color=ffffff`;
     const age = Number.isInteger(user.age) ? user.age : null;
     const hasHeight = user.height !== null && user.height !== undefined &&
@@ -235,7 +236,19 @@ function displayProfile({
             </button>
             <h2>${escapeHTML(user.name || "User")}</h2>
             <p class="profile-username">${user.username ? `@${escapeHTML(user.username)}` : ""}</p>
-            ${isOwnProfile ? "" : `<button type="button" class="main-button public-profile-competitor-button" data-is-competitor="${isCompetitor}" aria-label="${isCompetitor ? "Remove competitor" : "Add competitor"}" title="${isCompetitor ? "Remove competitor" : "Add competitor"}">${isCompetitor ? "−" : "+"}</button>`}
+            ${isOwnProfile
+                ? `<div class="public-profile-actions">
+                    <button type="button" class="public-profile-share-button" aria-label="Share your profile" aria-haspopup="menu" aria-expanded="false" aria-controls="profileShareMenu" title="Share your profile">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg>
+                    </button>
+                    <div id="profileShareMenu" class="profile-share-menu" role="menu" hidden>
+                        <a role="menuitem" data-profile-share="whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                        <a role="menuitem" data-profile-share="messages">Messages</a>
+                        <a role="menuitem" data-profile-share="email">Email</a>
+                        <button type="button" role="menuitem" data-profile-share="copy">Copy link</button>
+                    </div>
+                </div>`
+                : `<button type="button" class="main-button public-profile-competitor-button" data-is-competitor="${isCompetitor}" aria-label="${isCompetitor ? "Remove competitor" : "Add competitor"}" title="${isCompetitor ? "Remove competitor" : "Add competitor"}">${isCompetitor ? "−" : "+"}</button>`}
         </header>
         ${profileDetails ? `<p id="publicProfileIs">is</p><div class="profile-details">${profileDetails}</div>` : ""}
         ${socials ? `<section class="profile-socials"><h3>Socials</h3>${socials}</section>` : ""}
@@ -261,6 +274,57 @@ function displayProfile({
             toggleProfileCompetitor(event.currentTarget, userId)
         );
         setCompetitorButtonState(competitorButton, isCompetitor);
+    }
+
+    const shareButton = profileRoot.querySelector(".public-profile-share-button");
+    const shareMenu = profileRoot.querySelector(".profile-share-menu");
+    if (shareButton && shareMenu) {
+        profileRoot.querySelector('[data-profile-share="whatsapp"]').href =
+            `https://wa.me/?text=${encodeURIComponent(`Check out my MUSTMAKE profile: ${profileShareUrl}`)}`;
+        profileRoot.querySelector('[data-profile-share="messages"]').href =
+            `sms:?body=${encodeURIComponent(profileShareUrl)}`;
+        profileRoot.querySelector('[data-profile-share="email"]').href =
+            `mailto:?subject=${encodeURIComponent("My MUSTMAKE profile")}&body=${encodeURIComponent(profileShareUrl)}`;
+
+        const closeShareMenu = () => {
+            shareMenu.hidden = true;
+            shareButton.setAttribute("aria-expanded", "false");
+        };
+        shareButton.addEventListener("click", () => {
+            shareMenu.hidden = !shareMenu.hidden;
+            shareButton.setAttribute("aria-expanded", String(!shareMenu.hidden));
+        });
+        profileRoot.querySelector('[data-profile-share="copy"]').addEventListener("click", async () => {
+            try {
+                if (!window.navigator?.clipboard?.writeText) {
+                    throw new Error("Copying the profile link is not supported in this browser.");
+                }
+                await window.navigator.clipboard.writeText(profileShareUrl);
+                closeShareMenu();
+                window.showToast("Profile link copied.", { type: "success" });
+            } catch (error) {
+                console.error("Profile link copy error:", error);
+                window.showToast(error.message || "Could not copy the profile link.", {
+                    type: "error"
+                });
+            }
+        });
+        shareMenu.addEventListener("click", event => {
+            if (event.target !== shareMenu && event.target.dataset.profileShare !== "copy") {
+                closeShareMenu();
+            }
+        });
+        document.addEventListener("click", event => {
+            if (!shareButton.contains(event.target) && !shareMenu.contains(event.target)) {
+                closeShareMenu();
+            }
+        });
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && !shareMenu.hidden) {
+                closeShareMenu();
+                shareButton.focus();
+            }
+        });
     }
 
     profileRoot.querySelector(".public-profile-photo-button").addEventListener("click", event => {

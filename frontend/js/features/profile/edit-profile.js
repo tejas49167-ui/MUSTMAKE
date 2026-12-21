@@ -12,6 +12,8 @@ const socialLinksCount = document.getElementById("social-links-count");
 const socialsDetails = document.querySelector?.(".socials-details");
 const profileForm = document.getElementById("profileForm");
 const submitButton = profileForm?.querySelector('button[type="submit"]');
+const accountCreationLoader = document.getElementById("accountCreationLoader");
+const accountCreationLoaderMessage = document.getElementById("accountCreationLoaderMessage");
 const isFirstSetupPage =
     document.body.id === "firstSetupPage" || Boolean(consentInput);
 const maxSocialLinks = 10;
@@ -41,6 +43,17 @@ function updateSubmitButton() {
         !profileLoaded ||
         missingName ||
         missingConsent;
+}
+
+function updateAccountCreationLoader(message) {
+    if (!isFirstSetupPage || !accountCreationLoaderMessage) return;
+    accountCreationLoaderMessage.textContent = message;
+}
+
+function setAccountCreationLoaderVisible(visible) {
+    if (!isFirstSetupPage || !accountCreationLoader) return;
+    accountCreationLoader.hidden = !visible;
+    profileForm.setAttribute("aria-busy", String(visible));
 }
 
 if (!isFirstSetupPage && !pendingSignup) {
@@ -197,6 +210,10 @@ profileForm.addEventListener("submit", async event => {
     if (profileSaving || !profileLoaded) return;
     profileSaving = true;
     updateSubmitButton();
+    if (isFirstSetupPage) {
+        updateAccountCreationLoader("Creating your account…");
+        setAccountCreationLoaderVisible(true);
+    }
     const saveToast = window.showToast("Saving your profile…", { type: "loading" });
     let signupCreated = false;
 
@@ -269,11 +286,17 @@ profileForm.addEventListener("submit", async event => {
 
         const selectedPhoto = profilePictureInput?.files?.[0];
         if (selectedPhoto && !pendingSignup) {
+            updateAccountCreationLoader("Uploading your profile photo…");
             saveToast?.update("Uploading profile photo…", { type: "loading" });
             const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
             payload.profilePicture = uploadResult.secure_url;
         }
 
+        updateAccountCreationLoader(
+            pendingSignup
+                ? "Creating your account and saving your profile…"
+                : "Saving your profile details…"
+        );
         const profileEndpoint = pendingSignup
             ? "/api/auth/complete-signup"
             : isFirstSetupPage
@@ -319,6 +342,7 @@ profileForm.addEventListener("submit", async event => {
         }
 
         if (signupCreated && selectedPhoto) {
+            updateAccountCreationLoader("Uploading your profile photo…");
             saveToast?.update("Uploading profile photo…", { type: "loading" });
             const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
             const photoResponse = await fetch(`${window.backend_url}/api/profile`, {
@@ -336,6 +360,7 @@ profileForm.addEventListener("submit", async event => {
         }
 
         profileSaved = true;
+        updateAccountCreationLoader("Profile saved. Redirecting…");
         saveToast?.dismiss();
         window.queueToast("Profile saved.", "success");
         setTimeout(() => {
@@ -353,6 +378,9 @@ profileForm.addEventListener("submit", async event => {
         saveToast?.update(message, { type: "error" });
     } finally {
         profileSaving = false;
+        if (!profileSaved) {
+            setAccountCreationLoaderVisible(false);
+        }
         updateSubmitButton();
     }
 });

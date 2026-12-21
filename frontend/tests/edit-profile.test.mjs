@@ -28,6 +28,15 @@ class FakeInput {
         this.checked = checked;
         this.files = files;
         this.listeners = new Map();
+        this.attributes = new Map();
+    }
+
+    setAttribute(name, value) {
+        this.attributes.set(name, value);
+    }
+
+    removeAttribute(name) {
+        this.attributes.delete(name);
     }
 
     addEventListener(type, fn) {
@@ -67,6 +76,8 @@ function runEditProfileScript({
     const profilePictureInput = new FakeInput("profilePicture", {
         files: selectedPhoto ? [selectedPhoto] : []
     });
+    const accountCreationLoader = isFirstSetup ? { hidden: true } : null;
+    const accountCreationLoaderMessage = isFirstSetup ? { textContent: "" } : null;
     const submitButton = new FakeInput("submit", { disabled: true });
     const profileForm = new FakeInput("profileForm");
     profileForm.querySelector = selector =>
@@ -80,6 +91,8 @@ function runEditProfileScript({
         weight: weightInput,
         legalConsent: consentInput,
         profilePicture: profilePictureInput,
+        accountCreationLoader,
+        accountCreationLoaderMessage,
         profileForm
     };
 
@@ -152,6 +165,8 @@ function runEditProfileScript({
     return {
         elements,
         profilePictureInput,
+        accountCreationLoader,
+        accountCreationLoaderMessage,
         submitButton,
         storage,
         toasts,
@@ -334,6 +349,8 @@ test("first-details setup flow still uses /api/profile/first-details and redirec
         "https://api.example.test/api/profile/first-details"
     );
     assert.deepEqual(env.redirects, ["first-details-redirect"]);
+    assert.equal(env.accountCreationLoader.hidden, false);
+    assert.equal(env.accountCreationLoaderMessage.textContent, "Profile saved. Redirecting…");
 });
 
 test("profile photo upload shows an indefinite loading toast while the image uploads", async () => {
@@ -393,6 +410,8 @@ test("signup creates the account before uploading and attaching a selected profi
         selectedPhoto: photo,
         uploadPhotoImpl: async file => {
             uploads.push(file);
+            assert.equal(env.accountCreationLoader.hidden, false);
+            assert.equal(env.accountCreationLoaderMessage.textContent, "Uploading your profile photo…");
             return { secure_url: "https://res.cloudinary.test/user-photo.png" };
         },
         fetchImpl: async (url, init = {}) => {
@@ -437,6 +456,8 @@ test("signup creates the account before uploading and attaching a selected profi
         JSON.parse(requests[1].init.body).profilePicture,
         "https://res.cloudinary.test/user-photo.png"
     );
+    assert.equal(env.accountCreationLoader.hidden, false);
+    assert.equal(env.accountCreationLoaderMessage.textContent, "Profile saved. Redirecting…");
     assert.equal(
         JSON.parse(env.storage.get("user")).profilePicture,
         "https://res.cloudinary.test/user-photo.png"
@@ -527,6 +548,7 @@ test("signup stays complete and allows retry when the post-signup photo step fai
     assert.equal(env.redirects.length, 0);
     assert.match(env.toasts.at(-1).message, /account was created.*retry/i);
     assert.equal(env.profilePictureInput.files[0], photo);
+    assert.equal(env.accountCreationLoader.hidden, true);
 
     await env.elements.profileForm.dispatch("submit");
 
