@@ -101,7 +101,7 @@ function runEditProfileScript({
             uploadCloudinaryImage: uploadPhotoImpl
         },
         showToast: (message, opts) => {
-            const entry = { message, opts, dismissed: false };
+            const entry = { message, opts, dismissed: false, updates: [] };
             toasts.push(entry);
             return {
                 dismiss: () => {
@@ -110,6 +110,7 @@ function runEditProfileScript({
                 update: (nextMessage, nextOpts) => {
                     entry.message = nextMessage;
                     entry.opts = nextOpts;
+                    entry.updates.push({ message: nextMessage, opts: nextOpts });
                 }
             };
         },
@@ -333,6 +334,53 @@ test("first-details setup flow still uses /api/profile/first-details and redirec
         "https://api.example.test/api/profile/first-details"
     );
     assert.deepEqual(env.redirects, ["first-details-redirect"]);
+});
+
+test("profile photo upload shows an indefinite loading toast while the image uploads", async () => {
+    const photo = { name: "avatar.png", type: "image/png", size: 1024 };
+    const requests = [];
+    const env = runEditProfileScript({
+        selectedPhoto: photo,
+        uploadPhotoImpl: async () => {
+            const uploadToast = env.toasts[0].updates.at(-1);
+            assert.equal(uploadToast.message, "Uploading profile photo…");
+            assert.equal(uploadToast.opts.type, "loading");
+            return { secure_url: "https://res.cloudinary.test/user-photo.png" };
+        },
+        fetchImpl: async (url, init = {}) => {
+            requests.push({ url, init });
+            if (!init.method || init.method === "GET") {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        user: { _id: "user-1", name: "Alex", username: "alexfit" }
+                    })
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    user: {
+                        _id: "user-1",
+                        name: "Alex",
+                        username: "alexfit",
+                        profilePicture: "https://res.cloudinary.test/user-photo.png"
+                    }
+                })
+            };
+        }
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await env.elements.profileForm.dispatch("submit");
+
+    assert.equal(
+        JSON.parse(requests.at(-1).init.body).profilePicture,
+        "https://res.cloudinary.test/user-photo.png"
+    );
+    assert.equal(env.toasts[0].dismissed, true);
 });
 
 test("signup creates the account before uploading and attaching a selected profile photo", async () => {

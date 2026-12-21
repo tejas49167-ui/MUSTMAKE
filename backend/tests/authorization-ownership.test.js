@@ -229,7 +229,9 @@ test("Competition model defines secondary index on competitor", () => {
 test("private profiles enforce 401 for anonymous requests and 403 for non-owners while allowing owners", async t => {
     const ownerId = new mongoose.Types.ObjectId();
     const otherUserId = new mongoose.Types.ObjectId();
+    const viewerId = new mongoose.Types.ObjectId();
     const missingUserId = new mongoose.Types.ObjectId();
+    let competitionFilter;
     const privateUser = {
         _id: ownerId,
         name: "Private Athlete",
@@ -260,6 +262,13 @@ test("private profiles enforce 401 for anonymous requests and 403 for non-owners
                 limit() { return this; },
                 lean: async () => []
             })
+        },
+        Competition: {
+            exists: async filter => {
+                competitionFilter = filter;
+                return String(filter.owner) === String(viewerId) &&
+                    String(filter.competitor) === String(otherUserId);
+            }
         }
     });
 
@@ -289,6 +298,20 @@ test("private profiles enforce 401 for anonymous requests and 403 for non-owners
     }, ownerRes);
     assert.equal(ownerRes.statusCode, 200);
     assert.equal(ownerRes.body.user.username, "private_athlete");
+    assert.equal(ownerRes.body.isCompetitor, false);
+
+    const publicProfileRes = responseStub();
+    await usersController.getPublicProfile({
+        userId: viewerId.toString(),
+        params: { id: otherUserId.toString() },
+        query: {}
+    }, publicProfileRes);
+    assert.equal(publicProfileRes.statusCode, 200);
+    assert.equal(publicProfileRes.body.isCompetitor, true);
+    assert.deepEqual(competitionFilter, {
+        owner: viewerId.toString(),
+        competitor: otherUserId
+    });
 
     const missingRes = responseStub();
     await usersController.getPublicProfile({

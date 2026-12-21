@@ -269,6 +269,7 @@ profileForm.addEventListener("submit", async event => {
 
         const selectedPhoto = profilePictureInput?.files?.[0];
         if (selectedPhoto && !pendingSignup) {
+            saveToast?.update("Uploading profile photo…", { type: "loading" });
             const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
             payload.profilePicture = uploadResult.secure_url;
         }
@@ -318,6 +319,7 @@ profileForm.addEventListener("submit", async event => {
         }
 
         if (signupCreated && selectedPhoto) {
+            saveToast?.update("Uploading profile photo…", { type: "loading" });
             const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
             const photoResponse = await fetch(`${window.backend_url}/api/profile`, {
                 method: "PUT",

@@ -127,9 +127,76 @@ async function loadMorePublicHistory(event) {
     }
 }
 
-function displayProfile({ user, workoutHistory = [], workoutHistoryNextCursor = null }) {
+function setCompetitorButtonState(button, isCompetitor) {
+    button.dataset.isCompetitor = String(isCompetitor);
+    button.textContent = isCompetitor ? "−" : "+";
+    button.setAttribute(
+        "aria-label",
+        isCompetitor ? "Remove competitor" : "Add competitor"
+    );
+    button.title = isCompetitor ? "Remove competitor" : "Add competitor";
+}
+
+async function toggleProfileCompetitor(button, userId) {
+    const isCompetitor = button.dataset.isCompetitor === "true";
+    button.disabled = true;
+    button.textContent = "...";
+
+    try {
+        const response = await fetch(
+            isCompetitor
+                ? `${window.backend_url}/api/competition/${encodeURIComponent(userId)}`
+                : `${window.backend_url}/api/competition/add`,
+            {
+                method: isCompetitor ? "DELETE" : "POST",
+                headers: { "Content-Type": "application/json" },
+                ...(isCompetitor
+                    ? {}
+                    : { body: JSON.stringify({ competitorId: userId }) })
+            }
+        );
+
+        if (response.status === 401) {
+            window.clearPrivateCaches();
+            localStorage.removeItem("user");
+            window.location.href = "/login";
+            return;
+        }
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.message || "Could not update your competition list.");
+        }
+
+        setCompetitorButtonState(button, !isCompetitor);
+        window.showToast(
+            isCompetitor ? "Competitor removed." : "Competitor added.",
+            { type: "success" }
+        );
+    } catch (error) {
+        console.error("Profile competitor update error:", error);
+        setCompetitorButtonState(button, isCompetitor);
+        window.showToast(
+            error.message || "Could not update your competition list.",
+            { type: "error" }
+        );
+    } finally {
+        button.disabled = false;
+    }
+}
+
+function displayProfile({
+    user,
+    workoutHistory = [],
+    workoutHistoryNextCursor = null,
+    isCompetitor = false
+}) {
     publicHistoryDays.clear();
     publicHistoryLoadMoreButton = null;
+    const cachedUser = window.MUSTMAKE.readCachedUser();
+    const currentUserId = String(cachedUser?._id ?? cachedUser?.id ?? "");
+    const userId = String(user._id ?? user.id ?? "");
+    const isOwnProfile = currentUserId && currentUserId === userId;
     const photo = safeImageUrl(user.profilePicture) || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || "User")}&background=181818&color=ffffff`;
     const age = Number.isInteger(user.age) ? user.age : null;
     const hasHeight = user.height !== null && user.height !== undefined &&
@@ -168,6 +235,7 @@ function displayProfile({ user, workoutHistory = [], workoutHistoryNextCursor = 
             </button>
             <h2>${escapeHTML(user.name || "User")}</h2>
             <p class="profile-username">${user.username ? `@${escapeHTML(user.username)}` : ""}</p>
+            ${isOwnProfile ? "" : `<button type="button" class="main-button public-profile-competitor-button" data-is-competitor="${isCompetitor}" aria-label="${isCompetitor ? "Remove competitor" : "Add competitor"}" title="${isCompetitor ? "Remove competitor" : "Add competitor"}">${isCompetitor ? "−" : "+"}</button>`}
         </header>
         ${profileDetails ? `<p id="publicProfileIs">is</p><div class="profile-details">${profileDetails}</div>` : ""}
         ${socials ? `<section class="profile-socials"><h3>Socials</h3>${socials}</section>` : ""}
@@ -184,6 +252,16 @@ function displayProfile({ user, workoutHistory = [], workoutHistoryNextCursor = 
         profileRoot.querySelector(".public-workout-list"),
         workoutHistoryNextCursor
     );
+
+    const competitorButton = profileRoot.querySelector(
+        ".public-profile-competitor-button"
+    );
+    if (competitorButton) {
+        competitorButton.addEventListener("click", event =>
+            toggleProfileCompetitor(event.currentTarget, userId)
+        );
+        setCompetitorButtonState(competitorButton, isCompetitor);
+    }
 
     profileRoot.querySelector(".public-profile-photo-button").addEventListener("click", event => {
         window.history.pushState({ ...window.history.state, [publicPhotoPreviewHistoryKey]: true }, "", location.href);

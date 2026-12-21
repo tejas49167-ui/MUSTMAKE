@@ -65,6 +65,10 @@ const getPublicProfile = async (req, res) => {
             return res.status(403).json({ message: "This account is private." });
         }
 
+        const isCompetitor = !isOwner && Boolean(await Competition.exists({
+            owner: req.userId,
+            competitor: user._id
+        }));
         const historyPage = await getWorkoutHistoryPage(user._id, req.query);
         if (historyPage.invalidCursor) {
             return res.status(400).json({ message: "Invalid workout history cursor." });
@@ -73,6 +77,7 @@ const getPublicProfile = async (req, res) => {
         return res.json({
             success: true,
             user,
+            isCompetitor,
             workoutHistory: historyPage.workouts,
             workoutHistoryNextCursor: historyPage.nextCursor
         });

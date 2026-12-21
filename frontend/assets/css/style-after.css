@@ -783,7 +783,8 @@ body.app-page .exercise-library-page .exercise-card-media {
 }
 
 :root .competition-results .add-competitor-button,
-:root .competition-people .remove-competitor-button {
+:root .competition-people .remove-competitor-button,
+:root .public-profile-header .public-profile-competitor-button {
     display: inline-grid;
     width: 36px;
     min-width: 36px;
@@ -803,10 +804,15 @@ body.app-page .exercise-library-page .exercise-card-media {
 }
 
 :root .competition-results .add-competitor-button:hover,
-:root .competition-people .remove-competitor-button:hover {
+:root .competition-people .remove-competitor-button:hover,
+:root .public-profile-header .public-profile-competitor-button:hover {
     border-color: var(--accent);
     color: var(--text-primary);
     background: rgba(255, 255, 255, 0.1);
+}
+
+:root .public-profile-header .public-profile-competitor-button {
+    margin: 14px auto 0;
 }
 
 @media (max-width: 600px) {

@@ -76,6 +76,11 @@ class FakeElement {
         this.listeners.set(type, listener);
     }
 
+    setAttribute(name, value) {
+        this.attributes = this.attributes || {};
+        this.attributes[name] = value;
+    }
+
     querySelector(selector) {
         this.querySelectorCalls += 1;
         const className = selector.slice(1);
@@ -323,4 +328,107 @@ test("public history appends thousands of dated records without rescanning the D
     );
     assert.equal(list.querySelectorAllCalls || 0, 0);
     assert.equal(list.querySelectorCalls, 1);
+});
+
+test("public profile reuses add and remove competitor actions", async () => {
+    const source = await readFile(
+        new URL("../js/features/profile/user-profile.js", import.meta.url),
+        "utf8"
+    );
+    const profileRoot = new class extends FakeElement {
+        set innerHTML(value) {
+            super.innerHTML = value;
+            this.workoutList = new FakeElement("div");
+            this.photoButton = new FakeElement("button");
+            this.competitorButton = value.includes("public-profile-competitor-button")
+                ? new FakeElement("button")
+                : null;
+        }
+
+        get innerHTML() {
+            return super.innerHTML;
+        }
+
+        querySelector(selector) {
+            if (selector === ".public-workout-list") return this.workoutList;
+            if (selector === ".public-profile-photo-button") return this.photoButton;
+            if (selector === ".public-profile-competitor-button") {
+                return this.competitorButton;
+            }
+            return null;
+        }
+    }("main");
+    const dialog = new FakeElement("dialog");
+    const preview = new FakeElement("img");
+    const requests = [];
+    const context = vm.createContext({
+        URL,
+        URLSearchParams,
+        console,
+        localStorage: {
+            getItem: key => key === "user" ? JSON.stringify({ id: "viewer" }) : null,
+            removeItem: () => {}
+        },
+        document: {
+            getElementById: id => ({
+                publicProfile: profileRoot,
+                publicPhotoDialog: dialog,
+                publicPhotoPreview: preview
+            })[id] || null,
+            createElement: tagName => new FakeElement(tagName),
+            createDocumentFragment: () => new FakeFragment(),
+            addEventListener: () => {}
+        },
+        window: {
+            backend_url: "https://api.example.test",
+            location: { search: "?id=friend" },
+            history: { state: null },
+            addEventListener: () => {},
+            MUSTMAKE: {
+                readCachedUser: () => ({ id: "viewer" }),
+                presentation: {
+                    escapeHTML: value => String(value),
+                    formatDate: () => "",
+                    formatWorkoutDetails: () => ""
+                },
+                safeSocialUrl: () => null
+            },
+            showToast: () => null,
+            clearPrivateCaches: () => {}
+        },
+        fetch: async (url, init) => {
+            if (!init) return new Promise(() => {});
+            requests.push({ url, init });
+            return { status: 200, ok: true, json: async () => ({ success: true }) };
+        }
+    });
+
+    vm.runInContext(source, context);
+    context.displayProfile({
+        user: { _id: "friend", name: "Friend", username: "friend" },
+        isCompetitor: false
+    });
+    const button = profileRoot.competitorButton;
+    assert.equal(button.textContent, "+");
+    assert.equal(button.attributes["aria-label"], "Add competitor");
+
+    await button.listeners.get("click")({ currentTarget: button });
+    assert.equal(button.textContent, "−");
+    assert.equal(button.attributes["aria-label"], "Remove competitor");
+    assert.equal(requests[0].init.method, "POST");
+    assert.deepEqual(JSON.parse(requests[0].init.body), { competitorId: "friend" });
+
+    await button.listeners.get("click")({ currentTarget: button });
+    assert.equal(button.textContent, "+");
+    assert.equal(requests[1].init.method, "DELETE");
+    assert.equal(
+        requests[1].url,
+        "https://api.example.test/api/competition/friend"
+    );
+
+    context.displayProfile({
+        user: { _id: "viewer", name: "Me", username: "me" },
+        isCompetitor: false
+    });
+    assert.equal(profileRoot.competitorButton, null);
 });
