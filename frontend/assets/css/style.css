@@ -2092,7 +2092,7 @@ textarea:focus {
     border-bottom: 1px solid var(--glass-border);
 }
 
-#firstSetupPage .socials-details summary {
+#firstSetupPage .socials-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2101,27 +2101,15 @@ textarea:focus {
     color: var(--text-primary);
     font-size: 13px;
     font-weight: 600;
-    cursor: pointer;
-    list-style: none;
 }
 
-#firstSetupPage .socials-details summary::-webkit-details-marker {
-    display: none;
+#firstSetupPage .socials-heading-label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
 }
 
-#firstSetupPage .socials-details summary::after {
-    content: "+";
-    color: var(--text-muted);
-    font-size: 20px;
-    font-weight: 400;
-    line-height: 1;
-}
-
-#firstSetupPage .socials-details[open] summary::after {
-    content: "−";
-}
-
-#firstSetupPage .socials-details summary > span > span {
+#firstSetupPage .socials-heading small {
     color: var(--text-muted);
     font-size: 11px;
     font-weight: 450;
@@ -2202,20 +2190,21 @@ textarea:focus {
 #firstSetupPage #add-social-link,
 #add-social-link {
     display: inline-flex;
-    min-height: 36px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
     align-items: center;
-    justify-content: flex-start;
-    gap: 6px;
-    padding: 4px 2px;
+    justify-content: center;
+    padding: 0;
     border: 0;
     border-radius: 0;
     color: var(--text-secondary);
     background: transparent;
     box-shadow: none;
     font: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.2;
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 1;
     transition: color 160ms ease;
 }
 

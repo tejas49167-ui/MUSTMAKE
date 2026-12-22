@@ -620,7 +620,8 @@ test("first-details social links use the profile-style add dialog", async () => 
         readFile(new URL("../assets/css/profiles.css", import.meta.url), "utf8")
     ]);
 
-    assert.match(firstDetailsHtml, /<button type="button" id="add-social-link">\+ Add<\/button>/);
+    assert.match(firstDetailsHtml, /id="add-social-link"[^>]*aria-label="Add social link"[^>]*>\+<\/button>/);
+    assert.doesNotMatch(firstDetailsHtml, />\+ Add<\/button>/);
     assert.match(firstDetailsHtml, /id="socialDialog" class="profile-interaction-overlay"/);
     assert.match(firstDetailsHtml, /id="socialUrlInput"/);
     assert.match(styleCss, /\.profile-social-dialog\s*\{/);
