@@ -115,6 +115,7 @@
                             </div>
                             <button type="button" id="add-social-link" aria-label="Add social link" title="Add social link">+</button>
                         </div>
+                        <div id="social-links-container" class="saved-social-links social-links-container" aria-label="Saved social links"></div>
                     </div>
 
                     <div class="consent-field">
@@ -144,7 +145,6 @@
     <div id="socialDialog" class="profile-interaction-overlay" hidden>
         <section class="profile-social-dialog" role="dialog" aria-modal="true" aria-labelledby="socialDialogTitle">
             <h2 id="socialDialogTitle">Social links</h2>
-            <div id="social-links-container" class="saved-social-links social-links-container" aria-label="Saved social links"></div>
             <input type="url" id="socialUrlInput" inputmode="url" autocomplete="url" maxlength="500" placeholder="https://…">
             <div class="profile-interaction-actions">
                 <button type="button" id="saveProfileSocial" class="main-button">Add link</button>
