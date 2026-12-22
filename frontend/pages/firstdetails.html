@@ -14,7 +14,7 @@
     <title>Set Up Your Profile | MUSTMAKE</title>
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/style-after.css">
-    
+    <link rel="stylesheet" href="/assets/css/profiles.css">
     <link rel="stylesheet" href="/assets/css/toast.css">
 </head>
 
@@ -113,7 +113,6 @@
                         </summary>
                         <div class="socials-content">
                             <div class="socials-grid social-links-field">
-                                <div id="social-links-container" class="social-links-container"></div>
                                 <button type="button" id="add-social-link">+ Add</button>
                                 <small id="social-links-count" aria-live="polite"></small>
                             </div>
@@ -144,11 +143,24 @@
         </main>
     </div>
 
+    <div id="socialDialog" class="profile-interaction-overlay" hidden>
+        <section class="profile-social-dialog" role="dialog" aria-modal="true" aria-labelledby="socialDialogTitle">
+            <h2 id="socialDialogTitle">Social links</h2>
+            <div id="social-links-container" class="saved-social-links social-links-container" aria-label="Saved social links"></div>
+            <input type="url" id="socialUrlInput" inputmode="url" autocomplete="url" maxlength="500" placeholder="https://…">
+            <div class="profile-interaction-actions">
+                <button type="button" id="saveProfileSocial" class="main-button">Add link</button>
+            </div>
+        </section>
+        <p class="popup-cancel-hint" aria-hidden="true">Cancel</p>
+    </div>
+
     <script src="/js/shared/toast.js"></script>
     <script src="/js/shared/cloudinary-upload.js"></script>
     <script src="/js/shared/session.js"></script>
     <script src="/js/shared/navbar.js"></script>
     <script src="/js/shared/auth-redirect.js"></script>
+    <script src="/js/shared/social-url.js"></script>
     <script src="/js/features/profile/edit-profile.js"></script>
 </body>
 

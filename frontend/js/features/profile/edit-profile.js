@@ -9,7 +9,10 @@ const consentInput = document.getElementById("legalConsent");
 const socialLinksContainer = document.getElementById("social-links-container");
 const addSocialLinkButton = document.getElementById("add-social-link");
 const socialLinksCount = document.getElementById("social-links-count");
-const socialsDetails = document.querySelector?.(".socials-details");
+const socialDialog = document.getElementById("socialDialog");
+const socialUrlInput = document.getElementById("socialUrlInput");
+const saveSocialLinkButton = document.getElementById("saveProfileSocial");
+const safeSocialUrl = window.MUSTMAKE?.safeSocialUrl;
 const profileForm = document.getElementById("profileForm");
 const submitButton = profileForm?.querySelector('button[type="submit"]');
 const accountCreationLoader = document.getElementById("accountCreationLoader");
@@ -76,7 +79,7 @@ function updateSocialLinksCount() {
     if (!socialLinksContainer || !socialLinksCount || !addSocialLinkButton) return;
     const count = getSocialLinksCount();
     socialLinksCount.textContent = `${count} of ${maxSocialLinks} links`;
-    addSocialLinkButton.disabled = count >= maxSocialLinks;
+    if (saveSocialLinkButton) saveSocialLinkButton.disabled = count >= maxSocialLinks;
 }
 
 function getSocialLinksCount() {
@@ -86,38 +89,92 @@ function getSocialLinksCount() {
 function addSocialLink(url = "") {
     if (!socialLinksContainer) return;
     if (getSocialLinksCount() >= maxSocialLinks) return;
+    const safeUrl = safeSocialUrl?.(url);
+    if (!safeUrl) return;
 
     const item = document.createElement("div");
-    item.className = "social-link-item";
+    item.className = "social-link-item saved-social-link";
 
     const urlInput = document.createElement("input");
-    urlInput.type = "url";
+    urlInput.type = "hidden";
     urlInput.name = "socialUrl[]";
     urlInput.maxLength = PROFILE_LIMITS.socialUrlMaxLength;
-    urlInput.placeholder = "https://example.com/you";
-    urlInput.value = url;
-    urlInput.setAttribute("aria-label", "Social link URL");
+    urlInput.value = safeUrl;
+
+    const link = document.createElement("a");
+    link.href = safeUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = safeUrl;
+    link.title = safeUrl;
 
     const removeButton = document.createElement("button");
     removeButton.type = "button";
-    removeButton.className = "remove-social-link";
-    removeButton.setAttribute("aria-label", "Remove social link");
+    removeButton.className = "saved-social-remove";
+    removeButton.setAttribute("aria-label", `Remove social link ${getSocialLinksCount() + 1}`);
     removeButton.textContent = "×";
     removeButton.addEventListener("click", () => {
         item.remove();
         updateSocialLinksCount();
     });
 
-    item.append(urlInput, removeButton);
+    item.append(removeButton, link, urlInput);
     socialLinksContainer.appendChild(item);
     updateSocialLinksCount();
-    urlInput.focus();
 }
 
-addSocialLinkButton?.addEventListener("click", () => addSocialLink());
-socialsDetails?.addEventListener?.("toggle", () => {
-    if (socialsDetails.open && getSocialLinksCount() === 0) {
-        addSocialLink();
+function openSocialDialog() {
+    if (!socialDialog || !socialUrlInput) return;
+    socialUrlInput.value = "";
+    socialDialog.hidden = false;
+    socialUrlInput.focus();
+}
+
+function closeSocialDialog() {
+    if (!socialDialog) return;
+    socialDialog.hidden = true;
+    addSocialLinkButton?.focus();
+}
+
+addSocialLinkButton?.addEventListener("click", () => openSocialDialog());
+saveSocialLinkButton?.addEventListener("click", () => {
+    const safeUrl = safeSocialUrl?.(socialUrlInput?.value.trim());
+    if (!safeUrl) {
+        window.showToast("Enter a valid URL.", { type: "warning" });
+        socialUrlInput?.focus();
+        return;
+    }
+
+    const existingUrls = [...socialLinksContainer.querySelectorAll(".social-link-item")]
+        .map(item => item.querySelector('[name="socialUrl[]"]').value);
+    if (existingUrls.some(url => safeSocialUrl?.(url) === safeUrl)) {
+        window.showToast("That link is already added.", { type: "warning" });
+        return;
+    }
+
+    if (getSocialLinksCount() >= maxSocialLinks) {
+        window.showToast(`You can add up to ${maxSocialLinks} social links.`, { type: "warning" });
+        return;
+    }
+
+    addSocialLink(safeUrl);
+    closeSocialDialog();
+    window.showToast("Social link added.", { type: "success" });
+});
+socialDialog?.addEventListener("click", event => {
+    if (event.target === socialDialog) closeSocialDialog();
+});
+socialUrlInput?.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        saveSocialLinkButton?.click();
+    } else if (event.key === "Escape") {
+        closeSocialDialog();
+    }
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && socialDialog && !socialDialog.hidden) {
+        closeSocialDialog();
     }
 });
 updateSocialLinksCount();

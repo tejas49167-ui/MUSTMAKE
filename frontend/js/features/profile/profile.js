@@ -4,10 +4,11 @@ const profileShareActions = document.getElementById("profileShareActions");
 const profileShareButton = profileShareActions?.querySelector(".public-profile-share-button");
 const profileShareMenu = document.getElementById("profileShareMenu");
 
-function closeProfileShareMenu() {
+function closeProfileShareMenu(restoreFocus = false) {
     if (!profileShareMenu || !profileShareButton) return;
     profileShareMenu.hidden = true;
     profileShareButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) profileShareButton.focus();
 }
 
 function optimizeCloudinaryImage(url) {
@@ -105,6 +106,11 @@ profileShareButton?.addEventListener("click", () => {
     if (!profileShareMenu) return;
     profileShareMenu.hidden = !profileShareMenu.hidden;
     profileShareButton.setAttribute("aria-expanded", String(!profileShareMenu.hidden));
+    if (!profileShareMenu.hidden) {
+        profileShareMenu.querySelector(".profile-share-option")?.focus();
+    } else {
+        profileShareButton.focus();
+    }
 });
 document.getElementById("profileShareCopy")?.addEventListener("click", async () => {
     const userId = profileData?.user?._id ?? profileData?.user?.id;
@@ -115,7 +121,7 @@ document.getElementById("profileShareCopy")?.addEventListener("click", async () 
             throw new Error("Copying the profile link is not supported in this browser.");
         }
         await window.navigator.clipboard.writeText(profileUrl);
-        closeProfileShareMenu();
+        closeProfileShareMenu(true);
         window.showToast("Profile link copied.", { type: "success" });
     } catch (error) {
         console.error("Profile link copy error:", error);
@@ -125,24 +131,30 @@ document.getElementById("profileShareCopy")?.addEventListener("click", async () 
     }
 });
 profileShareMenu?.addEventListener("click", event => {
-    if (event.target !== profileShareMenu && event.target.id !== "profileShareCopy") {
-        closeProfileShareMenu();
-    }
+    if (event.target === profileShareMenu) closeProfileShareMenu(true);
 });
+document.getElementById("closeProfileShare")?.addEventListener("click", () =>
+    closeProfileShareMenu(true)
+);
+[
+    document.getElementById("profileShareWhatsApp"),
+    document.getElementById("profileShareMessages"),
+    document.getElementById("profileShareEmail")
+].forEach(link => link?.addEventListener("click", () => closeProfileShareMenu()));
 document.addEventListener("click", event => {
     if (
         profileShareMenu &&
         profileShareButton &&
         !profileShareMenu.hidden &&
-        !profileShareActions.contains(event.target)
+        !profileShareActions.contains(event.target) &&
+        !profileShareMenu.contains(event.target)
     ) {
         closeProfileShareMenu();
     }
 });
 document.addEventListener("keydown", event => {
     if (event.key === "Escape" && profileShareMenu && !profileShareMenu.hidden) {
-        closeProfileShareMenu();
-        profileShareButton?.focus();
+        closeProfileShareMenu(true);
     }
 });
 
@@ -561,7 +573,7 @@ function renderSavedSocialLinks() {
                 socialDialogBusy = false;
             }
         });
-        row.append(link, removeButton);
+        row.append(removeButton, link);
         savedSocialLinks.appendChild(row);
     });
 }

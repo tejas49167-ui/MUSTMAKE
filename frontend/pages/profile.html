@@ -28,15 +28,9 @@
                     <img id="profilePhoto" src="" alt="Profile Photo" class="profile-photo" decoding="async">
                 </button>
                 <div id="profileShareActions" class="public-profile-actions" hidden>
-                    <button type="button" class="public-profile-share-button" aria-label="Share your profile" aria-haspopup="menu" aria-expanded="false" aria-controls="profileShareMenu" title="Share your profile">
+                    <button type="button" class="public-profile-share-button" aria-label="Share your profile" aria-haspopup="dialog" aria-expanded="false" aria-controls="profileShareMenu" title="Share your profile">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg>
                     </button>
-                    <div id="profileShareMenu" class="profile-share-menu" role="menu" hidden>
-                        <a id="profileShareWhatsApp" role="menuitem" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                        <a id="profileShareMessages" role="menuitem">Messages</a>
-                        <a id="profileShareEmail" role="menuitem">Email</a>
-                        <button id="profileShareCopy" type="button" role="menuitem">Copy link</button>
-                    </div>
                 </div>
             </div>
 
@@ -124,6 +118,27 @@
             </div>
         </section>
         <p class="popup-cancel-hint" aria-hidden="true">Cancel</p>
+    </div>
+
+    <div id="profileShareMenu" class="profile-interaction-overlay profile-share-overlay" hidden>
+        <section class="profile-share-dialog" role="dialog" aria-modal="true" aria-labelledby="profileShareDialogTitle">
+            <h2 id="profileShareDialogTitle">Share profile</h2>
+            <div class="profile-share-options">
+                <a id="profileShareWhatsApp" class="profile-share-option" aria-label="Share on WhatsApp" title="WhatsApp" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.52 3.48A11.87 11.87 0 0 0 12.08 0C5.5 0 .14 5.36.14 11.95c0 2.1.55 4.15 1.6 5.95L0 24l6.26-1.64a11.9 11.9 0 0 0 5.82 1.48h.01c6.59 0 11.95-5.36 11.95-11.95 0-3.19-1.24-6.19-3.52-8.41zM12.08 21.8h-.01c-1.82 0-3.6-.49-5.15-1.4l-.37-.22-3.71.97.99-3.64-.24-.38a9.8 9.8 0 0 1-1.5-5.25c0-5.43 4.42-9.85 9.86-9.85 2.63 0 5.1 1.03 6.96 2.89a9.8 9.8 0 0 1 2.89 6.97c0 5.43-4.42 9.85-9.85 9.85zm5.4-7.37c-.3-.15-1.77-.87-2.04-.97-.28-.1-.48-.15-.68.15-.2.3-.78.97-.96 1.17-.18.2-.35.22-.65.07-.3-.15-1.28-.47-2.44-1.5-.9-.8-1.5-1.78-1.68-2.08-.18-.3-.02-.46.13-.6.13-.13.3-.35.45-.53.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.68-1.63-.93-2.23-.24-.58-.49-.5-.68-.51h-.58c-.2 0-.53.08-.81.38-.28.3-1.06 1.03-1.06 2.51s1.08 2.91 1.23 3.11c.15.2 2.12 3.24 5.14 4.54.72.31 1.28.5 1.72.64.72.23 1.38.2 1.9.12.58-.09 1.77-.72 2.02-1.42.25-.7.25-1.3.18-1.42-.08-.12-.28-.2-.58-.35z"/></svg>
+                </a>
+                <a id="profileShareMessages" class="profile-share-option" aria-label="Share in Messages" title="Messages">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 5.83 2 10.56c0 2.72 1.53 5.14 3.92 6.7L5 22l5.15-2.78c.6.1 1.22.15 1.85.15 5.52 0 10-3.83 10-8.56S17.52 2 12 2zm-4.5 9.7a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm4.5 0a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm4.5 0a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4z"/></svg>
+                </a>
+                <a id="profileShareEmail" class="profile-share-option" aria-label="Share by email" title="Email">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm9 8.2L20.2 6H3.8l8.2 6.2zM3 18h18V8.5l-9 6.8-9-6.8V18z"/></svg>
+                </a>
+                <button id="profileShareCopy" class="profile-share-option" type="button" aria-label="Copy profile link" title="Copy link">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+                </button>
+            </div>
+            <button type="button" id="closeProfileShare" class="profile-share-cancel">Cancel</button>
+        </section>
     </div>
 
     <script src="/js/shared/toast.js"></script>

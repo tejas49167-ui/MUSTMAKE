@@ -2141,9 +2141,16 @@ textarea:focus {
 #firstSetupPage .social-link-item,
 .profile-card .social-link-item {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     align-items: center;
+}
+
+#firstSetupPage .social-link-item {
+    grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.profile-card .social-link-item {
+    grid-template-columns: minmax(0, 1fr) auto;
 }
 
 #firstSetupPage .social-links-container,
@@ -2379,7 +2386,10 @@ textarea:focus {
 }
 
 @media (max-width: 480px) {
-    #firstSetupPage .social-link-item,
+    #firstSetupPage .social-link-item {
+        grid-template-columns: 44px minmax(0, 1fr);
+    }
+
     .profile-card .social-link-item {
         grid-template-columns: minmax(0, 1fr) auto;
     }

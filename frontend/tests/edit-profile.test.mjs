@@ -140,7 +140,8 @@ function runEditProfileScript({
         document: {
             body: { id: isFirstSetup ? "firstSetupPage" : "" },
             getElementById: id => elements[id] || null,
-            querySelector: () => null
+            querySelector: () => null,
+            addEventListener() {}
         },
         localStorage: {
             getItem: key => (storage.has(key) ? storage.get(key) : null),
@@ -613,18 +614,19 @@ test("edit-profile rejects out-of-range age, height, and weight before sending A
     assert.match(env.toasts.at(-1).message, /Weight must be between 14 and 300 kg/);
 });
 
-test("first-details social link add and remove buttons use borderless embedded text styling", async () => {
+test("first-details social links use the profile-style add dialog", async () => {
     const [firstDetailsHtml, styleCss] = await Promise.all([
         readFile(new URL("../pages/firstdetails.html", import.meta.url), "utf8"),
-        readFile(new URL("../assets/css/style.css", import.meta.url), "utf8")
+        readFile(new URL("../assets/css/profiles.css", import.meta.url), "utf8")
     ]);
 
     assert.match(firstDetailsHtml, /<button type="button" id="add-social-link">\+ Add<\/button>/);
-    assert.match(styleCss, /#firstSetupPage \.remove-social-link[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
-    assert.match(styleCss, /#add-social-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
+    assert.match(firstDetailsHtml, /id="socialDialog" class="profile-interaction-overlay"/);
+    assert.match(firstDetailsHtml, /id="socialUrlInput"/);
+    assert.match(styleCss, /\.profile-social-dialog\s*\{/);
 });
 
-test("first-details opens the first social link field when expanding Social links +", () => {
+test("first-details opens the social link dialog and saves/removes valid links", () => {
     const createMockNode = (tagName = "div") => {
         const node = {
             tagName,
@@ -637,6 +639,7 @@ test("first-details opens the first social link field when expanding Social link
             listeners: {},
             attributes: new Map(),
             focused: false,
+            hidden: true,
             open: false,
             disabled: false,
             setAttribute(k, v) {
@@ -649,15 +652,30 @@ test("first-details opens the first social link field when expanding Social link
                 for (const fn of this.listeners[event] || []) fn({ target: this });
             },
             append(...items) {
-                this.children.push(...items);
+                for (const item of items) {
+                    item.parentNode = this;
+                    this.children.push(item);
+                }
             },
             appendChild(item) {
+                item.parentNode = this;
                 this.children.push(item);
             },
             querySelectorAll(sel) {
                 return sel === ".social-link-item"
-                    ? this.children.filter(c => c.className === "social-link-item")
+                    ? this.children.filter(c => c.className.includes("social-link-item"))
                     : [];
+            },
+            querySelector(sel) {
+                return sel === '[name="socialUrl[]"]'
+                    ? this.children.find(child => child.name === "socialUrl[]") || null
+                    : null;
+            },
+            remove() {
+                this.parentNode?.children.splice(this.parentNode.children.indexOf(this), 1);
+            },
+            click() {
+                this.dispatch("click");
             },
             focus() {
                 this.focused = true;
@@ -669,7 +687,9 @@ test("first-details opens the first social link field when expanding Social link
     const socialLinksContainer = createMockNode("div");
     const addButton = createMockNode("button");
     const socialLinksCount = createMockNode("small");
-    const socialsDetails = createMockNode("details");
+    const socialDialog = createMockNode("div");
+    const socialUrlInput = createMockNode("input");
+    const saveSocialLinkButton = createMockNode("button");
     const consentInput = createMockNode("input");
     const submitButton = createMockNode("button");
     const profileForm = createMockNode("form");
@@ -679,17 +699,37 @@ test("first-details opens the first social link field when expanding Social link
         "social-links-container": socialLinksContainer,
         "add-social-link": addButton,
         "social-links-count": socialLinksCount,
+        socialDialog,
+        socialUrlInput,
+        saveProfileSocial: saveSocialLinkButton,
         legalConsent: consentInput,
         profileForm
     };
 
+    const toasts = [];
     const context = vm.createContext({
-        window: { backend_url: "https://api.example.test", location: { href: "/first-details" } },
+        URL,
+        window: {
+            backend_url: "https://api.example.test",
+            location: { href: "/first-details" },
+            MUSTMAKE: {
+                safeSocialUrl(value) {
+                    try {
+                        const url = new URL(value);
+                        return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+                    } catch {
+                        return null;
+                    }
+                }
+            },
+            showToast: (message, options) => toasts.push({ message, options })
+        },
         document: {
             body: { id: "firstSetupPage" },
             getElementById: id => elements[id] || null,
-            querySelector: sel => (sel === ".socials-details" ? socialsDetails : null),
-            createElement: tag => createMockNode(tag)
+            querySelector: () => null,
+            createElement: tag => createMockNode(tag),
+            addEventListener() {}
         },
         localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
         sessionStorage: { getItem: key => (key === "pendingSignup" ? "true" : null), removeItem: () => {} },
@@ -701,16 +741,23 @@ test("first-details opens the first social link field when expanding Social link
     vm.runInContext(editProfileSource, context);
 
     assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 0);
+    addButton.dispatch("click");
+    assert.equal(socialDialog.hidden, false);
+    assert.equal(socialUrlInput.focused, true);
 
-    socialsDetails.open = true;
-    socialsDetails.dispatch("toggle");
-    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 1);
-    assert.equal(socialLinksContainer.children[0].children[0].focused, true);
+    socialUrlInput.value = "javascript:alert(1)";
+    saveSocialLinkButton.dispatch("click");
+    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 0);
+    assert.equal(toasts.at(-1).message, "Enter a valid URL.");
 
-    // Re-opening after closing preserves the existing row without adding another duplicate.
-    socialsDetails.open = false;
-    socialsDetails.dispatch("toggle");
-    socialsDetails.open = true;
-    socialsDetails.dispatch("toggle");
+    socialUrlInput.value = "https://example.com/alex";
+    saveSocialLinkButton.dispatch("click");
+    assert.equal(socialDialog.hidden, true);
     assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 1);
+    assert.equal(socialLinksContainer.children[0].children[1].href, "https://example.com/alex");
+    assert.equal(socialLinksCount.textContent, "1 of 10 links");
+
+    socialLinksContainer.children[0].children[0].dispatch("click");
+    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 0);
+    assert.equal(socialLinksCount.textContent, "0 of 10 links");
 });
