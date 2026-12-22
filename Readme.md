@@ -5,6 +5,10 @@
 
 MustMake is a full-stack fitness tracker for logging workouts, following daily consistency, and monitoring exercises with the camera. It combines a static HTML/CSS/JavaScript frontend with an Express and MongoDB backend.
 
+## Open Source and License
+
+MUSTMAKE is open source. The project source code is available in this repository and is licensed under the [MIT License](LICENSE). The license grants broad rights to use, modify, distribute, sublicense, and sell copies, subject to its notice and conditions. Third-party dependencies and services remain subject to their own licenses and terms; the MIT License does not grant rights to user account data or imply permission to use MUSTMAKE trademarks as an endorsement.
+
 ## Core Features
 
 - Camera-based exercise monitoring powered by MediaPipe Pose Landmarker
