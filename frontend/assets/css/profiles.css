@@ -18,7 +18,10 @@
 }
 
 .profile-photo-container {
+    position: relative;
     display: flex;
+    width: fit-content;
+    margin: 0 auto;
     justify-content: center;
 }
 
@@ -231,26 +234,32 @@
     margin-top: 14px;
 }
 
+.profile-photo-container .public-profile-actions {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 8px);
+    justify-content: flex-start;
+    margin: 0;
+}
+
 .public-profile-actions[hidden] {
     display: none;
 }
 
 .public-profile-share-button {
     display: grid;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     place-items: center;
     padding: 0;
-    border: 1px solid var(--glass-border);
-    border-radius: 50%;
+    border: 0;
     color: var(--text-primary);
-    background: var(--glass-subtle);
+    background: transparent;
     cursor: pointer;
 }
 
 .public-profile-share-button:hover {
-    border-color: var(--accent);
-    background: rgba(255, 255, 255, 0.1);
+    color: var(--accent);
 }
 
 .public-profile-share-button:focus-visible,
@@ -261,8 +270,8 @@
 }
 
 .public-profile-share-button svg {
-    width: 19px;
-    height: 19px;
+    width: 24px;
+    height: 24px;
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
@@ -283,6 +292,11 @@
     background: var(--glass-panel);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
     transform: translateX(-50%);
+}
+
+.profile-photo-container .profile-share-menu {
+    left: 0;
+    transform: none;
 }
 
 .profile-share-menu[hidden] {
