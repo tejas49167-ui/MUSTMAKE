@@ -35,6 +35,21 @@ let pendingSignup = sessionStorage.getItem("pendingSignup") === "true";
 let profileLoaded = pendingSignup;
 let profileSaving = false;
 let profileSaved = false;
+let firstDetailsBackWarningActive = isFirstSetupPage && pendingSignup;
+
+if (firstDetailsBackWarningActive) {
+    window.history.pushState(
+        { ...(window.history.state || {}), firstDetailsBackWarning: true },
+        "",
+        window.location.href
+    );
+    window.addEventListener("popstate", () => {
+        if (!firstDetailsBackWarningActive) return;
+        firstDetailsBackWarningActive = false;
+        window.alert("Going back may interrupt sign-in and cancel account setup. Stay on this page to finish.");
+        window.history.back();
+    });
+}
 
 function updateSubmitButton() {
     if (!submitButton) return;
@@ -381,6 +396,7 @@ profileForm.addEventListener("submit", async event => {
         if (pendingSignup) {
             signupCreated = true;
             pendingSignup = false;
+            firstDetailsBackWarningActive = false;
             sessionStorage.removeItem("pendingSignup");
             window.saveAuthenticatedSession(data.user);
         } else {

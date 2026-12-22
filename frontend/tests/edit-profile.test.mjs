@@ -98,12 +98,27 @@ function runEditProfileScript({
 
     const toasts = [];
     const queuedToasts = [];
+    const windowListeners = new Map();
+    const alerts = [];
     let clearedCaches = 0;
     const redirects = [];
 
     const window = {
         backend_url: "https://api.example.test",
         location: { href: isFirstSetup ? "/first-details" : "/edit-profile" },
+        history: {
+            state: null,
+            pushState(state) {
+                this.state = state;
+            },
+            back() {
+                this.backCalled = true;
+            }
+        },
+        addEventListener(type, listener) {
+            windowListeners.set(type, listener);
+        },
+        alert: message => alerts.push(message),
         clearPrivateCaches: () => {
             clearedCaches += 1;
         },
@@ -173,6 +188,8 @@ function runEditProfileScript({
         toasts,
         queuedToasts,
         redirects,
+        windowListeners,
+        alerts,
         getClearedCaches: () => clearedCaches,
         window
     };
@@ -352,6 +369,18 @@ test("first-details setup flow still uses /api/profile/first-details and redirec
     assert.deepEqual(env.redirects, ["first-details-redirect"]);
     assert.equal(env.accountCreationLoader.hidden, false);
     assert.equal(env.accountCreationLoaderMessage.textContent, "Profile saved. Redirecting…");
+});
+
+test("first-details warns once before leaving during pending signup", () => {
+    const env = runEditProfileScript({
+        isFirstSetup: true,
+        pendingSignup: true
+    });
+
+    env.windowListeners.get("popstate")();
+
+    assert.match(env.alerts[0], /Going back may interrupt sign-in/);
+    assert.equal(env.window.history.backCalled, true);
 });
 
 test("profile photo upload shows an indefinite loading toast while the image uploads", async () => {
@@ -717,6 +746,9 @@ test("first-details opens the social link dialog and saves/removes valid links",
         window: {
             backend_url: "https://api.example.test",
             location: { href: "/first-details" },
+            history: { state: null, pushState() {}, back() {} },
+            addEventListener() {},
+            alert() {},
             MUSTMAKE: {
                 safeSocialUrl(value) {
                     try {
