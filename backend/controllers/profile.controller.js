@@ -461,6 +461,10 @@ const getDeleteChallenge = async (req, res) => {
                 ? {
                       otpCooldownMs: otpCooldown.cooldownMs,
                       otpCooldownRemainingMs: otpCooldown.retryAfterMs,
+                      hasActiveOtp: otpCooldown.hasActiveOtp,
+                      ...(otpCooldown.otpExpiresAt
+                          ? { otpExpiresAt: otpCooldown.otpExpiresAt }
+                          : {}),
                       ...(otpCooldown.retryAfterMs > 0 && otpCooldown.sentAt
                           ? { otpSentAt: otpCooldown.sentAt }
                           : {})

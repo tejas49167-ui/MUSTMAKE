@@ -567,7 +567,10 @@ test("delete-account supports OTP confirmation flow for Google accounts", async 
     assert.equal(elements.deleteMethodToggle.hidden, false);
     assert.equal(elements.deleteOtpGroup.hidden, false);
     assert.equal(elements.deletePasswordGroup.hidden, true);
-    // OTP is automatically sent when entering verification from "Verify its you".
+    assert.equal(elements.deleteSendOtpButton.disabled, false);
+    assert.equal(elements.deleteSendOtpButton.textContent, "Send code");
+
+    await elements.deleteSendOtpButton.emit("click");
     assert.equal(elements.deleteSendOtpButton.disabled, true);
     assert.equal(elements.deleteSendOtpButton.textContent, "Resend in 30s");
 
@@ -893,7 +896,12 @@ test("delete-account OTP sending enforces a 30-second countdown, persists across
     controller.goToVerifyStep();
     await new Promise(resolve => setTimeout(resolve, 0));
 
-    // Auto-sent on entering verification and started the 30s rest timer.
+    // Send code stays ready until manually clicked, then starts the 30s rest timer.
+    assert.equal(sendCalls, 0);
+    assert.equal(elements.deleteSendOtpButton.disabled, false);
+    assert.equal(elements.deleteSendOtpButton.textContent, "Send code");
+
+    await elements.deleteSendOtpButton.emit("click");
     assert.equal(sendCalls, 1);
     assert.equal(elements.deleteSendOtpButton.disabled, true);
     assert.equal(elements.deleteSendOtpButton.textContent, "Resend in 30s");
@@ -1016,6 +1024,7 @@ test("delete-account blocks farewell/delete until OTP verification succeeds", as
     controller.goToVerifyStep();
     await new Promise(resolve => setTimeout(resolve, 0));
 
+    await controller.sendDeleteOtp();
     elements.deleteOtpInput.value = "000000";
     await controller.confirmVerification();
 
@@ -1122,8 +1131,9 @@ test("delete-account lets password users switch between Password and Email code 
         "true"
     );
 
-    // Can also switch back to Email code and confirm deletion via the auto-sent OTP.
+    // Can switch back to Email code, request OTP, and confirm deletion.
     await elements.deleteModeOtpButton.emit("click");
+    await elements.deleteSendOtpButton.emit("click");
     elements.deleteOtpInput.value = "654321";
     await controller.confirmVerification();
 
@@ -1133,4 +1143,142 @@ test("delete-account lets password users switch between Password and Email code 
     assert.equal(elements.deleteVerifyStep.hidden, true);
     assert.equal(elements.deleteFarewellStep.hidden, false);
     controller.stopOtpCooldownTimer();
+});
+
+test("delete-account preserves unexpired OTP when user goes back and returns before expiry", async () => {
+    let currentTimeMs = 1_700_000_000_000;
+    const sessionStore = new Map();
+    const sessionStorage = {
+        getItem: key => (sessionStore.has(key) ? sessionStore.get(key) : null),
+        setItem: (key, val) => sessionStore.set(key, String(val)),
+        removeItem: key => sessionStore.delete(key)
+    };
+    let sendCalls = 0;
+    let hasActiveOtp = false;
+    let otpExpiresAt = null;
+    const confirmedPayloads = [];
+
+    const makeWin = () => ({
+        backend_url: "https://api.example.test",
+        location: { replace: () => {} },
+        MUSTMAKE: {
+            hasSignedInUser: () => true,
+            readCachedUser: () => ({ id: "u-back", username: "googleuser" })
+        },
+        sessionStorage,
+        now: () => currentTimeMs,
+        setInterval: () => ({}),
+        clearInterval: () => {},
+        fetch: async (url, init = {}) => {
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        authMethod: "otp",
+                        availableMethods: ["otp"],
+                        email: "google@example.test",
+                        otpCooldownMs: 30_000,
+                        otpCooldownRemainingMs: 0,
+                        hasActiveOtp,
+                        ...(otpExpiresAt ? { otpExpiresAt } : {})
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-otp")) {
+                sendCalls += 1;
+                hasActiveOtp = true;
+                otpExpiresAt = currentTimeMs + 5 * 60 * 1000;
+                return {
+                    ok: true,
+                    status: 202,
+                    json: async () => ({
+                        success: true,
+                        challengeToken: `challenge-${sendCalls}`,
+                        cooldownMs: 30_000,
+                        expiresInMs: 5 * 60 * 1000
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                confirmedPayloads.push(JSON.parse(init.body));
+                hasActiveOtp = false;
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        authMethod: "otp",
+                        deletionToken: "d".repeat(43)
+                    })
+                };
+            }
+            return { ok: true, status: 200, json: async () => ({}) };
+        }
+    });
+
+    // 1. First visit explicitly sends challenge-1.
+    const firstElements = createStepElements();
+    const firstController = initDeleteAccountFlow(
+        createFakeDoc(firstElements),
+        makeWin()
+    );
+    firstElements.deleteFeedbackInput.value = "Stepped back briefly";
+    firstController.handleFeedbackSubmit();
+    firstController.goToVerifyStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await firstElements.deleteSendOtpButton.emit("click");
+    assert.equal(sendCalls, 1);
+    firstController.stopOtpCooldownTimer();
+
+    // 2. User presses Back and returns 60s later (past 30s cooldown, well before 5m expiry).
+    currentTimeMs += 60_000;
+    const secondElements = createStepElements();
+    const secondController = initDeleteAccountFlow(
+        createFakeDoc(secondElements),
+        makeWin()
+    );
+    secondElements.deleteFeedbackInput.value = "Returned before OTP expired";
+    secondController.handleFeedbackSubmit();
+    secondController.goToVerifyStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Must NOT overwrite existing OTP with a new send, and existing code still works!
+    assert.equal(sendCalls, 1);
+    assert.equal(secondElements.deleteSendOtpButton.disabled, false);
+    assert.equal(secondElements.deleteSendOtpButton.textContent, "Resend code");
+
+    secondElements.deleteOtpInput.value = "123456";
+    await secondController.confirmVerification();
+    assert.deepEqual(confirmedPayloads, [
+        { otp: "123456", challengeToken: "challenge-1" }
+    ]);
+    assert.equal(secondElements.deleteFarewellStep.hidden, false);
+    secondController.stopOtpCooldownTimer();
+
+    // 3. Returning after 5m expiry clears the expired token so user can request a fresh OTP.
+    hasActiveOtp = false;
+    otpExpiresAt = null;
+    sessionStore.set(
+        "mustmake_delete_account_otp_challenge:u-back",
+        JSON.stringify({
+            token: "expired-challenge",
+            expiresAt: currentTimeMs + 1000
+        })
+    );
+    currentTimeMs += 6 * 60 * 1000;
+    const thirdElements = createStepElements();
+    const thirdController = initDeleteAccountFlow(
+        createFakeDoc(thirdElements),
+        makeWin()
+    );
+    thirdElements.deleteFeedbackInput.value = "Expired visit";
+    thirdController.handleFeedbackSubmit();
+    thirdController.goToVerifyStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(thirdElements.deleteSendOtpButton.textContent, "Send code");
+    assert.equal(sendCalls, 1);
+    await thirdElements.deleteSendOtpButton.emit("click");
+    assert.equal(sendCalls, 2);
+    thirdController.stopOtpCooldownTimer();
 });

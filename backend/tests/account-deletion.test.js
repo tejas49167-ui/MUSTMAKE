@@ -897,6 +897,8 @@ test("account deletion OTP enforces 30-second cooldown and reports remaining coo
     assert.equal(challengeRes.body.otpCooldownMs, 30 * 1000);
     assert.ok(challengeRes.body.otpCooldownRemainingMs > 0);
     assert.ok(challengeRes.body.otpCooldownRemainingMs <= 30 * 1000);
+    assert.equal(challengeRes.body.hasActiveOtp, true);
+    assert.equal(typeof challengeRes.body.otpExpiresAt, "number");
     assert.equal(typeof challengeRes.body.otpSentAt, "number");
 
     const throttledRes = responseStub();

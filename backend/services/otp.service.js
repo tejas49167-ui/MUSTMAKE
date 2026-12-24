@@ -263,14 +263,30 @@ async function getOtpCooldownState({
         OTPGuard.findOne({ email, purpose }),
         OTP.findOne({ email, purpose })
     ]);
+    const hasActiveOtp = Boolean(
+        previousOTP &&
+        previousOTP.expiresAt &&
+        previousOTP.expiresAt > now &&
+        (previousOTP.attempts || 0) < OTP_MAX_ATTEMPTS &&
+        !isOtpLocked(guard, now)
+    );
+    const otpExpiresAt = hasActiveOtp ? previousOTP.expiresAt.getTime() : null;
     const recentSentAt = isWithinCooldown(guard, previousOTP, now, cooldownMs);
     if (!recentSentAt) {
-        return { sentAt: null, retryAfterMs: 0, cooldownMs };
+        return {
+            sentAt: null,
+            retryAfterMs: 0,
+            cooldownMs,
+            hasActiveOtp,
+            otpExpiresAt
+        };
     }
     return {
         sentAt: recentSentAt,
         retryAfterMs: Math.max(0, recentSentAt + cooldownMs - now.getTime()),
-        cooldownMs
+        cooldownMs,
+        hasActiveOtp,
+        otpExpiresAt
     };
 }
 
@@ -375,6 +391,7 @@ async function issueProtectedOtp({
             challengeToken,
             sentAt: now.getTime(),
             cooldownMs,
+            expiresInMs: OTP_EXPIRY_MINUTES * 60 * 1000,
             message: "Verification code sent."
         }
     };

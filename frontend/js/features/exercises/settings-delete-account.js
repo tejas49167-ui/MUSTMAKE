@@ -1,5 +1,8 @@
 const DELETE_OTP_COOLDOWN_MS = 30 * 1000;
+const DELETE_OTP_EXPIRY_MS = 5 * 60 * 1000;
 const DELETE_OTP_COOLDOWN_STORAGE_PREFIX = "mustmake_delete_account_otp_until";
+const DELETE_OTP_CHALLENGE_STORAGE_PREFIX =
+    "mustmake_delete_account_otp_challenge";
 
 export function formatFarewellMessage(username) {
     const cleanName = typeof username === "string" ? username.trim() : "";
@@ -89,10 +92,8 @@ export function initDeleteAccountFlow(doc = document, win = window) {
     let authMethod = null;
     let availableMethods = ["password", "otp"];
     let verifiedEmail = "";
-    let otpChallengeToken = "";
     let verifiedDeletionToken = "";
     let verifiedDeletionExpiresAt = 0;
-    let otpHasBeenSent = false;
     let otpCooldownUntil = 0;
     let otpCooldownTimer = null;
 
@@ -100,10 +101,62 @@ export function initDeleteAccountFlow(doc = document, win = window) {
         return typeof win.now === "function" ? win.now() : Date.now();
     }
 
-    function getOtpCooldownStorageKey() {
+    function getUserStorageSuffix() {
         const user = win.MUSTMAKE?.readCachedUser?.();
-        const userKey = user?.id || user?._id || user?.email || "active";
-        return `${DELETE_OTP_COOLDOWN_STORAGE_PREFIX}:${userKey}`;
+        return user?.id || user?._id || user?.email || "active";
+    }
+
+    function getOtpCooldownStorageKey() {
+        return `${DELETE_OTP_COOLDOWN_STORAGE_PREFIX}:${getUserStorageSuffix()}`;
+    }
+
+    function getOtpChallengeStorageKey() {
+        return `${DELETE_OTP_CHALLENGE_STORAGE_PREFIX}:${getUserStorageSuffix()}`;
+    }
+
+    function readStoredOtpChallenge() {
+        try {
+            const key = getOtpChallengeStorageKey();
+            const raw = win.sessionStorage?.getItem?.(key);
+            if (!raw) return "";
+            const parsed = JSON.parse(raw);
+            if (
+                !parsed ||
+                typeof parsed.token !== "string" ||
+                !parsed.token ||
+                (Number(parsed.expiresAt) || 0) <= getCurrentTimeMs()
+            ) {
+                win.sessionStorage?.removeItem?.(key);
+                return "";
+            }
+            return parsed.token;
+        } catch {
+            return "";
+        }
+    }
+
+    function writeStoredOtpChallenge(token, expiresAt) {
+        try {
+            const key = getOtpChallengeStorageKey();
+            if (token && expiresAt > getCurrentTimeMs()) {
+                win.sessionStorage?.setItem?.(
+                    key,
+                    JSON.stringify({ token, expiresAt })
+                );
+            } else {
+                win.sessionStorage?.removeItem?.(key);
+            }
+        } catch {
+            // Ignore storage access failures.
+        }
+    }
+
+    let otpChallengeToken = readStoredOtpChallenge();
+    let otpHasBeenSent = Boolean(otpChallengeToken);
+
+    function clearOtpChallenge() {
+        otpChallengeToken = "";
+        writeStoredOtpChallenge("", 0);
     }
 
     function readStoredCooldownUntil() {
@@ -295,11 +348,30 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             );
             if (response.status === 401) {
                 clearOtpCooldown();
+                clearOtpChallenge();
                 finalizeDeletedExit(win, null, false);
                 return null;
             }
             const data = await response.json().catch(() => ({}));
             if (response.ok && data.authMethod) {
+                if (!otpChallengeToken) {
+                    otpChallengeToken = readStoredOtpChallenge();
+                }
+                if (data.hasActiveOtp === false) {
+                    clearOtpChallenge();
+                } else if (otpChallengeToken) {
+                    otpHasBeenSent = true;
+                    const serverExpiresAt = Number(data.otpExpiresAt);
+                    if (
+                        Number.isFinite(serverExpiresAt) &&
+                        serverExpiresAt > getCurrentTimeMs()
+                    ) {
+                        writeStoredOtpChallenge(
+                            otpChallengeToken,
+                            serverExpiresAt
+                        );
+                    }
+                }
                 applyAuthMethod(
                     data.authMethod,
                     data.email,
@@ -310,13 +382,6 @@ export function initDeleteAccountFlow(doc = document, win = window) {
                     startOtpCooldown(serverCooldownMs);
                 } else {
                     syncOtpCooldownButton();
-                    if (
-                        data.authMethod === "otp" &&
-                        !otpChallengeToken &&
-                        getRemainingOtpCooldownMs() === 0
-                    ) {
-                        await sendDeleteOtp();
-                    }
                 }
                 return data;
             }
@@ -360,6 +425,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             );
             if (response.status === 401) {
                 clearOtpCooldown();
+                clearOtpChallenge();
                 finalizeDeletedExit(win, null, false);
                 return { status: 401 };
             }
@@ -386,10 +452,16 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             }
             if (data.challengeToken) {
                 otpChallengeToken = data.challengeToken;
+                const expiresInMs =
+                    Number(data.expiresInMs) || DELETE_OTP_EXPIRY_MS;
+                writeStoredOtpChallenge(
+                    data.challengeToken,
+                    getCurrentTimeMs() + expiresInMs
+                );
             }
             if (deleteOtpStatus) {
                 deleteOtpStatus.textContent =
-                    data.message || "Verification code sent to your email.";
+                    `Verification code sent to your email ${verifiedEmail}.`;
             }
             startOtpCooldown(Number(data.cooldownMs) || DELETE_OTP_COOLDOWN_MS);
             return data;
@@ -440,6 +512,12 @@ export function initDeleteAccountFlow(doc = document, win = window) {
     function goToVerifyStep() {
         verifiedDeletionToken = "";
         verifiedDeletionExpiresAt = 0;
+        if (!otpChallengeToken) {
+            otpChallengeToken = readStoredOtpChallenge();
+            if (otpChallengeToken) {
+                otpHasBeenSent = true;
+            }
+        }
         showVerifyError("");
         showError("");
         const initialMethod = authMethod || "otp";
@@ -479,7 +557,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             const otp = (deleteOtpInput?.value || "").trim();
             if (!/^\d{6}$/.test(otp) || !otpChallengeToken) {
                 showVerifyError(
-                    "Please request and enter the 6-digit verification code sent to your email."
+                    "Send code first"
                 );
                 deleteOtpInput?.focus?.();
                 return null;
@@ -524,6 +602,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
 
             if (confirmResponse.status === 401) {
                 clearOtpCooldown();
+                clearOtpChallenge();
                 finalizeDeletedExit(win, null, false);
                 return { status: 401 };
             }
@@ -540,7 +619,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
                 (Number(confirmData.expiresInMs) || 5 * 60 * 1000);
             if (deletePasswordInput) deletePasswordInput.value = "";
             if (deleteOtpInput) deleteOtpInput.value = "";
-            otpChallengeToken = "";
+            clearOtpChallenge();
             stopOtpCooldownTimer();
             goToFarewellStep();
             return {
@@ -610,6 +689,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
 
             if (response.status === 401) {
                 clearOtpCooldown();
+                clearOtpChallenge();
                 finalizeDeletedExit(win, deleteToast, false);
                 return { status: 401 };
             }
@@ -638,6 +718,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             }
 
             clearOtpCooldown();
+            clearOtpChallenge();
             verifiedDeletionToken = "";
             verifiedDeletionExpiresAt = 0;
             finalizeDeletedExit(win, deleteToast, true);
@@ -691,7 +772,14 @@ export function initDeleteAccountFlow(doc = document, win = window) {
         performDeleteAccount()
     );
     win.addEventListener?.("pageshow", () => {
-        enforceSignedIn(doc, win);
+        if (!enforceSignedIn(doc, win)) return;
+        if (!otpChallengeToken) {
+            otpChallengeToken = readStoredOtpChallenge();
+            if (otpChallengeToken) {
+                otpHasBeenSent = true;
+            }
+        }
+        syncOtpCooldownButton();
     });
     win.addEventListener?.("pagehide", stopOtpCooldownTimer);
 
