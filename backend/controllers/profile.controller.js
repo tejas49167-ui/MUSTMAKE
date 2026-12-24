@@ -11,10 +11,12 @@ const EmailNotificationLog = require("../models/EmailNotificationLog");
 const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
 const ProfilePhotoCleanup = require("../models/ProfilePhotoCleanup");
 const AccountDeletionToken = require("../models/AccountDeletionToken");
+const OTPThrottle = require("../models/OTPThrottle");
 const connectDB = require("../config/database");
 const cloudinary = require("../config/cloudinary");
 const emailService = require("../services/email.service");
 const { hashOTP, createAuthSession } = require("../services/auth.service");
+const otpAbuseService = require("../services/otp-abuse.service");
 const {
     getOtpCooldownState,
     issueProtectedOtp,
@@ -533,6 +535,23 @@ const confirmAccountDeletion = async (req, res) => {
             req.body.password === undefined;
         const authMethod = hasPassword && !requestedOtp ? "password" : "otp";
         if (authMethod === "password") {
+            const issuedAt =
+                typeof req.authIssuedAt === "number" &&
+                Number.isFinite(req.authIssuedAt)
+                    ? req.authIssuedAt
+                    : null;
+            const sessionAge =
+                issuedAt === null ? null : Date.now() - issuedAt;
+            if (
+                sessionAge === null ||
+                sessionAge < 0 ||
+                sessionAge > FRESH_AUTH_MAX_AGE_MS
+            ) {
+                return res.status(403).json({
+                    message:
+                        "Please log in again within the last 15 minutes before deleting your account."
+                });
+            }
             const parsed = parseAccountDeletionPassword(req.body);
             if (!parsed.valid) {
                 return res
@@ -645,14 +664,52 @@ const deleteAccount = async (req, res) => {
             }
 
             await Workout.deleteMany({ user: req.userId }, { session });
+            const ownerQuery = Competition.distinct("owner", {
+                competitor: req.userId
+            });
+            const affectedCompetitionOwners =
+                typeof ownerQuery?.session === "function"
+                    ? await ownerQuery.session(session)
+                    : await ownerQuery;
             await Competition.deleteMany(
                 {
                     $or: [{ owner: req.userId }, { competitor: req.userId }]
                 },
                 { session }
             );
+            if (affectedCompetitionOwners.length) {
+                await User.updateMany(
+                    {
+                        _id: { $in: affectedCompetitionOwners },
+                        competitionCount: { $gt: 0 }
+                    },
+                    { $inc: { competitionCount: -1 } },
+                    { session }
+                );
+            }
             await OTP.deleteMany({ email: user.email }, { session });
             await OTPGuard.deleteMany({ email: user.email }, { session });
+            await PendingSignup.deleteMany(
+                { email: user.email },
+                { session }
+            );
+            await OTPThrottle.deleteMany(
+                {
+                    keyHash: {
+                        $in: [
+                            otpAbuseService.hashKey(
+                                "otp-send-email",
+                                user.email
+                            ),
+                            otpAbuseService.hashKey(
+                                "otp-verify-email-pressure",
+                                user.email
+                            )
+                        ]
+                    }
+                },
+                { session }
+            );
             await EmailNotificationLog.deleteMany(
                 { user: req.userId },
                 { session }

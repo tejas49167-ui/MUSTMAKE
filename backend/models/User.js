@@ -89,6 +89,13 @@ const userSchema = new mongoose.Schema(
             type: String
         },
 
+        competitionCount: {
+            type: Number,
+            min: 0,
+            default: 0,
+            select: false
+        },
+
         profilePicture: {
             type: String,
             default: null

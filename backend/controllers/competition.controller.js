@@ -59,10 +59,36 @@ const addCompetitor = async (req, res) => {
             });
         }
 
-        const competition = await Competition.create({
-            owner: req.userId,
-            competitor: competitorId
-        });
+        const reserved = await User.findOneAndUpdate(
+            {
+                _id: req.userId,
+                $or: [
+                    { competitionCount: { $lt: MAX_COMPETITORS_PER_USER } },
+                    { competitionCount: { $exists: false } }
+                ]
+            },
+            { $inc: { competitionCount: 1 } },
+            { returnDocument: "after" }
+        );
+        if (!reserved) {
+            return res.status(400).json({
+                message: `You can add up to ${MAX_COMPETITORS_PER_USER} competitors.`
+            });
+        }
+
+        let competition;
+        try {
+            competition = await Competition.create({
+                owner: req.userId,
+                competitor: competitorId
+            });
+        } catch (error) {
+            await User.updateOne(
+                { _id: req.userId, competitionCount: { $gt: 0 } },
+                { $inc: { competitionCount: -1 } }
+            );
+            throw error;
+        }
 
         return res.status(201).json({
             success: true,
@@ -100,6 +126,11 @@ const removeCompetitor = async (req, res) => {
         if (!removed) {
             return res.status(404).json({ message: "Competitor not found." });
         }
+
+        await User.updateOne(
+            { _id: req.userId, competitionCount: { $gt: 0 } },
+            { $inc: { competitionCount: -1 } }
+        );
 
         return res.json({ success: true });
     } catch (error) {

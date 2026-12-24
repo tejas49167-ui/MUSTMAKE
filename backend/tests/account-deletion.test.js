@@ -13,6 +13,7 @@ const EmailNotificationLog = require("../models/EmailNotificationLog");
 const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
 const ProfilePhotoCleanup = require("../models/ProfilePhotoCleanup");
 const AccountDeletionToken = require("../models/AccountDeletionToken");
+const PendingSignup = require("../models/PendingSignup");
 const cloudinary = require("../config/cloudinary");
 const emailService = require("../services/email.service");
 const otpAbuseService = require("../services/otp-abuse.service");
@@ -78,7 +79,8 @@ function stubAccountDeletion(
         EmailNotificationLog,
         ProfilePhotoAsset,
         ProfilePhotoCleanup,
-        AccountDeletionToken
+        AccountDeletionToken,
+        PendingSignup
     ];
     const originalMethods = models.map(model => ({
         model,
@@ -92,7 +94,9 @@ function stubAccountDeletion(
             deleteOne: model.deleteOne,
             deleteMany: model.deleteMany,
             insertMany: model.insertMany,
-            updateOne: model.updateOne
+            updateOne: model.updateOne,
+            distinct: model.distinct,
+            updateMany: model.updateMany
         }
     }));
     const originalStartSession = mongoose.startSession;
@@ -342,7 +346,10 @@ function stubAccountDeletion(
 
     Workout.deleteMany = deleteMany("Workout");
     Competition.deleteMany = deleteMany("Competition");
+    Competition.distinct = async () => [];
     EmailNotificationLog.deleteMany = deleteMany("EmailNotificationLog");
+    PendingSignup.deleteMany = deleteMany("PendingSignup");
+    OTPThrottle.deleteMany = deleteMany("OTPThrottle");
     ProfilePhotoAsset.find = filter => ({
         session(value) {
             assert.deepEqual(filter, { userId });
@@ -553,15 +560,34 @@ test("password-based account deletion supports password confirmation and optiona
     assert.equal(otpConfirmRes.body.authMethod, "otp");
     assert.match(otpConfirmRes.body.deletionToken, /^[A-Za-z0-9_-]{43}$/);
 
+    const staleRes = responseStub();
+    await confirmAccountDeletion(
+        {
+            userId,
+            authIssuedAt: Date.now() - 30 * 60 * 1000,
+            body: { password: "CorrectHorseBatteryStaple" }
+        },
+        staleRes
+    );
+    assert.equal(staleRes.statusCode, 403);
+    assert.match(staleRes.body.message, /log in again/);
+
     // Missing password
     const emptyRes = responseStub();
-    await confirmAccountDeletion({ userId, body: {} }, emptyRes);
+    await confirmAccountDeletion(
+        { userId, authIssuedAt: Date.now(), body: {} },
+        emptyRes
+    );
     assert.equal(emptyRes.statusCode, 400);
 
     // Wrong password -> 403
     const wrongRes = responseStub();
     await confirmAccountDeletion(
-        { userId, body: { password: "WrongPassword" } },
+        {
+            userId,
+            authIssuedAt: Date.now(),
+            body: { password: "WrongPassword" }
+        },
         wrongRes
     );
     assert.equal(wrongRes.statusCode, 403);
@@ -571,7 +597,11 @@ test("password-based account deletion supports password confirmation and optiona
     // Valid password -> issues short-lived single-use deletionToken
     const okRes = responseStub();
     await confirmAccountDeletion(
-        { userId, body: { password: "CorrectHorseBatteryStaple" } },
+        {
+            userId,
+            authIssuedAt: Date.now(),
+            body: { password: "CorrectHorseBatteryStaple" }
+        },
         okRes
     );
     assert.equal(okRes.statusCode, 200);
@@ -711,6 +741,8 @@ test("account deletion transaction removes owned records, relationships and OTP 
             "Competition",
             "OTP",
             "OTPGuard",
+            "PendingSignup",
+            "OTPThrottle",
             "EmailNotificationLog",
             "ProfilePhotoAsset",
             "AccountDeletionToken",
@@ -721,10 +753,12 @@ test("account deletion transaction removes owned records, relationships and OTP 
     assert.deepEqual(calls[0].filter, { user: userId });
     assert.deepEqual(calls[2].filter, { email: "athlete@example.test" });
     assert.deepEqual(calls[3].filter, { email: "athlete@example.test" });
-    assert.deepEqual(calls[4].filter, { user: userId });
-    assert.deepEqual(calls[5].filter, { userId });
-    assert.deepEqual(calls[6].filter, { userId });
-    assert.deepEqual(calls[7].filter, { _id: userId });
+    assert.deepEqual(calls[4].filter, { email: "athlete@example.test" });
+    assert.ok(calls[5].filter.keyHash.$in.length >= 2);
+    assert.deepEqual(calls[6].filter, { user: userId });
+    assert.deepEqual(calls[7].filter, { userId });
+    assert.deepEqual(calls[8].filter, { userId });
+    assert.deepEqual(calls[9].filter, { _id: userId });
 });
 
 test("account deletion aborts on dependent-data failure and leaves the account record untouched", async t => {

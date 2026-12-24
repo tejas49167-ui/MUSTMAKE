@@ -204,7 +204,9 @@ test("competition creation and removal are scoped to the authenticated owner", a
     installStubs(t, {
         User: {
             findById: async id =>
-                id === competitorId ? { _id: competitorId } : null
+                id === competitorId ? { _id: competitorId } : null,
+            findOneAndUpdate: async () => ({ _id: "authenticated-owner" }),
+            updateOne: async () => ({ acknowledged: true })
         },
         Competition: {
             findOne: async () => null,
