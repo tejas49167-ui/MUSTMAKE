@@ -12,7 +12,11 @@ function parseOtpIdentity(body, requiredMessage) {
 
     const email = value.email.trim().toLowerCase();
     if (!isValidEmail(email)) {
-        return { valid: false, status: 400, message: "Enter a valid email address." };
+        return {
+            valid: false,
+            status: 400,
+            message: "Enter a valid email address."
+        };
     }
     if (!["login", "signup"].includes(value.purpose)) {
         return { valid: false, status: 400, message: "Invalid OTP purpose." };
@@ -27,23 +31,26 @@ function parseOtpIdentity(body, requiredMessage) {
 }
 
 function parseSignupCredentials(body) {
-    const username = typeof body.username === "string"
-        ? body.username.trim().toLowerCase()
-        : "";
+    const username =
+        typeof body.username === "string"
+            ? body.username.trim().toLowerCase()
+            : "";
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!/^[a-z0-9_]{3,30}$/.test(username)) {
         return {
             valid: false,
             status: 400,
-            message: "Username must be 3 to 30 characters and use only letters, numbers or underscores."
+            message:
+                "Username must be 3 to 30 characters and use only letters, numbers or underscores."
         };
     }
     if (password.length < 6 || Buffer.byteLength(password, "utf8") > 72) {
         return {
             valid: false,
             status: 400,
-            message: "Password must be at least 6 characters and no more than 72 bytes."
+            message:
+                "Password must be at least 6 characters and no more than 72 bytes."
         };
     }
 

@@ -13,16 +13,18 @@ const firstDetailsHtml = await readFile(
 );
 
 function runGuard({ user = null, pendingSignup = false } = {}) {
-    const location = { replace: url => location.redirectedTo = url };
+    const location = { replace: url => (location.redirectedTo = url) };
     const document = { documentElement: { hidden: false } };
     const context = {
         document,
         window: { location },
         localStorage: {
-            getItem: key => key === "user" && user ? JSON.stringify(user) : null
+            getItem: key =>
+                key === "user" && user ? JSON.stringify(user) : null
         },
         sessionStorage: {
-            getItem: key => key === "pendingSignup" && pendingSignup ? "true" : null
+            getItem: key =>
+                key === "pendingSignup" && pendingSignup ? "true" : null
         }
     };
     vm.runInNewContext(guardSource, context);

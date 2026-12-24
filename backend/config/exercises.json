@@ -1,180 +1,267 @@
 [
-    {
-        "slug": "push-ups",
-        "name": "Push-ups",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/pushups.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "sets-reps",
-        "variantLabel": "Push-up type",
-        "variants": ["Normal", "Incline", "Decline"],
-        "fields": [
-            { "name": "reps", "label": "Reps", "min": 1, "max": 100, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
-        ]
+  {
+    "slug": "push-ups",
+    "name": "Push-ups",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/pushups.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "sets-reps",
+    "variantLabel": "Push-up type",
+    "variants": ["Normal", "Incline", "Decline"],
+    "fields": [
+      { "name": "reps", "label": "Reps", "min": 1, "max": 100, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
+    ]
+  },
+  {
+    "slug": "pull-ups",
+    "name": "Pull-ups",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/pullups.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "sets-reps",
+    "fields": [
+      { "name": "reps", "label": "Reps", "min": 1, "max": 50, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
+    ]
+  },
+  {
+    "slug": "squats",
+    "name": "Squats",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/squats.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "sets-reps",
+    "fields": [
+      { "name": "reps", "label": "Reps", "min": 1, "max": 200, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
+    ]
+  },
+  {
+    "slug": "plank",
+    "name": "Plank",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/plank.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "duration",
+    "fields": [
+      {
+        "name": "duration",
+        "label": "Duration (seconds)",
+        "min": 1,
+        "max": 360,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "slug": "jumping-jacks",
+    "name": "Jumping Jacks",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/jummping_jacks.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "sets-reps",
+    "fields": [
+      { "name": "reps", "label": "Reps", "min": 1, "max": 300, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
+    ]
+  },
+  {
+    "slug": "skipping-rope",
+    "name": "Skipping Rope",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/skipping.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "jumps-duration",
+    "maxRatePerSecond": 8,
+    "fields": [
+      { "name": "amount", "label": "Jumps", "min": 1, "max": 10000, "step": 1 },
+      {
+        "name": "durationMinutes",
+        "label": "Duration (minutes)",
+        "min": 0.1,
+        "max": 120,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "slug": "running",
+    "name": "Running",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/running.webp", "type": "image" },
+    "modes": ["manual"],
+    "manualType": "distance-duration",
+    "maxSpeedKmh": 45,
+    "fields": [
+      {
+        "name": "amount",
+        "label": "Distance (km)",
+        "min": 0.01,
+        "max": 100,
+        "step": 0.01
+      },
+      {
+        "name": "durationMinutes",
+        "label": "Duration (minutes)",
+        "min": 0.1,
+        "max": 720,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "slug": "walking",
+    "name": "Walking",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/walking.webp", "type": "image" },
+    "modes": ["manual"],
+    "manualType": "distance-duration",
+    "maxSpeedKmh": 20,
+    "fields": [
+      {
+        "name": "amount",
+        "label": "Distance (km)",
+        "min": 0.01,
+        "max": 50,
+        "step": 0.01
+      },
+      {
+        "name": "durationMinutes",
+        "label": "Duration (minutes)",
+        "min": 0.1,
+        "max": 720,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "slug": "cycling",
+    "name": "Cycling",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/cycling.webp", "type": "image" },
+    "modes": ["manual"],
+    "manualType": "distance-duration",
+    "maxSpeedKmh": 130,
+    "fields": [
+      {
+        "name": "amount",
+        "label": "Distance (km)",
+        "min": 0.01,
+        "max": 250,
+        "step": 0.01
+      },
+      {
+        "name": "durationMinutes",
+        "label": "Duration (minutes)",
+        "min": 0.1,
+        "max": 720,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "slug": "swimming",
+    "name": "Swimming",
+    "group": "bodyweight",
+    "media": { "src": "/assets/images/swim.webp", "type": "image" },
+    "modes": ["manual"],
+    "manualType": "distance-duration",
+    "maxSpeedKmh": 15,
+    "fields": [
+      {
+        "name": "amount",
+        "label": "Distance (km)",
+        "min": 0.01,
+        "max": 25,
+        "step": 0.01
+      },
+      {
+        "name": "durationMinutes",
+        "label": "Duration (minutes)",
+        "min": 0.1,
+        "max": 480,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "slug": "biceps-curls",
+    "name": "Biceps Curls",
+    "group": "dumbbells",
+    "media": { "src": "/assets/images/dumbellcurls.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "weighted-sets-reps",
+    "fields": [
+      {
+        "name": "weight",
+        "label": "Weight per hand (kg)",
+        "min": 0,
+        "max": 50,
+        "step": 0.5
+      },
+      { "name": "reps", "label": "Reps", "min": 1, "max": 60, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
+    ]
+  },
+  {
+    "slug": "shoulder-press",
+    "name": "Shoulder Press",
+    "group": "dumbbells",
+    "media": { "src": "/assets/images/shoulderpress.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "weighted-sets-reps",
+    "fields": [
+      {
+        "name": "weight",
+        "label": "Weight per hand (kg)",
+        "min": 0,
+        "max": 60,
+        "step": 0.5
+      },
+      { "name": "reps", "label": "Reps", "min": 1, "max": 50, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
+    ]
+  },
+  {
+    "slug": "lateral-raises",
+    "name": "Lateral Raises",
+    "group": "dumbbells",
+    "media": { "src": "/assets/images/lateral_raises.webp", "type": "image" },
+    "modes": ["ai", "manual"],
+    "manualType": "weighted-sets-reps",
+    "fields": [
+      {
+        "name": "weight",
+        "label": "Weight per hand (kg)",
+        "min": 0,
+        "max": 30,
+        "step": 0.5
+      },
+      { "name": "reps", "label": "Reps", "min": 1, "max": 50, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
+    ]
+  },
+  {
+    "slug": "triceps-extension",
+    "name": "Triceps Extension",
+    "group": "dumbbells",
+    "media": {
+      "src": "/assets/images/triceps_extension.webp",
+      "type": "image"
     },
-    {
-        "slug": "pull-ups",
-        "name": "Pull-ups",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/pullups.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "sets-reps",
-        "fields": [
-            { "name": "reps", "label": "Reps", "min": 1, "max": 50, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
-        ]
-    },
-    {
-        "slug": "squats",
-        "name": "Squats",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/squats.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "sets-reps",
-        "fields": [
-            { "name": "reps", "label": "Reps", "min": 1, "max": 200, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
-        ]
-    },
-    {
-        "slug": "plank",
-        "name": "Plank",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/plank.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "duration",
-        "fields": [
-            { "name": "duration", "label": "Duration (seconds)", "min": 1, "max": 360, "step": 1 }
-        ]
-    },
-    {
-        "slug": "jumping-jacks",
-        "name": "Jumping Jacks",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/jummping_jacks.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "sets-reps",
-        "fields": [
-            { "name": "reps", "label": "Reps", "min": 1, "max": 300, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 10, "step": 1 }
-        ]
-    },
-    {
-        "slug": "skipping-rope",
-        "name": "Skipping Rope",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/skipping.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "jumps-duration",
-        "maxRatePerSecond": 8,
-        "fields": [
-            { "name": "amount", "label": "Jumps", "min": 1, "max": 10000, "step": 1 },
-            { "name": "durationMinutes", "label": "Duration (minutes)", "min": 0.1, "max": 120, "step": 0.1 }
-        ]
-    },
-    {
-        "slug": "running",
-        "name": "Running",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/running.webp", "type": "image" },
-        "modes": ["manual"],
-        "manualType": "distance-duration",
-        "maxSpeedKmh": 45,
-        "fields": [
-            { "name": "amount", "label": "Distance (km)", "min": 0.01, "max": 100, "step": 0.01 },
-            { "name": "durationMinutes", "label": "Duration (minutes)", "min": 0.1, "max": 720, "step": 0.1 }
-        ]
-    },
-    {
-        "slug": "walking",
-        "name": "Walking",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/walking.webp", "type": "image" },
-        "modes": ["manual"],
-        "manualType": "distance-duration",
-        "maxSpeedKmh": 20,
-        "fields": [
-            { "name": "amount", "label": "Distance (km)", "min": 0.01, "max": 50, "step": 0.01 },
-            { "name": "durationMinutes", "label": "Duration (minutes)", "min": 0.1, "max": 720, "step": 0.1 }
-        ]
-    },
-    {
-        "slug": "cycling",
-        "name": "Cycling",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/cycling.webp", "type": "image" },
-        "modes": ["manual"],
-        "manualType": "distance-duration",
-        "maxSpeedKmh": 130,
-        "fields": [
-            { "name": "amount", "label": "Distance (km)", "min": 0.01, "max": 250, "step": 0.01 },
-            { "name": "durationMinutes", "label": "Duration (minutes)", "min": 0.1, "max": 720, "step": 0.1 }
-        ]
-    },
-    {
-        "slug": "swimming",
-        "name": "Swimming",
-        "group": "bodyweight",
-        "media": { "src": "/assets/images/swim.webp", "type": "image" },
-        "modes": ["manual"],
-        "manualType": "distance-duration",
-        "maxSpeedKmh": 15,
-        "fields": [
-            { "name": "amount", "label": "Distance (km)", "min": 0.01, "max": 25, "step": 0.01 },
-            { "name": "durationMinutes", "label": "Duration (minutes)", "min": 0.1, "max": 480, "step": 0.1 }
-        ]
-    },
-    {
-        "slug": "biceps-curls",
-        "name": "Biceps Curls",
-        "group": "dumbbells",
-        "media": { "src": "/assets/images/dumbellcurls.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "weighted-sets-reps",
-        "fields": [
-            { "name": "weight", "label": "Weight per hand (kg)", "min": 0, "max": 50, "step": 0.5 },
-            { "name": "reps", "label": "Reps", "min": 1, "max": 60, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
-        ]
-    },
-    {
-        "slug": "shoulder-press",
-        "name": "Shoulder Press",
-        "group": "dumbbells",
-        "media": { "src": "/assets/images/shoulderpress.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "weighted-sets-reps",
-        "fields": [
-            { "name": "weight", "label": "Weight per hand (kg)", "min": 0, "max": 60, "step": 0.5 },
-            { "name": "reps", "label": "Reps", "min": 1, "max": 50, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
-        ]
-    },
-    {
-        "slug": "lateral-raises",
-        "name": "Lateral Raises",
-        "group": "dumbbells",
-        "media": { "src": "/assets/images/lateral_raises.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "weighted-sets-reps",
-        "fields": [
-            { "name": "weight", "label": "Weight per hand (kg)", "min": 0, "max": 30, "step": 0.5 },
-            { "name": "reps", "label": "Reps", "min": 1, "max": 50, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
-        ]
-    },
-    {
-        "slug": "triceps-extension",
-        "name": "Triceps Extension",
-        "group": "dumbbells",
-        "media": { "src": "/assets/images/triceps_extension.webp", "type": "image" },
-        "modes": ["ai", "manual"],
-        "manualType": "weighted-sets-reps",
-        "fields": [
-            { "name": "weight", "label": "Weight per hand (kg)", "min": 0, "max": 40, "step": 0.5 },
-            { "name": "reps", "label": "Reps", "min": 1, "max": 60, "step": 1 },
-            { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
-        ]
-    }
+    "modes": ["ai", "manual"],
+    "manualType": "weighted-sets-reps",
+    "fields": [
+      {
+        "name": "weight",
+        "label": "Weight per hand (kg)",
+        "min": 0,
+        "max": 40,
+        "step": 0.5
+      },
+      { "name": "reps", "label": "Reps", "min": 1, "max": 60, "step": 1 },
+      { "name": "sets", "label": "Sets", "min": 1, "max": 8, "step": 1 }
+    ]
+  }
 ]

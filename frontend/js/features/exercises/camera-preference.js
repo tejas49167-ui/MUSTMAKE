@@ -17,9 +17,8 @@ function getPreferenceUserKey() {
     }
 
     const identity = user?._id ?? user?.id ?? user?.email ?? user?.username;
-    const userKey = identity == null
-        ? "guest"
-        : String(identity).trim().toLowerCase();
+    const userKey =
+        identity == null ? "guest" : String(identity).trim().toLowerCase();
 
     return encodeURIComponent(userKey);
 }

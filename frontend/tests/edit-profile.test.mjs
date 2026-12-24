@@ -11,6 +11,10 @@ const editProfileSource = await readFile(
     new URL("../js/features/profile/edit-profile.js", import.meta.url),
     "utf8"
 );
+const profileDataSource = await readFile(
+    new URL("../js/shared/profile-data.js", import.meta.url),
+    "utf8"
+);
 const editProfileHtml = await readFile(
     new URL("../pages/edit-profile.html", import.meta.url),
     "utf8"
@@ -21,7 +25,10 @@ const firstDetailsHtml = await readFile(
 );
 
 class FakeInput {
-    constructor(id, { value = "", disabled = false, checked = false, files = [] } = {}) {
+    constructor(
+        id,
+        { value = "", disabled = false, checked = false, files = [] } = {}
+    ) {
         this.id = id;
         this.value = value;
         this.disabled = disabled;
@@ -77,7 +84,9 @@ function runEditProfileScript({
         files: selectedPhoto ? [selectedPhoto] : []
     });
     const accountCreationLoader = isFirstSetup ? { hidden: true } : null;
-    const accountCreationLoaderMessage = isFirstSetup ? { textContent: "" } : null;
+    const accountCreationLoaderMessage = isFirstSetup
+        ? { textContent: "" }
+        : null;
     const submitButton = new FakeInput("submit", { disabled: true });
     const profileForm = new FakeInput("profileForm");
     profileForm.querySelector = selector =>
@@ -138,7 +147,10 @@ function runEditProfileScript({
                 update: (nextMessage, nextOpts) => {
                     entry.message = nextMessage;
                     entry.opts = nextOpts;
-                    entry.updates.push({ message: nextMessage, opts: nextOpts });
+                    entry.updates.push({
+                        message: nextMessage,
+                        opts: nextOpts
+                    });
                 }
             };
         },
@@ -176,6 +188,7 @@ function runEditProfileScript({
     });
 
     vm.runInContext(sessionSource, context);
+    vm.runInContext(profileDataSource, context);
     vm.runInContext(editProfileSource, context);
 
     return {
@@ -202,18 +215,31 @@ test("edit-profile and first-details pages render scientifically verified biomet
 
     for (const html of [editProfileHtml, firstDetailsHtml]) {
         assert.match(html, /id="age"[^>]*min="5"[^>]*max="122"[^>]*step="1"/);
-        assert.match(html, /id="height"[^>]*min="54"[^>]*max="272"[^>]*step="0\.1"/);
-        assert.match(html, /id="weight"[^>]*min="14"[^>]*max="300"[^>]*step="0\.1"/);
+        assert.match(
+            html,
+            /id="height"[^>]*min="54"[^>]*max="272"[^>]*step="0\.1"/
+        );
+        assert.match(
+            html,
+            /id="weight"[^>]*min="14"[^>]*max="300"[^>]*step="0\.1"/
+        );
     }
 
-    const [profileHtml, signupHtml, loginHtml, competitionHtml] = await Promise.all([
-        readFile(new URL("../pages/profile.html", import.meta.url), "utf8"),
-        readFile(new URL("../pages/signup.html", import.meta.url), "utf8"),
-        readFile(new URL("../pages/login.html", import.meta.url), "utf8"),
-        readFile(new URL("../pages/competition.html", import.meta.url), "utf8")
-    ]);
+    const [profileHtml, signupHtml, loginHtml, competitionHtml] =
+        await Promise.all([
+            readFile(new URL("../pages/profile.html", import.meta.url), "utf8"),
+            readFile(new URL("../pages/signup.html", import.meta.url), "utf8"),
+            readFile(new URL("../pages/login.html", import.meta.url), "utf8"),
+            readFile(
+                new URL("../pages/competition.html", import.meta.url),
+                "utf8"
+            )
+        ]);
     assert.match(profileHtml, /id="socialUrlInput"[^>]*maxlength="500"/);
-    assert.match(signupHtml, /id="password"[^>]*minlength="6"[^>]*maxlength="72"/);
+    assert.match(
+        signupHtml,
+        /id="password"[^>]*minlength="6"[^>]*maxlength="72"/
+    );
     assert.match(loginHtml, /id="login"[^>]*maxlength="254"/);
     assert.match(loginHtml, /id="password"[^>]*maxlength="72"/);
     assert.match(competitionHtml, /id="usernameSearch"[^>]*maxlength="100"/);
@@ -368,7 +394,10 @@ test("first-details setup flow still uses /api/profile/first-details and redirec
     );
     assert.deepEqual(env.redirects, ["first-details-redirect"]);
     assert.equal(env.accountCreationLoader.hidden, false);
-    assert.equal(env.accountCreationLoaderMessage.textContent, "Profile saved. Redirecting…");
+    assert.equal(
+        env.accountCreationLoaderMessage.textContent,
+        "Profile saved. Redirecting…"
+    );
 });
 
 test("first-details warns once before leaving during pending signup", () => {
@@ -401,7 +430,11 @@ test("profile photo upload shows an indefinite loading toast while the image upl
                     ok: true,
                     status: 200,
                     json: async () => ({
-                        user: { _id: "user-1", name: "Alex", username: "alexfit" }
+                        user: {
+                            _id: "user-1",
+                            name: "Alex",
+                            username: "alexfit"
+                        }
                     })
                 };
             }
@@ -413,7 +446,8 @@ test("profile photo upload shows an indefinite loading toast while the image upl
                         _id: "user-1",
                         name: "Alex",
                         username: "alexfit",
-                        profilePicture: "https://res.cloudinary.test/user-photo.png"
+                        profilePicture:
+                            "https://res.cloudinary.test/user-photo.png"
                     }
                 })
             };
@@ -441,7 +475,10 @@ test("signup creates the account before uploading and attaching a selected profi
         uploadPhotoImpl: async file => {
             uploads.push(file);
             assert.equal(env.accountCreationLoader.hidden, false);
-            assert.equal(env.accountCreationLoaderMessage.textContent, "Uploading your profile photo…");
+            assert.equal(
+                env.accountCreationLoaderMessage.textContent,
+                "Uploading your profile photo…"
+            );
             return { secure_url: "https://res.cloudinary.test/user-photo.png" };
         },
         fetchImpl: async (url, init = {}) => {
@@ -487,7 +524,10 @@ test("signup creates the account before uploading and attaching a selected profi
         "https://res.cloudinary.test/user-photo.png"
     );
     assert.equal(env.accountCreationLoader.hidden, false);
-    assert.equal(env.accountCreationLoaderMessage.textContent, "Profile saved. Redirecting…");
+    assert.equal(
+        env.accountCreationLoaderMessage.textContent,
+        "Profile saved. Redirecting…"
+    );
     assert.equal(
         JSON.parse(env.storage.get("user")).profilePicture,
         "https://res.cloudinary.test/user-photo.png"
@@ -628,34 +668,52 @@ test("edit-profile rejects out-of-range age, height, and weight before sending A
     env.elements.age.value = "4";
     await env.elements.profileForm.dispatch("submit");
     assert.equal(putRequests, 0);
-    assert.match(env.toasts.at(-1).message, /Age must be a whole number between 5 and 122/);
+    assert.match(
+        env.toasts.at(-1).message,
+        /Age must be a whole number between 5 and 122/
+    );
 
     env.elements.age.value = "25";
     env.elements.height.value = "273";
     await env.elements.profileForm.dispatch("submit");
     assert.equal(putRequests, 0);
-    assert.match(env.toasts.at(-1).message, /Height must be between 54 and 272 cm/);
+    assert.match(
+        env.toasts.at(-1).message,
+        /Height must be between 54 and 272 cm/
+    );
 
     env.elements.height.value = "175";
     env.elements.weight.value = "301";
     await env.elements.profileForm.dispatch("submit");
     assert.equal(putRequests, 0);
-    assert.match(env.toasts.at(-1).message, /Weight must be between 14 and 300 kg/);
+    assert.match(
+        env.toasts.at(-1).message,
+        /Weight must be between 14 and 300 kg/
+    );
 });
 
 test("first-details social links use the profile-style add dialog", async () => {
     const [firstDetailsHtml, styleCss] = await Promise.all([
-        readFile(new URL("../pages/firstdetails.html", import.meta.url), "utf8"),
+        readFile(
+            new URL("../pages/firstdetails.html", import.meta.url),
+            "utf8"
+        ),
         readFile(new URL("../assets/css/profiles.css", import.meta.url), "utf8")
     ]);
 
-    assert.match(firstDetailsHtml, /id="add-social-link"[^>]*aria-label="Add social link"[^>]*>\+<\/button>/);
+    assert.match(
+        firstDetailsHtml,
+        /<button\b(?=[^>]*\bid="add-social-link")(?=[^>]*\baria-label="Add social link")[^>]*>\s*\+\s*<\/button>/s
+    );
     assert.doesNotMatch(firstDetailsHtml, />\+ Add<\/button>/);
     assert.ok(
         firstDetailsHtml.indexOf('id="social-links-container"') <
             firstDetailsHtml.indexOf('id="socialDialog"')
     );
-    assert.match(firstDetailsHtml, /id="socialDialog" class="profile-interaction-overlay"/);
+    assert.match(
+        firstDetailsHtml,
+        /id="socialDialog" class="profile-interaction-overlay"/
+    );
     assert.match(firstDetailsHtml, /id="socialUrlInput"/);
     assert.match(styleCss, /\.profile-social-dialog\s*\{/);
 });
@@ -683,7 +741,8 @@ test("first-details opens the social link dialog and saves/removes valid links",
                 (this.listeners[event] ||= []).push(fn);
             },
             dispatch(event) {
-                for (const fn of this.listeners[event] || []) fn({ target: this });
+                for (const fn of this.listeners[event] || [])
+                    fn({ target: this });
             },
             append(...items) {
                 for (const item of items) {
@@ -697,16 +756,23 @@ test("first-details opens the social link dialog and saves/removes valid links",
             },
             querySelectorAll(sel) {
                 return sel === ".social-link-item"
-                    ? this.children.filter(c => c.className.includes("social-link-item"))
+                    ? this.children.filter(c =>
+                          c.className.includes("social-link-item")
+                      )
                     : [];
             },
             querySelector(sel) {
                 return sel === '[name="socialUrl[]"]'
-                    ? this.children.find(child => child.name === "socialUrl[]") || null
+                    ? this.children.find(
+                          child => child.name === "socialUrl[]"
+                      ) || null
                     : null;
             },
             remove() {
-                this.parentNode?.children.splice(this.parentNode.children.indexOf(this), 1);
+                this.parentNode?.children.splice(
+                    this.parentNode.children.indexOf(this),
+                    1
+                );
             },
             click() {
                 this.dispatch("click");
@@ -727,7 +793,8 @@ test("first-details opens the social link dialog and saves/removes valid links",
     const consentInput = createMockNode("input");
     const submitButton = createMockNode("button");
     const profileForm = createMockNode("form");
-    profileForm.querySelector = sel => (sel === 'button[type="submit"]' ? submitButton : null);
+    profileForm.querySelector = sel =>
+        sel === 'button[type="submit"]' ? submitButton : null;
 
     const elements = {
         "social-links-container": socialLinksContainer,
@@ -753,7 +820,9 @@ test("first-details opens the social link dialog and saves/removes valid links",
                 safeSocialUrl(value) {
                     try {
                         const url = new URL(value);
-                        return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+                        return ["http:", "https:"].includes(url.protocol)
+                            ? url.href
+                            : null;
                     } catch {
                         return null;
                     }
@@ -768,33 +837,56 @@ test("first-details opens the social link dialog and saves/removes valid links",
             createElement: tag => createMockNode(tag),
             addEventListener() {}
         },
-        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-        sessionStorage: { getItem: key => (key === "pendingSignup" ? "true" : null), removeItem: () => {} },
+        localStorage: {
+            getItem: () => null,
+            setItem: () => {},
+            removeItem: () => {}
+        },
+        sessionStorage: {
+            getItem: key => (key === "pendingSignup" ? "true" : null),
+            removeItem: () => {}
+        },
         fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
         console
     });
 
     vm.runInContext(sessionSource, context);
+    vm.runInContext(profileDataSource, context);
     vm.runInContext(editProfileSource, context);
 
-    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 0);
+    assert.equal(
+        socialLinksContainer.querySelectorAll(".social-link-item").length,
+        0
+    );
     addButton.dispatch("click");
     assert.equal(socialDialog.hidden, false);
     assert.equal(socialUrlInput.focused, true);
 
     socialUrlInput.value = "javascript:alert(1)";
     saveSocialLinkButton.dispatch("click");
-    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 0);
+    assert.equal(
+        socialLinksContainer.querySelectorAll(".social-link-item").length,
+        0
+    );
     assert.equal(toasts.at(-1).message, "Enter a valid URL.");
 
     socialUrlInput.value = "https://example.com/alex";
     saveSocialLinkButton.dispatch("click");
     assert.equal(socialDialog.hidden, true);
-    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 1);
-    assert.equal(socialLinksContainer.children[0].children[1].href, "https://example.com/alex");
+    assert.equal(
+        socialLinksContainer.querySelectorAll(".social-link-item").length,
+        1
+    );
+    assert.equal(
+        socialLinksContainer.children[0].children[1].href,
+        "https://example.com/alex"
+    );
     assert.equal(socialLinksCount.textContent, "1 of 10 links");
 
     socialLinksContainer.children[0].children[0].dispatch("click");
-    assert.equal(socialLinksContainer.querySelectorAll(".social-link-item").length, 0);
+    assert.equal(
+        socialLinksContainer.querySelectorAll(".social-link-item").length,
+        0
+    );
     assert.equal(socialLinksCount.textContent, "0 of 10 links");
 });

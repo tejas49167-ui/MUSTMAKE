@@ -4,9 +4,8 @@ import { getExerciseSoundPreference } from "../camera-preference.js";
  * Manages rep-completion audio cues and sound preference state.
  */
 export function createAudioCues() {
-    const repSound = typeof Audio !== "undefined"
-        ? new Audio("/assets/nice_rep.mp3")
-        : null;
+    const repSound =
+        typeof Audio !== "undefined" ? new Audio("/assets/nice_rep.mp3") : null;
     if (repSound) {
         repSound.preload = "auto";
         repSound.load();

@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
 const Workout = require("../models/Workout");
-const { getWorkoutHistoryPage } = require("../services/workout-history.service");
+const {
+    getWorkoutHistoryPage
+} = require("../services/workout-history.service");
 
 test("workout history caps large requests and returns a bounded cursor page", async t => {
     const originalFind = Workout.find;
@@ -72,18 +74,20 @@ test("workout history can preserve _id for authenticated owner management", asyn
 
     const user = new mongoose.Types.ObjectId();
     const workoutId = new mongoose.Types.ObjectId();
-    const records = [{
-        _id: workoutId,
-        createdAt: new Date(Date.UTC(2026, 10, 4, 12, 0, 0)),
-        date: "2026-11-04",
-        exercise: "Squats",
-        reps: 15,
-        sets: 3,
-        weight: null,
-        amount: null,
-        duration: null,
-        unit: null
-    }];
+    const records = [
+        {
+            _id: workoutId,
+            createdAt: new Date(Date.UTC(2026, 10, 4, 12, 0, 0)),
+            date: "2026-11-04",
+            exercise: "Squats",
+            reps: 15,
+            sets: 3,
+            weight: null,
+            amount: null,
+            duration: null,
+            unit: null
+        }
+    ];
 
     Workout.find = () => ({
         select() {
@@ -100,7 +104,11 @@ test("workout history can preserve _id for authenticated owner management", asyn
         }
     });
 
-    const page = await getWorkoutHistoryPage(user, { limit: "10" }, { includeId: true });
+    const page = await getWorkoutHistoryPage(
+        user,
+        { limit: "10" },
+        { includeId: true }
+    );
     assert.equal(page.workouts.length, 1);
     assert.equal(page.workouts[0]._id, workoutId);
     assert.equal(Object.hasOwn(page.workouts[0], "createdAt"), false);
@@ -113,22 +121,44 @@ test("workout history rejects impossible calendar date cursors and tolerates cor
     });
 
     const user = new mongoose.Types.ObjectId();
-    const invalidDateCursor = Buffer.from(JSON.stringify({
-        date: "2026-02-30",
-        createdAt: "2026-02-28T12:00:00.000Z",
-        id: new mongoose.Types.ObjectId().toString()
-    })).toString("base64url");
+    const invalidDateCursor = Buffer.from(
+        JSON.stringify({
+            date: "2026-02-30",
+            createdAt: "2026-02-28T12:00:00.000Z",
+            id: new mongoose.Types.ObjectId().toString()
+        })
+    ).toString("base64url");
 
-    const invalidPage = await getWorkoutHistoryPage(user, { cursor: invalidDateCursor });
+    const invalidPage = await getWorkoutHistoryPage(user, {
+        cursor: invalidDateCursor
+    });
     assert.deepEqual(invalidPage, { invalidCursor: true });
 
     Workout.find = () => ({
-        select() { return this; },
-        sort() { return this; },
-        limit() { return this; },
+        select() {
+            return this;
+        },
+        sort() {
+            return this;
+        },
+        limit() {
+            return this;
+        },
         lean: async () => [
-            { _id: new mongoose.Types.ObjectId(), date: "invalid-date", createdAt: null, exercise: "Plank", duration: 30 },
-            { _id: new mongoose.Types.ObjectId(), date: "2026-11-04", createdAt: new Date("2026-11-04T12:00:00.000Z"), exercise: "Plank", duration: 30 }
+            {
+                _id: new mongoose.Types.ObjectId(),
+                date: "invalid-date",
+                createdAt: null,
+                exercise: "Plank",
+                duration: 30
+            },
+            {
+                _id: new mongoose.Types.ObjectId(),
+                date: "2026-11-04",
+                createdAt: new Date("2026-11-04T12:00:00.000Z"),
+                exercise: "Plank",
+                duration: 30
+            }
         ]
     });
 

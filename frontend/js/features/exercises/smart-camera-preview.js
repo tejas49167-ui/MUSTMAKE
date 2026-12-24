@@ -1,6 +1,11 @@
-export function getSmartCameraPromptState(enabled, previewFullscreen, lifecycle) {
+export function getSmartCameraPromptState(
+    enabled,
+    previewFullscreen,
+    lifecycle
+) {
     if (!enabled || previewFullscreen) return null;
-    if (lifecycle === "idle" || lifecycle === "initializing") return "preparing";
+    if (lifecycle === "idle" || lifecycle === "initializing")
+        return "preparing";
     if (lifecycle === "running") return "scroll";
     return null;
 }
@@ -35,7 +40,10 @@ export function createSmartCameraPreview({
         ) {
             const style = window.getComputedStyle(ancestor);
             const canScroll = /(auto|scroll|overlay)/.test(style.overflowY);
-            if (canScroll && ancestor.scrollHeight > ancestor.clientHeight + 1) {
+            if (
+                canScroll &&
+                ancestor.scrollHeight > ancestor.clientHeight + 1
+            ) {
                 return ancestor;
             }
             ancestor = ancestor.parentElement;
@@ -126,7 +134,10 @@ export function createSmartCameraPreview({
     }
 
     function finishPreviewTransition(generation) {
-        if (generation !== previewTransitionGeneration || !previewTransitioning) {
+        if (
+            generation !== previewTransitionGeneration ||
+            !previewTransitioning
+        ) {
             return;
         }
 
@@ -145,9 +156,11 @@ export function createSmartCameraPreview({
                 "is-fullscreen",
                 "smart-camera-visible"
             );
-            ["left", "top", "width", "height", "transition"].forEach(property => {
-                preview.style.removeProperty(property);
-            });
+            ["left", "top", "width", "height", "transition"].forEach(
+                property => {
+                    preview.style.removeProperty(property);
+                }
+            );
             previewFixed = false;
             document.body.classList.remove("smart-camera-fullscreen");
             if (!enabled) restoreOverlayNodes();
@@ -205,7 +218,8 @@ export function createSmartCameraPreview({
         void preview.offsetWidth;
 
         requestAnimationFrame(() => {
-            if (isDisposed() || generation !== previewTransitionGeneration) return;
+            if (isDisposed() || generation !== previewTransitionGeneration)
+                return;
             preview.style.removeProperty("transform");
         });
 
@@ -293,10 +307,7 @@ export function createSmartCameraPreview({
     }
 
     function handleTransitionEnd(event) {
-        if (
-            event.target === preview &&
-            event.propertyName === "transform"
-        ) {
+        if (event.target === preview && event.propertyName === "transform") {
             finishPreviewTransition(previewTransitionGeneration);
         }
     }
@@ -379,10 +390,16 @@ export function createSmartCameraPreview({
 
     preview.addEventListener("transitionend", handleTransitionEnd, { signal });
     window.addEventListener("resize", handleWindowResize, { signal });
-    window.visualViewport?.addEventListener("resize", handleWindowResize, { signal });
-    window.visualViewport?.addEventListener("scroll", handleVisualViewportScroll, {
+    window.visualViewport?.addEventListener("resize", handleWindowResize, {
         signal
     });
+    window.visualViewport?.addEventListener(
+        "scroll",
+        handleVisualViewportScroll,
+        {
+            signal
+        }
+    );
     window.addEventListener("scroll", scheduleScrollUpdate, {
         passive: true,
         signal

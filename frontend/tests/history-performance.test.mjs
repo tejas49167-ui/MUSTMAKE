@@ -15,6 +15,14 @@ const sessionSource = await readFile(
     new URL("../js/shared/session.js", import.meta.url),
     "utf8"
 );
+const workoutEditingSource = await readFile(
+    new URL("../js/features/workouts/editing.js", import.meta.url),
+    "utf8"
+);
+const profileDataSource = await readFile(
+    new URL("../js/shared/profile-data.js", import.meta.url),
+    "utf8"
+);
 
 class FakeElement {
     constructor(tagName = "div") {
@@ -84,9 +92,11 @@ class FakeElement {
     querySelector(selector) {
         this.querySelectorCalls += 1;
         const className = selector.slice(1);
-        return this.children.find(child =>
-            child.className.split(/\s+/).includes(className)
-        ) || null;
+        return (
+            this.children.find(child =>
+                child.className.split(/\s+/).includes(className)
+            ) || null
+        );
     }
 
     querySelectorAll(selector) {
@@ -137,7 +147,8 @@ test("history renders thousands of records incrementally across cursor pages", a
         URLSearchParams,
         console,
         localStorage: {
-            getItem: key => key === "user" ? JSON.stringify({ id: "user-1" }) : null
+            getItem: key =>
+                key === "user" ? JSON.stringify({ id: "user-1" }) : null
         },
         sessionStorage: { getItem: () => null, setItem: () => {} },
         document: {
@@ -163,9 +174,10 @@ test("history renders thousands of records incrementally across cursor pages", a
                 ok: true,
                 json: async () => ({
                     workouts,
-                    nextCursor: currentPage < pageCount - 1
-                        ? `cursor-${currentPage + 1}`
-                        : null
+                    nextCursor:
+                        currentPage < pageCount - 1
+                            ? `cursor-${currentPage + 1}`
+                            : null
                 })
             };
         }
@@ -174,6 +186,7 @@ test("history renders thousands of records incrementally across cursor pages", a
     vm.runInContext(sessionSource, context);
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);
+    vm.runInContext(workoutEditingSource, context);
     vm.runInContext(source, context);
     bootstrapping = false;
     for (let page = 0; page < pageCount; page += 1) {
@@ -183,11 +196,19 @@ test("history renders thousands of records incrementally across cursor pages", a
         );
     }
 
-    const day = history.children.find(child => child.className === "history-day");
+    const day = history.children.find(
+        child => child.className === "history-day"
+    );
     assert.ok(day);
-    assert.equal((day.innerHTML.match(/class="history-workout"/g) || []).length, 1000);
+    assert.equal(
+        (day.innerHTML.match(/class="history-workout"/g) || []).length,
+        1000
+    );
     assert.equal(history.querySelectorCalls, 0);
-    assert.equal(history.children.some(child => child.className === "history-load-more"), false);
+    assert.equal(
+        history.children.some(child => child.className === "history-load-more"),
+        false
+    );
     assert.equal(history.replaceChildrenCalls, 1);
     assert.ok(day.markupBytesWritten < 500_000);
     assert.equal(pageNumber, pageCount);
@@ -207,7 +228,8 @@ test("history with workout IDs renders edit and delete actions within markup bud
         URLSearchParams,
         console,
         localStorage: {
-            getItem: key => key === "user" ? JSON.stringify({ id: "user-1" }) : null
+            getItem: key =>
+                key === "user" ? JSON.stringify({ id: "user-1" }) : null
         },
         sessionStorage: { getItem: () => null, setItem: () => {} },
         document: {
@@ -222,7 +244,8 @@ test("history with workout IDs renders edit and delete actions within markup bud
         },
         fetch: async () => {
             const currentPage = pageNumber++;
-            const todayDate = context.window.MUSTMAKE.presentation.getTodayDateString();
+            const todayDate =
+                context.window.MUSTMAKE.presentation.getTodayDateString();
             const workouts = Array.from({ length: 25 }, (_, offset) => ({
                 _id: `657f1f77bcf86cd79943${String(currentPage * 25 + offset).padStart(4, "0")}`,
                 date: todayDate,
@@ -235,9 +258,10 @@ test("history with workout IDs renders edit and delete actions within markup bud
                 ok: true,
                 json: async () => ({
                     workouts,
-                    nextCursor: currentPage < pageCount - 1
-                        ? `cursor-${currentPage + 1}`
-                        : null
+                    nextCursor:
+                        currentPage < pageCount - 1
+                            ? `cursor-${currentPage + 1}`
+                            : null
                 })
             };
         }
@@ -246,6 +270,7 @@ test("history with workout IDs renders edit and delete actions within markup bud
     vm.runInContext(sessionSource, context);
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);
+    vm.runInContext(workoutEditingSource, context);
     vm.runInContext(source, context);
     bootstrapping = false;
     for (let page = 0; page < pageCount; page += 1) {
@@ -255,11 +280,22 @@ test("history with workout IDs renders edit and delete actions within markup bud
         );
     }
 
-    const day = history.children.find(child => child.className === "history-day");
+    const day = history.children.find(
+        child => child.className === "history-day"
+    );
     assert.ok(day);
-    assert.equal((day.innerHTML.match(/class="history-workout"/g) || []).length, 1000);
-    assert.equal((day.innerHTML.match(/data-action="edit"/g) || []).length, 1000);
-    assert.equal((day.innerHTML.match(/data-action="delete"/g) || []).length, 1000);
+    assert.equal(
+        (day.innerHTML.match(/class="history-workout"/g) || []).length,
+        1000
+    );
+    assert.equal(
+        (day.innerHTML.match(/data-action="edit"/g) || []).length,
+        1000
+    );
+    assert.equal(
+        (day.innerHTML.match(/data-action="delete"/g) || []).length,
+        1000
+    );
     assert.equal(history.querySelectorCalls, 0);
     assert.ok(day.markupBytesWritten < 500_000);
 });
@@ -278,15 +314,17 @@ test("public history appends thousands of dated records without rescanning the D
         URLSearchParams,
         console,
         localStorage: {
-            getItem: key => key === "user" ? JSON.stringify({ id: "viewer" }) : null,
+            getItem: key =>
+                key === "user" ? JSON.stringify({ id: "viewer" }) : null,
             removeItem: () => {}
         },
         document: {
-            getElementById: id => ({
-                publicProfile: profileRoot,
-                publicPhotoDialog: dialog,
-                publicPhotoPreview: preview
-            })[id] || null,
+            getElementById: id =>
+                ({
+                    publicProfile: profileRoot,
+                    publicPhotoDialog: dialog,
+                    publicPhotoPreview: preview
+                })[id] || null,
             createElement: tagName => new FakeElement(tagName),
             createDocumentFragment: () => new FakeFragment(),
             addEventListener: () => {}
@@ -304,6 +342,7 @@ test("public history appends thousands of dated records without rescanning the D
     vm.runInContext(sessionSource, context);
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);
+    vm.runInContext(profileDataSource, context);
     vm.runInContext(source, context);
     for (let page = 0; page < 40; page += 1) {
         const workouts = Array.from({ length: 25 }, (_, offset) => {
@@ -316,12 +355,15 @@ test("public history appends thousands of dated records without rescanning the D
         context.appendPublicWorkouts(list, workouts);
     }
 
-    const days = list.children.filter(child => child.className === "history-day");
+    const days = list.children.filter(
+        child => child.className === "history-day"
+    );
     assert.equal(days.length, 1000);
     assert.equal(
         days.reduce(
             (total, day) =>
-                total + (day.innerHTML.match(/class="history-workout"/g) || []).length,
+                total +
+                (day.innerHTML.match(/class="history-workout"/g) || []).length,
             0
         ),
         1000
@@ -335,12 +377,14 @@ test("public profile reuses add and remove competitor actions", async () => {
         new URL("../js/features/profile/user-profile.js", import.meta.url),
         "utf8"
     );
-    const profileRoot = new class extends FakeElement {
+    const profileRoot = new (class extends FakeElement {
         set innerHTML(value) {
             super.innerHTML = value;
             this.workoutList = new FakeElement("div");
             this.photoButton = new FakeElement("button");
-            this.competitorButton = value.includes("public-profile-competitor-button")
+            this.competitorButton = value.includes(
+                "public-profile-competitor-button"
+            )
                 ? new FakeElement("button")
                 : null;
         }
@@ -351,13 +395,14 @@ test("public profile reuses add and remove competitor actions", async () => {
 
         querySelector(selector) {
             if (selector === ".public-workout-list") return this.workoutList;
-            if (selector === ".public-profile-photo-button") return this.photoButton;
+            if (selector === ".public-profile-photo-button")
+                return this.photoButton;
             if (selector === ".public-profile-competitor-button") {
                 return this.competitorButton;
             }
             return null;
         }
-    }("main");
+    })("main");
     const dialog = new FakeElement("dialog");
     const preview = new FakeElement("img");
     const requests = [];
@@ -366,15 +411,17 @@ test("public profile reuses add and remove competitor actions", async () => {
         URLSearchParams,
         console,
         localStorage: {
-            getItem: key => key === "user" ? JSON.stringify({ id: "viewer" }) : null,
+            getItem: key =>
+                key === "user" ? JSON.stringify({ id: "viewer" }) : null,
             removeItem: () => {}
         },
         document: {
-            getElementById: id => ({
-                publicProfile: profileRoot,
-                publicPhotoDialog: dialog,
-                publicPhotoPreview: preview
-            })[id] || null,
+            getElementById: id =>
+                ({
+                    publicProfile: profileRoot,
+                    publicPhotoDialog: dialog,
+                    publicPhotoPreview: preview
+                })[id] || null,
             createElement: tagName => new FakeElement(tagName),
             createDocumentFragment: () => new FakeFragment(),
             addEventListener: () => {}
@@ -399,10 +446,15 @@ test("public profile reuses add and remove competitor actions", async () => {
         fetch: async (url, init) => {
             if (!init) return new Promise(() => {});
             requests.push({ url, init });
-            return { status: 200, ok: true, json: async () => ({ success: true }) };
+            return {
+                status: 200,
+                ok: true,
+                json: async () => ({ success: true })
+            };
         }
     });
 
+    vm.runInContext(profileDataSource, context);
     vm.runInContext(source, context);
     context.displayProfile({
         user: { _id: "friend", name: "Friend", username: "friend" },
@@ -416,7 +468,9 @@ test("public profile reuses add and remove competitor actions", async () => {
     assert.equal(button.textContent, "−");
     assert.equal(button.attributes["aria-label"], "Remove competitor");
     assert.equal(requests[0].init.method, "POST");
-    assert.deepEqual(JSON.parse(requests[0].init.body), { competitorId: "friend" });
+    assert.deepEqual(JSON.parse(requests[0].init.body), {
+        competitorId: "friend"
+    });
 
     await button.listeners.get("click")({ currentTarget: button });
     assert.equal(button.textContent, "+");

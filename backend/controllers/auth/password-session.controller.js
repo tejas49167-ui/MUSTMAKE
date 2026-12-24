@@ -39,7 +39,8 @@ const loginRateLimitStatus = async (req, res) => {
 const login = async (req, res) => {
     try {
         const keys = await getRateLimitKeys(req, res);
-        const currentRestriction = await loginRateLimitService.getRestriction(keys);
+        const currentRestriction =
+            await loginRateLimitService.getRestriction(keys);
         if (currentRestriction.restricted) {
             return sendLoginRestriction(res, currentRestriction.retryAfterMs);
         }
@@ -52,9 +53,12 @@ const login = async (req, res) => {
         }
         const { login, password } = credentials;
 
-        const deviceAttempt = await loginRateLimitService.reserveDeviceAttempt(keys.device);
+        const deviceAttempt = await loginRateLimitService.reserveDeviceAttempt(
+            keys.device
+        );
         if (!deviceAttempt) {
-            const restriction = await loginRateLimitService.getRestriction(keys);
+            const restriction =
+                await loginRateLimitService.getRestriction(keys);
             return sendLoginRestriction(res, restriction.retryAfterMs);
         }
 
@@ -68,16 +72,16 @@ const login = async (req, res) => {
             );
         }
 
-        if (login.trim().length > 254 || Buffer.byteLength(password, "utf8") > 72) {
+        if (
+            login.trim().length > 254 ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
             return respondToFailedLogin(res, keys);
         }
 
         const loginValue = login.toLowerCase().trim();
         const user = await User.findOne({
-            $or: [
-                { username: loginValue },
-                { email: loginValue }
-            ]
+            $or: [{ username: loginValue }, { email: loginValue }]
         }).select("+ageReferenceYear +sessionVersion");
 
         if (!user) {
@@ -91,7 +95,8 @@ const login = async (req, res) => {
         // Google-only accounts don't have a password.
         if (!user.passwordHash) {
             await loginRateLimitService.recordIpFailure(keys.ip);
-            const restriction = await loginRateLimitService.getRestriction(keys);
+            const restriction =
+                await loginRateLimitService.getRestriction(keys);
             if (restriction.restricted) {
                 return sendLoginRestriction(res, restriction.retryAfterMs);
             }
@@ -117,10 +122,14 @@ const currentSession = async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
         await connectDB();
-        const user = await User.findById(req.userId).select("+ageReferenceYear");
+        const user = await User.findById(req.userId).select(
+            "+ageReferenceYear"
+        );
         if (!user) {
             clearSessionCookie(res);
-            return res.status(401).json({ message: "Session is no longer valid." });
+            return res
+                .status(401)
+                .json({ message: "Session is no longer valid." });
         }
 
         return res.json({ user: serializeSessionUser(user) });
@@ -144,7 +153,9 @@ const logout = async (req, res) => {
     } catch (error) {
         clearSessionCookie(res);
         logFailure("Logout failed.", error);
-        return res.status(500).json({ message: "Could not end the server session." });
+        return res
+            .status(500)
+            .json({ message: "Could not end the server session." });
     }
 };
 

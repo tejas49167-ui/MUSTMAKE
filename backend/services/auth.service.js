@@ -20,10 +20,7 @@ function hashOTP(otp) {
         throw new Error("OTP_SECRET or JWT_SECRET is missing.");
     }
 
-    return crypto
-        .createHmac("sha256", secret)
-        .update(otp)
-        .digest("hex");
+    return crypto.createHmac("sha256", secret).update(otp).digest("hex");
 }
 
 function serializeSessionUser(user) {
@@ -42,9 +39,10 @@ function createAuthSession(user) {
         throw new Error("JWT_SECRET is missing.");
     }
 
-    const sessionVersion = Number.isSafeInteger(user.sessionVersion) && user.sessionVersion >= 0
-        ? user.sessionVersion
-        : 0;
+    const sessionVersion =
+        Number.isSafeInteger(user.sessionVersion) && user.sessionVersion >= 0
+            ? user.sessionVersion
+            : 0;
     const token = jwt.sign(
         { userId: user._id.toString(), sessionVersion },
         process.env.JWT_SECRET,

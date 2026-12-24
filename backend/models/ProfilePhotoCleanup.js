@@ -36,4 +36,7 @@ const profilePhotoCleanupSchema = new mongoose.Schema(
 
 profilePhotoCleanupSchema.index({ status: 1, nextAttemptAt: 1 });
 
-module.exports = mongoose.model("ProfilePhotoCleanup", profilePhotoCleanupSchema);
+module.exports = mongoose.model(
+    "ProfilePhotoCleanup",
+    profilePhotoCleanupSchema
+);

@@ -37,11 +37,12 @@ function scalePose(landmarks, scale) {
 
 function squatPose(angle) {
     const landmarks = pose();
-    const hip = angle === 180
-        ? { x: 0.5, y: 0.35 }
-        : angle === 90
-            ? { x: 0.7, y: 0.55 }
-            : { x: 0.65, y: 0.397 };
+    const hip =
+        angle === 180
+            ? { x: 0.5, y: 0.35 }
+            : angle === 90
+              ? { x: 0.7, y: 0.55 }
+              : { x: 0.65, y: 0.397 };
     return setPoints(landmarks, {
         23: hip,
         25: { x: 0.5, y: 0.55 },
@@ -51,17 +52,17 @@ function squatPose(angle) {
 
 function pushUpPose(angle) {
     const landmarks = pose();
-    const shoulderDrop = Math.max(0, 180 - angle) / 90 * 0.032;
+    const shoulderDrop = (Math.max(0, 180 - angle) / 90) * 0.032;
     const armPoints = (shoulderX, shoulderY, wristX, wristY) => {
         const dx = wristX - shoulderX;
         const dy = wristY - shoulderY;
         const length = Math.hypot(dx, dy);
-        const height = length / (2 * Math.tan(angle * Math.PI / 360));
+        const height = length / (2 * Math.tan((angle * Math.PI) / 360));
         return {
             shoulder: { x: shoulderX, y: shoulderY },
             elbow: {
-                x: (shoulderX + wristX) / 2 - dy / length * height,
-                y: (shoulderY + wristY) / 2 + dx / length * height
+                x: (shoulderX + wristX) / 2 - (dy / length) * height,
+                y: (shoulderY + wristY) / 2 + (dx / length) * height
             },
             wrist: { x: wristX, y: wristY }
         };
@@ -85,9 +86,8 @@ function pushUpPose(angle) {
 
 function frontFacingPushUpPose(angle) {
     const landmarks = pose();
-    const elbowOffset = angle >= 180
-        ? 0
-        : 0.2 / Math.tan(angle * Math.PI / 360);
+    const elbowOffset =
+        angle >= 180 ? 0 : 0.2 / Math.tan((angle * Math.PI) / 360);
     return setPoints(landmarks, {
         11: { x: 0.4, y: 0.22 },
         13: { x: 0.4 + elbowOffset, y: 0.42 },
@@ -104,9 +104,8 @@ function frontFacingPushUpPose(angle) {
 
 function frontFacingPullUpPose(angle, rise = 0) {
     const landmarks = pose();
-    const elbowOffset = angle >= 180
-        ? 0
-        : 0.2 / Math.tan(angle * Math.PI / 360);
+    const elbowOffset =
+        angle >= 180 ? 0 : 0.2 / Math.tan((angle * Math.PI) / 360);
     return setPoints(landmarks, {
         11: { x: 0.4, y: 0.45 - rise },
         13: { x: 0.4 + elbowOffset, y: 0.38 - rise / 2 },
@@ -136,10 +135,16 @@ function plankPose(hipY = 0.5) {
 function frontFacingPlankPose() {
     const landmarks = pose();
     return setPoints(landmarks, {
-        11: { x: 0.4, y: 0.2 }, 13: { x: 0.44, y: 0.32 }, 15: { x: 0.48, y: 0.44 },
-        23: { x: 0.45, y: 0.52 }, 27: { x: 0.48, y: 0.88 },
-        12: { x: 0.6, y: 0.2 }, 14: { x: 0.56, y: 0.32 }, 16: { x: 0.52, y: 0.44 },
-        24: { x: 0.55, y: 0.52 }, 28: { x: 0.52, y: 0.88 }
+        11: { x: 0.4, y: 0.2 },
+        13: { x: 0.44, y: 0.32 },
+        15: { x: 0.48, y: 0.44 },
+        23: { x: 0.45, y: 0.52 },
+        27: { x: 0.48, y: 0.88 },
+        12: { x: 0.6, y: 0.2 },
+        14: { x: 0.56, y: 0.32 },
+        16: { x: 0.52, y: 0.44 },
+        24: { x: 0.55, y: 0.52 },
+        28: { x: 0.52, y: 0.88 }
     });
 }
 
@@ -154,7 +159,7 @@ function armExercisePose(slug, angle) {
         let elbow;
         let wrist;
         if (slug === "lateral-raises") {
-            const radians = angle * Math.PI / 180;
+            const radians = (angle * Math.PI) / 180;
             elbow = {
                 x: shoulder.x + side.direction * 0.2 * Math.sin(radians),
                 y: shoulder.y + 0.2 * Math.cos(radians)
@@ -165,7 +170,7 @@ function armExercisePose(slug, angle) {
             };
         } else {
             elbow = { x: shoulder.x, y: 0.52 };
-            const radians = angle * Math.PI / 180;
+            const radians = (angle * Math.PI) / 180;
             wrist = {
                 x: elbow.x + side.direction * 0.2 * Math.sin(radians),
                 y: elbow.y - 0.2 * Math.cos(radians)
@@ -188,10 +193,12 @@ function hideArmSide(landmarks, side) {
 function jumpingJackPose(open) {
     const landmarks = pose();
     const points = {
-        11: { x: 0.42, y: 0.5 }, 12: { x: 0.58, y: 0.5 },
+        11: { x: 0.42, y: 0.5 },
+        12: { x: 0.58, y: 0.5 },
         15: { x: 0.18, y: open ? 0.12 : 0.55 },
         16: { x: 0.82, y: open ? 0.12 : 0.55 },
-        23: { x: 0.46, y: 0.62 }, 24: { x: 0.54, y: 0.62 },
+        23: { x: 0.46, y: 0.62 },
+        24: { x: 0.54, y: 0.62 },
         27: { x: open ? 0.25 : 0.499, y: 0.9 },
         28: { x: open ? 0.75 : 0.501, y: 0.9 }
     };
@@ -202,10 +209,14 @@ function skippingRopePose(jumping) {
     const landmarks = pose();
     const hipY = jumping ? 0.49 : 0.55;
     return setPoints(landmarks, {
-        11: { x: 0.45, y: hipY - 0.2 }, 12: { x: 0.55, y: hipY - 0.2 },
-        23: { x: 0.46, y: hipY }, 24: { x: 0.54, y: hipY },
-        25: { x: 0.46, y: hipY + 0.13 }, 26: { x: 0.54, y: hipY + 0.13 },
-        27: { x: 0.46, y: hipY + 0.26 }, 28: { x: 0.54, y: hipY + 0.26 }
+        11: { x: 0.45, y: hipY - 0.2 },
+        12: { x: 0.55, y: hipY - 0.2 },
+        23: { x: 0.46, y: hipY },
+        24: { x: 0.54, y: hipY },
+        25: { x: 0.46, y: hipY + 0.13 },
+        26: { x: 0.54, y: hipY + 0.13 },
+        27: { x: 0.46, y: hipY + 0.26 },
+        28: { x: 0.54, y: hipY + 0.26 }
     });
 }
 
@@ -240,7 +251,10 @@ test("tracking loss resets squat calibration without producing phantom repetitio
     feed(detector, squatPose(180), 0);
     feed(detector, squatPose(140), 800);
     feed(detector, squatPose(90), 1600);
-    detector.update(pose().map(() => ({ x: 0.5, y: 0.5, visibility: 0.1 })), 2400);
+    detector.update(
+        pose().map(() => ({ x: 0.5, y: 0.5, visibility: 0.1 })),
+        2400
+    );
     assert.equal(detector.count, 0);
     feed(detector, squatPose(180), 2500);
     assert.equal(detector.count, 0);
@@ -296,7 +310,13 @@ test("front-view push-up detection requires bilateral arm progression", () => {
         frontView: true
     });
     let time = 0;
-    for (const [angle, drop] of [[180, 0], [130, 0.025], [90, 0.04], [130, 0.025], [180, 0]]) {
+    for (const [angle, drop] of [
+        [180, 0],
+        [130, 0.025],
+        [90, 0.04],
+        [130, 0.025],
+        [180, 0]
+    ]) {
         const landmarks = frontFacingPushUpPose(angle);
         for (const index of [11, 12]) landmarks[index].y += drop;
         feed(detector, landmarks, time, 6);
@@ -358,10 +378,13 @@ test("push-up detector avoids averaging conflicting arm angles", () => {
 
 test("push-up detector uses 3D elbow flexion alongside 2D shoulder drop", () => {
     const detector = new PushUpDetector();
-    const depthPose = (bent) => {
+    const depthPose = bent => {
         const landmarks = frontFacingPushUpPose(180);
         if (bent) {
-            for (const [elbow, offset] of [[13, 0.1], [14, -0.1]]) {
+            for (const [elbow, offset] of [
+                [13, 0.1],
+                [14, -0.1]
+            ]) {
                 landmarks[elbow].x += offset;
                 landmarks[elbow].z = 0.16;
             }
@@ -548,7 +571,7 @@ test("plank timer rejects front-on poses and unreliable arm support", () => {
 test("plank timer rejects diagonally misaligned body posture", () => {
     const detector = new PlankTimerDetector();
     const diagonalPose = plankPose();
-    const radians = 68 * Math.PI / 180;
+    const radians = (68 * Math.PI) / 180;
     for (const landmark of diagonalPose) {
         const x = landmark.x - 0.5;
         const y = landmark.y - 0.5;
@@ -584,7 +607,11 @@ test("exercise-specific arm detectors count a full range cycle for each movement
             feed(detector, armExercisePose(slug, angle), time, 7);
             time += 700;
         }
-        assert.equal(detector.count, 1, `${slug} should count one complete movement`);
+        assert.equal(
+            detector.count,
+            1,
+            `${slug} should count one complete movement`
+        );
     }
 });
 
@@ -603,7 +630,11 @@ test("arm detectors count movements that pass over the active angle band", () =>
             feed(detector, armExercisePose(slug, angle), time, 7);
             time += 700;
         }
-        assert.equal(detector.count, 1, `${slug} should count a fast full movement`);
+        assert.equal(
+            detector.count,
+            1,
+            `${slug} should count a fast full movement`
+        );
     }
 });
 
@@ -660,12 +691,18 @@ test("curls, triceps extensions, and shoulder presses use forgiving hand-and-arm
             time += 600;
         }
 
-        assert.equal(detector.count, 1, `${slug} should count with wrist/arm visibility only`);
+        assert.equal(
+            detector.count,
+            1,
+            `${slug} should count with wrist/arm visibility only`
+        );
     }
 });
 
 test("curls count with only the exercise-specific arm landmarks in frame", () => {
-    const detector = new ExerciseArmDetector("biceps-curls", { mode: "strict" });
+    const detector = new ExerciseArmDetector("biceps-curls", {
+        mode: "strict"
+    });
     const required = new Set([11, 13, 15, 12, 14, 16]);
     let time = 0;
     for (const angle of [170, 60, 170, 170]) {
@@ -691,11 +728,17 @@ test("strict and forgiving modes reject partial reps while respecting landmark c
             feed(incomplete, armExercisePose("biceps-curls", angle), time, 7);
             time += 700;
         }
-        assert.equal(incomplete.count, 0, `${mode} mode must reject a partial curl`);
+        assert.equal(
+            incomplete.count,
+            0,
+            `${mode} mode must reject a partial curl`
+        );
     }
 
     const strict = new ExerciseArmDetector("biceps-curls", { mode: "strict" });
-    const forgiving = new ExerciseArmDetector("biceps-curls", { mode: "forgiving" });
+    const forgiving = new ExerciseArmDetector("biceps-curls", {
+        mode: "forgiving"
+    });
     let time = 0;
     for (const angle of [170, 60, 170, 170]) {
         const landmarks = armExercisePose("biceps-curls", angle);
@@ -718,7 +761,13 @@ test("front-view pull-ups require bilateral elbow and shoulder progression", () 
     assert.ok(detector instanceof FrontPullUpDetector);
 
     let time = 0;
-    for (const [angle, rise] of [[170, 0], [135, 0.05], [75, 0.2], [115, 0.14], [170, 0]]) {
+    for (const [angle, rise] of [
+        [170, 0],
+        [135, 0.05],
+        [75, 0.2],
+        [115, 0.14],
+        [170, 0]
+    ]) {
         feed(detector, frontFacingPullUpPose(angle, rise), time, 7);
         time += 700;
     }
@@ -738,7 +787,12 @@ test("arm detectors track either side independently and count alternating reps",
     let time = 0;
     for (const side of ["left", "right"]) {
         for (const angle of [170, 60, 170, 170]) {
-            feed(detector, hideArmSide(armExercisePose("biceps-curls", angle), side), time, 7);
+            feed(
+                detector,
+                hideArmSide(armExercisePose("biceps-curls", angle), side),
+                time,
+                7
+            );
             time += 700;
         }
     }
@@ -859,12 +913,22 @@ test("skipping rope detector counts a small hop and landing", () => {
 
 test("detector selection covers each AI exercise and excludes running and walking", () => {
     const aiSlugs = [
-        "push-ups", "pull-ups", "squats", "plank", "jumping-jacks",
-        "skipping-rope", "biceps-curls", "shoulder-press",
-        "lateral-raises", "triceps-extension"
+        "push-ups",
+        "pull-ups",
+        "squats",
+        "plank",
+        "jumping-jacks",
+        "skipping-rope",
+        "biceps-curls",
+        "shoulder-press",
+        "lateral-raises",
+        "triceps-extension"
     ];
     for (const slug of aiSlugs) {
-        assert.ok(createExerciseDetector(slug), `${slug} should have a detector`);
+        assert.ok(
+            createExerciseDetector(slug),
+            `${slug} should have a detector`
+        );
     }
     assert.equal(createExerciseDetector("running"), null);
     assert.equal(createExerciseDetector("walking"), null);

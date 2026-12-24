@@ -27,7 +27,8 @@ function stubUserModel(t, user) {
     let savedPreferences = null;
 
     mongoose.connection.readyState = 1;
-    process.env.MONGO_URI = "mongodb://127.0.0.1:27017/mustmake-email-preferences-test";
+    process.env.MONGO_URI =
+        "mongodb://127.0.0.1:27017/mustmake-email-preferences-test";
     User.findById = () => ({ select: async () => user });
     User.findByIdAndUpdate = (id, update, options) => {
         assert.equal(id, "user-1");
@@ -81,13 +82,16 @@ test("enabling reminders schedules them for 6 PM India time", async t => {
     const model = stubUserModel(t, user);
     const response = responseStub();
 
-    await controller.updatePreferences({
-        userId: "user-1",
-        body: {
-            enabled: true,
-            dailyExerciseReminder: true
-        }
-    }, response);
+    await controller.updatePreferences(
+        {
+            userId: "user-1",
+            body: {
+                enabled: true,
+                dailyExerciseReminder: true
+            }
+        },
+        response
+    );
 
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.preferences.emailVerified, true);
@@ -117,10 +121,13 @@ test("disabled master notifications clear the indexed next reminder", async t =>
     const model = stubUserModel(t, user);
     const response = responseStub();
 
-    await controller.updatePreferences({
-        userId: "user-1",
-        body: { enabled: false }
-    }, response);
+    await controller.updatePreferences(
+        {
+            userId: "user-1",
+            body: { enabled: false }
+        },
+        response
+    );
 
     assert.equal(response.statusCode, 200);
     assert.equal(model.getSavedPreferences().enabled, false);
@@ -137,10 +144,13 @@ test("unsupported reminder scheduling fields are rejected without persistence", 
     const model = stubUserModel(t, user);
 
     const response = responseStub();
-    await controller.updatePreferences({
-        userId: "user-1",
-        body: { reminderTime: "21:00" }
-    }, response);
+    await controller.updatePreferences(
+        {
+            userId: "user-1",
+            body: { reminderTime: "21:00" }
+        },
+        response
+    );
     assert.equal(response.statusCode, 400);
     assert.equal(model.getSavedPreferences(), null);
 });

@@ -57,7 +57,9 @@ function extractCloudinaryPublicId(url) {
 const getUploadSignature = async (req, res) => {
     try {
         if (!req.userId) {
-            return res.status(401).json({ message: "Authentication required." });
+            return res
+                .status(401)
+                .json({ message: "Authentication required." });
         }
 
         const uploadValidation = validateProfileUploadRequest(req.body);
@@ -69,11 +71,14 @@ const getUploadSignature = async (req, res) => {
         const folder = "just-do-it/profile-pictures";
         const public_id = `user_${req.userId}`;
         const allowed_formats = "jpg,jpeg,png,webp";
-        const upload_preset = process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET?.trim();
+        const upload_preset =
+            process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET?.trim();
         const config = cloudinary.config();
 
         if (!config.api_key || !config.api_secret || !config.cloud_name) {
-            return res.status(500).json({ message: "Cloudinary is not configured." });
+            return res
+                .status(500)
+                .json({ message: "Cloudinary is not configured." });
         }
         if (!upload_preset) {
             return res.status(500).json({
@@ -112,7 +117,9 @@ const getUploadSignature = async (req, res) => {
         });
     } catch (error) {
         logFailure("Generate upload signature failed.", error);
-        return res.status(500).json({ message: "Could not generate upload signature." });
+        return res
+            .status(500)
+            .json({ message: "Could not generate upload signature." });
     }
 };
 
@@ -120,8 +127,9 @@ const getProfile = async (req, res) => {
     try {
         await connectDB();
 
-        const user = await User.findById(req.userId)
-            .select("-passwordHash +ageReferenceYear");
+        const user = await User.findById(req.userId).select(
+            "-passwordHash +ageReferenceYear"
+        );
 
         if (!user) {
             return res.status(404).json({ message: "User not found." });
@@ -135,13 +143,13 @@ const getProfile = async (req, res) => {
 };
 
 function applyNormalizedProfile(user, values, profilePictureUrl) {
-    const { name, age, height, weight, profilePicture, socials, hasSocials } = values;
+    const { name, age, height, weight, profilePicture, socials, hasSocials } =
+        values;
     if (name !== undefined) user.name = name;
     if (age !== undefined) {
         user.age = age;
-        user.ageReferenceYear = age === null
-            ? null
-            : Number(getDateString().slice(0, 4));
+        user.ageReferenceYear =
+            age === null ? null : Number(getDateString().slice(0, 4));
     }
     if (height) user.height = height.value;
     if (weight) user.weight = weight.value;
@@ -193,16 +201,26 @@ async function applyProfileData(user, body, requireName) {
     const pictureCloudName = normalized.values.profilePicture
         ? cloudinary.config().cloud_name
         : undefined;
-    const picture = parseProfilePicture(normalized.values.profilePicture, pictureCloudName);
+    const picture = parseProfilePicture(
+        normalized.values.profilePicture,
+        pictureCloudName
+    );
     if (!picture.valid) return picture;
 
     if (picture.value) {
         const publicId = extractCloudinaryPublicId(picture.value);
         if (!publicId) {
-            return { valid: false, status: 400, message: "Invalid profile photo." };
+            return {
+                valid: false,
+                status: 400,
+                message: "Invalid profile photo."
+            };
         }
         if (picture.value !== user.profilePicture) {
-            const verification = await verifyUploadedProfileImage(publicId, user._id);
+            const verification = await verifyUploadedProfileImage(
+                publicId,
+                user._id
+            );
             if (!verification.valid) {
                 return verification;
             }
@@ -228,19 +246,26 @@ function sendProfileValidationError(res, error) {
 const saveProfile = async (req, res, requireName = false) => {
     try {
         await connectDB();
-        const user = await User.findById(req.userId).select("+ageReferenceYear");
+        const user = await User.findById(req.userId).select(
+            "+ageReferenceYear"
+        );
         if (!user) {
             return res.status(404).json({ message: "User not found." });
         }
 
-        const validationError = await applyProfileData(user, req.body, requireName);
+        const validationError = await applyProfileData(
+            user,
+            req.body,
+            requireName
+        );
         if (validationError) {
             return sendProfileValidationError(res, validationError);
         }
 
         await user.save();
-        const updatedUser = await User.findById(req.userId)
-            .select("-passwordHash +ageReferenceYear");
+        const updatedUser = await User.findById(req.userId).select(
+            "-passwordHash +ageReferenceYear"
+        );
         return res.json({ success: true, user: updatedUser });
     } catch (error) {
         logFailure("Update profile failed.", error);
@@ -261,7 +286,10 @@ const completeSignup = async (req, res) => {
             PENDING_SIGNUP_COOKIE_NAME
         );
         if (!pendingToken) {
-            return res.status(401).json({ message: "Signup verification expired. Please verify your email again." });
+            return res.status(401).json({
+                message:
+                    "Signup verification expired. Please verify your email again."
+            });
         }
 
         const pendingSignup = await PendingSignup.findOne({
@@ -270,7 +298,10 @@ const completeSignup = async (req, res) => {
         });
         if (!pendingSignup) {
             clearPendingSignupCookie(res);
-            return res.status(401).json({ message: "Signup verification expired. Please verify your email again." });
+            return res.status(401).json({
+                message:
+                    "Signup verification expired. Please verify your email again."
+            });
         }
 
         const existingUser = await User.findOne({ email: pendingSignup.email });
@@ -278,7 +309,8 @@ const completeSignup = async (req, res) => {
             await PendingSignup.deleteOne({ _id: pendingSignup._id });
             clearPendingSignupCookie(res);
             return res.status(409).json({
-                message: "This email already has an account. Please log in instead."
+                message:
+                    "This email already has an account. Please log in instead."
             });
         }
 
@@ -287,7 +319,8 @@ const completeSignup = async (req, res) => {
         });
         if (existingUsername) {
             return res.status(409).json({
-                message: "That username is already taken. Please restart signup with another username."
+                message:
+                    "That username is already taken. Please restart signup with another username."
             });
         }
 
@@ -301,7 +334,11 @@ const completeSignup = async (req, res) => {
             emailVerifiedAt: new Date(),
             legalConsentAt: new Date()
         });
-        const validationError = await applyProfileData(user, signupProfile.body, true);
+        const validationError = await applyProfileData(
+            user,
+            signupProfile.body,
+            true
+        );
         if (validationError) {
             return sendProfileValidationError(res, validationError);
         }
@@ -315,23 +352,30 @@ const completeSignup = async (req, res) => {
         return res.json({ success: true, user: session.user });
     } catch (error) {
         if (error.code === 11000) {
-            const duplicateFields = Object.keys(error.keyPattern || error.keyValue || {});
+            const duplicateFields = Object.keys(
+                error.keyPattern || error.keyValue || {}
+            );
             if (duplicateFields.includes("email")) {
                 return res.status(409).json({
-                    message: "This email already has an account. Please log in instead."
+                    message:
+                        "This email already has an account. Please log in instead."
                 });
             }
             if (duplicateFields.includes("username")) {
                 return res.status(409).json({
-                    message: "That username is already taken. Please restart signup with another username."
+                    message:
+                        "That username is already taken. Please restart signup with another username."
                 });
             }
             return res.status(409).json({
-                message: "An account already exists. Please log in or restart signup with different details."
+                message:
+                    "An account already exists. Please log in or restart signup with different details."
             });
         }
         logFailure("Complete signup failed.", error);
-        return res.status(500).json({ message: "Could not create your account." });
+        return res
+            .status(500)
+            .json({ message: "Could not create your account." });
     }
 };
 
@@ -354,7 +398,9 @@ const updatePrivacy = async (req, res) => {
         return res.json({ success: true, isPrivate: user.isPrivate });
     } catch (error) {
         logFailure("Update privacy setting failed.", error);
-        return res.status(500).json({ message: "Could not update privacy setting." });
+        return res
+            .status(500)
+            .json({ message: "Could not update privacy setting." });
     }
 };
 
@@ -371,8 +417,9 @@ const deleteAccount = async (req, res) => {
                 .session(session);
             if (!user) return;
 
-            const ownedAssets = await ProfilePhotoAsset.find({ userId: req.userId })
-                .session(session);
+            const ownedAssets = await ProfilePhotoAsset.find({
+                userId: req.userId
+            }).session(session);
             if (ownedAssets.length) {
                 await ProfilePhotoCleanup.insertMany(
                     ownedAssets.map(asset => ({
@@ -384,16 +431,22 @@ const deleteAccount = async (req, res) => {
             }
 
             await Workout.deleteMany({ user: req.userId }, { session });
-            await Competition.deleteMany({
-                $or: [
-                    { owner: req.userId },
-                    { competitor: req.userId }
-                ]
-            }, { session });
+            await Competition.deleteMany(
+                {
+                    $or: [{ owner: req.userId }, { competitor: req.userId }]
+                },
+                { session }
+            );
             await OTP.deleteMany({ email: user.email }, { session });
             await OTPGuard.deleteMany({ email: user.email }, { session });
-            await EmailNotificationLog.deleteMany({ user: req.userId }, { session });
-            await ProfilePhotoAsset.deleteMany({ userId: req.userId }, { session });
+            await EmailNotificationLog.deleteMany(
+                { user: req.userId },
+                { session }
+            );
+            await ProfilePhotoAsset.deleteMany(
+                { userId: req.userId },
+                { session }
+            );
             await User.deleteOne({ _id: req.userId }, { session });
         });
 
@@ -404,14 +457,19 @@ const deleteAccount = async (req, res) => {
         try {
             await processPendingProfilePhotoCleanups({ userId: req.userId });
         } catch (error) {
-            logFailure("Could not process deleted account's profile photo cleanup.", error);
+            logFailure(
+                "Could not process deleted account's profile photo cleanup.",
+                error
+            );
         }
 
         clearSessionCookie(res);
         return res.json({ success: true });
     } catch (error) {
         logFailure("Delete account failed.", error);
-        return res.status(500).json({ message: "Could not delete your account." });
+        return res
+            .status(500)
+            .json({ message: "Could not delete your account." });
     } finally {
         await session?.endSession();
     }

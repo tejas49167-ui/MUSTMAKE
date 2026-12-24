@@ -155,12 +155,16 @@ function parseWorkoutFields(exercise, rawValues) {
             min: distanceField?.min,
             max: distanceField?.max
         });
-        const parsedDuration = parseOptionalDuration(duration, maxDurationSeconds);
+        const parsedDuration = parseOptionalDuration(
+            duration,
+            maxDurationSeconds
+        );
 
         if (!parsedDistance.valid || !parsedDuration.valid) {
-            const durationLimitText = durationMinutesField?.max != null
-                ? ` and duration up to ${durationMinutesField.max} minutes`
-                : "";
+            const durationLimitText =
+                durationMinutesField?.max != null
+                    ? ` and duration up to ${durationMinutesField.max} minutes`
+                    : "";
             return invalid(
                 `Distance must be between ${distanceField?.min} and ${distanceField?.max} km${durationLimitText}.`
             );
@@ -170,7 +174,8 @@ function parseWorkoutFields(exercise, rawValues) {
             parsedDuration.value != null &&
             Number.isFinite(config.maxSpeedKmh)
         ) {
-            const speedKmh = parsedDistance.value / (parsedDuration.value / 3600);
+            const speedKmh =
+                parsedDistance.value / (parsedDuration.value / 3600);
             if (speedKmh > config.maxSpeedKmh) {
                 return invalid(
                     `${exercise} speed cannot exceed ${config.maxSpeedKmh} km/h for the entered distance and duration.`
@@ -182,7 +187,9 @@ function parseWorkoutFields(exercise, rawValues) {
         workoutValues.duration = parsedDuration.value;
         workoutValues.unit = "km";
     } else if (manualType === "jumps-duration") {
-        const jumpsField = config.fields?.find(field => field.name === "amount");
+        const jumpsField = config.fields?.find(
+            field => field.name === "amount"
+        );
         const durationMinutesField = config.fields?.find(
             field => field.name === "durationMinutes"
         );
@@ -194,12 +201,16 @@ function parseWorkoutFields(exercise, rawValues) {
             min: minJumps,
             max: maxJumps
         });
-        const parsedDuration = parseOptionalDuration(duration, maxDurationSeconds);
+        const parsedDuration = parseOptionalDuration(
+            duration,
+            maxDurationSeconds
+        );
 
         if (!parsedJumps.valid || !parsedDuration.valid) {
-            const durationLimitText = durationMinutesField?.max != null
-                ? ` and duration up to ${durationMinutesField.max} minutes`
-                : "";
+            const durationLimitText =
+                durationMinutesField?.max != null
+                    ? ` and duration up to ${durationMinutesField.max} minutes`
+                    : "";
             return invalid(
                 `Jumps must be a whole number between ${minJumps} and ${maxJumps}${durationLimitText}.`
             );
@@ -258,15 +269,15 @@ function parseUpdateWorkout(body, existingWorkout = {}) {
         return invalid("Workout data must be an object.");
     }
 
-    const exercise = body.exercise !== undefined
-        ? body.exercise
-        : existingWorkout.exercise;
+    const exercise =
+        body.exercise !== undefined ? body.exercise : existingWorkout.exercise;
     const sameExercise = exercise === existingWorkout.exercise;
-    const pickField = fieldName => (
+    const pickField = fieldName =>
         body[fieldName] !== undefined
             ? body[fieldName]
-            : (sameExercise ? existingWorkout[fieldName] : undefined)
-    );
+            : sameExercise
+              ? existingWorkout[fieldName]
+              : undefined;
 
     const parsed = parseWorkoutFields(exercise, {
         reps: pickField("reps"),

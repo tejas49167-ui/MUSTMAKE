@@ -1,5 +1,10 @@
 const { escapeHTML, formatWorkoutDetails, formatDate, getTodayDateString } =
     window.MUSTMAKE.presentation;
+const {
+    resolveExerciseConfig,
+    formatDurationMinutesForInput,
+    buildEditPayload
+} = window.MUSTMAKE.workoutEditing;
 const sessionCache = window.MUSTMAKE.sessionCache || {
     read: () => null,
     write: () => {}
@@ -76,7 +81,9 @@ function syncCachedTodayWorkouts(mutator) {
 
 async function refreshStreakFallback() {
     try {
-        const response = await fetch(`${window.backend_url}/api/workouts/streaks`);
+        const response = await fetch(
+            `${window.backend_url}/api/workouts/streaks`
+        );
         if (response.status === 401) {
             await window.MUSTMAKE.logout();
             return;
@@ -92,12 +99,11 @@ async function refreshStreakFallback() {
 }
 
 function buildWorkoutRowInnerHTML(workout, workoutId) {
-    if (!workoutId || !isTodayWorkout(workout)) {
-        return `<div class="workout-main"><div class="workout-name">${escapeHTML(workout.exercise)}</div><div class="workout-details">${escapeHTML(formatWorkoutDetails(workout))}</div></div>`;
-    }
+    const row = `<div class="workout-main"><div class="workout-name">${escapeHTML(workout.exercise)}</div><div class="workout-details">${escapeHTML(formatWorkoutDetails(workout))}</div></div>`;
+    if (!workoutId || !isTodayWorkout(workout)) return row;
 
-    const actionsHTML = `<div class="workout-actions"><button type="button" class="workout-edit-btn" data-action="edit" aria-label="Edit ${escapeHTML(workout.exercise)}">Edit</button><button type="button" class="workout-delete-btn" data-action="delete" aria-label="Delete ${escapeHTML(workout.exercise)}">Delete</button></div>`;
-    return `<div class="workout-main"><div class="workout-name">${escapeHTML(workout.exercise)}</div><div class="workout-details">${escapeHTML(formatWorkoutDetails(workout))}</div></div>${actionsHTML}`;
+    const actions = `<div class="workout-actions"><button type="button" class="workout-edit-btn" data-action="edit" aria-label="Edit ${escapeHTML(workout.exercise)}">Edit</button><button type="button" class="workout-delete-btn" data-action="delete" aria-label="Delete ${escapeHTML(workout.exercise)}">Delete</button></div>`;
+    return `${row}${actions}`;
 }
 
 function bindWorkoutActions(container) {
@@ -119,226 +125,23 @@ function bindWorkoutActions(container) {
         if (button.dataset.action === "edit") {
             if (!isTodayWorkout(workout)) {
                 row.querySelector(".workout-actions")?.remove();
-                window.showToast?.("Only today's workouts can be edited.", { type: "warning" });
+                window.showToast?.("Only today's workouts can be edited.", {
+                    type: "warning"
+                });
                 return;
             }
             void openEditWorkoutDialog(workout, row, container, button);
         } else if (button.dataset.action === "delete") {
             if (!isTodayWorkout(workout)) {
                 row.querySelector(".workout-actions")?.remove();
-                window.showToast?.("Only today's workouts can be deleted.", { type: "warning" });
+                window.showToast?.("Only today's workouts can be deleted.", {
+                    type: "warning"
+                });
                 return;
             }
             openDeleteWorkoutDialog(workout, row, container, button);
         }
     });
-}
-
-const FALLBACK_EXERCISE_CONFIGS = Object.freeze({
-    "Push-ups": {
-        name: "Push-ups",
-        manualType: "sets-reps",
-        variantLabel: "Push-up type",
-        variants: ["Normal", "Incline", "Decline"],
-        fields: [
-            { name: "reps", label: "Reps", min: 1, max: 100, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
-        ]
-    },
-    "Pull-ups": {
-        name: "Pull-ups",
-        manualType: "sets-reps",
-        fields: [
-            { name: "reps", label: "Reps", min: 1, max: 50, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
-        ]
-    },
-    "Squats": {
-        name: "Squats",
-        manualType: "sets-reps",
-        fields: [
-            { name: "reps", label: "Reps", min: 1, max: 200, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
-        ]
-    },
-    "Plank": {
-        name: "Plank",
-        manualType: "duration",
-        fields: [
-            { name: "duration", label: "Duration (seconds)", min: 1, max: 360, step: 1 }
-        ]
-    },
-    "Jumping Jacks": {
-        name: "Jumping Jacks",
-        manualType: "sets-reps",
-        fields: [
-            { name: "reps", label: "Reps", min: 1, max: 300, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
-        ]
-    },
-    "Skipping Rope": {
-        name: "Skipping Rope",
-        manualType: "jumps-duration",
-        maxRatePerSecond: 8,
-        fields: [
-            { name: "amount", label: "Jumps", min: 1, max: 10000, step: 1 },
-            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 120, step: 0.1 }
-        ]
-    },
-    "Running": {
-        name: "Running",
-        manualType: "distance-duration",
-        maxSpeedKmh: 45,
-        fields: [
-            { name: "amount", label: "Distance (km)", min: 0.01, max: 100, step: 0.01 },
-            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
-        ]
-    },
-    "Walking": {
-        name: "Walking",
-        manualType: "distance-duration",
-        maxSpeedKmh: 20,
-        fields: [
-            { name: "amount", label: "Distance (km)", min: 0.01, max: 50, step: 0.01 },
-            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
-        ]
-    },
-    "Cycling": {
-        name: "Cycling",
-        manualType: "distance-duration",
-        maxSpeedKmh: 130,
-        fields: [
-            { name: "amount", label: "Distance (km)", min: 0.01, max: 250, step: 0.01 },
-            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
-        ]
-    },
-    "Swimming": {
-        name: "Swimming",
-        manualType: "distance-duration",
-        maxSpeedKmh: 15,
-        fields: [
-            { name: "amount", label: "Distance (km)", min: 0.01, max: 25, step: 0.01 },
-            { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 480, step: 0.1 }
-        ]
-    },
-    "Biceps Curls": {
-        name: "Biceps Curls",
-        manualType: "weighted-sets-reps",
-        fields: [
-            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 50, step: 0.5 },
-            { name: "reps", label: "Reps", min: 1, max: 60, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
-        ]
-    },
-    "Shoulder Press": {
-        name: "Shoulder Press",
-        manualType: "weighted-sets-reps",
-        fields: [
-            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 60, step: 0.5 },
-            { name: "reps", label: "Reps", min: 1, max: 50, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
-        ]
-    },
-    "Lateral Raises": {
-        name: "Lateral Raises",
-        manualType: "weighted-sets-reps",
-        fields: [
-            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 30, step: 0.5 },
-            { name: "reps", label: "Reps", min: 1, max: 50, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
-        ]
-    },
-    "Triceps Extension": {
-        name: "Triceps Extension",
-        manualType: "weighted-sets-reps",
-        fields: [
-            { name: "weight", label: "Weight per hand (kg)", min: 0, max: 40, step: 0.5 },
-            { name: "reps", label: "Reps", min: 1, max: 60, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 8, step: 1 }
-        ]
-    }
-});
-
-function inferExerciseConfig(workout) {
-    if (FALLBACK_EXERCISE_CONFIGS[workout.exercise]) {
-        return FALLBACK_EXERCISE_CONFIGS[workout.exercise];
-    }
-
-    if (workout.reps != null && workout.sets != null) {
-        const fields = [
-            { name: "reps", label: "Reps", min: 1, max: 100, step: 1 },
-            { name: "sets", label: "Sets", min: 1, max: 10, step: 1 }
-        ];
-        if (workout.weight != null) {
-            return {
-                name: workout.exercise,
-                manualType: "weighted-sets-reps",
-                fields: [
-                    { name: "weight", label: "Weight per hand (kg)", min: 0, max: 60, step: 0.5 },
-                    ...fields
-                ]
-            };
-        }
-        return { name: workout.exercise, manualType: "sets-reps", fields };
-    }
-
-    if (workout.unit === "jumps") {
-        return {
-            name: workout.exercise,
-            manualType: "jumps-duration",
-            maxRatePerSecond: 8,
-            fields: [
-                { name: "amount", label: "Jumps", min: 1, max: 10000, step: 1 },
-                { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 120, step: 0.1 }
-            ]
-        };
-    }
-
-    if (workout.unit === "km") {
-        return {
-            name: workout.exercise,
-            manualType: "distance-duration",
-            fields: [
-                { name: "amount", label: "Distance (km)", min: 0.01, max: 100, step: 0.01 },
-                { name: "durationMinutes", label: "Duration (minutes)", min: 0.1, max: 720, step: 0.1 }
-            ]
-        };
-    }
-
-    return {
-        name: workout.exercise,
-        manualType: "duration",
-        fields: [
-            { name: "duration", label: "Duration (seconds)", min: 1, max: 360, step: 1 }
-        ]
-    };
-}
-
-async function resolveExerciseConfig(workout) {
-    if (typeof window.MUSTMAKE?.loadExerciseCatalog === "function") {
-        try {
-            const catalog = await window.MUSTMAKE.loadExerciseCatalog();
-            const match = Array.isArray(catalog)
-                ? catalog.find(item => item.name === workout.exercise)
-                : null;
-            if (match && Array.isArray(match.fields) && match.manualType) {
-                return match;
-            }
-        } catch (error) {
-            console.warn("Could not load exercise catalog for editing.", error);
-        }
-    }
-    return inferExerciseConfig(workout);
-}
-
-function formatDurationMinutesForInput(durationSeconds) {
-    if (durationSeconds == null) return "";
-    const seconds = Number(durationSeconds);
-    if (!Number.isFinite(seconds) || seconds <= 0) return "";
-    const minutes = seconds / 60;
-    return seconds % 6 === 0
-        ? String(Number(minutes.toFixed(1)))
-        : String(Number(minutes.toFixed(2)));
 }
 
 let editDialogState = null;
@@ -436,7 +239,9 @@ function ensureEditDialog() {
         state.busy = true;
         submitButton.disabled = true;
         submitButton.textContent = "Saving…";
-        const inputs = Array.from(fieldsContainer.querySelectorAll("input, select"));
+        const inputs = Array.from(
+            fieldsContainer.querySelectorAll("input, select")
+        );
         inputs.forEach(input => {
             input.disabled = true;
         });
@@ -464,7 +269,13 @@ function ensureEditDialog() {
             }
 
             const updatedWorkout = data.workout;
-            applyEditedWorkout(workoutId, updatedWorkout, row, container, data.streak);
+            applyEditedWorkout(
+                workoutId,
+                updatedWorkout,
+                row,
+                container,
+                data.streak
+            );
 
             state.busy = false;
             const editTrigger = row?.querySelector?.('[data-action="edit"]');
@@ -474,7 +285,8 @@ function ensureEditDialog() {
             window.showToast?.("Workout updated.", { type: "success" });
         } catch (error) {
             console.error("Update workout error:", error);
-            errorElement.textContent = error.message || "Could not update workout.";
+            errorElement.textContent =
+                error.message || "Could not update workout.";
             errorElement.hidden = false;
         } finally {
             state.busy = false;
@@ -490,225 +302,12 @@ function ensureEditDialog() {
     return state;
 }
 
-function isAlignedToStep(value, min, step) {
-    if (!Number.isFinite(step) || step <= 0) return true;
-    const steps = (value - min) / step;
-    return Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12;
-}
-
-function buildEditPayload(config, form) {
-    const manualType = config.manualType;
-    const payload = { exercise: config.name };
-
-    if (Array.isArray(config.variants) && config.variants.length > 0) {
-        const variantInput = form.elements.namedItem("variant");
-        const rawVariant = variantInput?.value?.trim() ?? "";
-        if (rawVariant === "") {
-            payload.variant = null;
-        } else if (config.variants.includes(rawVariant)) {
-            payload.variant = rawVariant;
-        } else {
-            return {
-                valid: false,
-                message: `Select a valid ${(config.variantLabel || "type").toLowerCase()}.`,
-                focusElement: variantInput
-            };
-        }
-    }
-
-    if (manualType === "sets-reps" || manualType === "weighted-sets-reps") {
-        const repsInput = form.elements.namedItem("reps");
-        const setsInput = form.elements.namedItem("sets");
-        const repsField = config.fields?.find(field => field.name === "reps");
-        const setsField = config.fields?.find(field => field.name === "sets");
-        const minReps = repsField?.min ?? 1;
-        const maxReps = repsField?.max ?? 100;
-        const minSets = setsField?.min ?? 1;
-        const maxSets = setsField?.max ?? 10;
-
-        const reps = Number(repsInput?.value?.trim());
-        const sets = Number(setsInput?.value?.trim());
-        if (!Number.isSafeInteger(reps) || reps < minReps || reps > maxReps) {
-            return {
-                valid: false,
-                message: `Reps must be a whole number between ${minReps} and ${maxReps}.`,
-                focusElement: repsInput
-            };
-        }
-        if (!Number.isSafeInteger(sets) || sets < minSets || sets > maxSets) {
-            return {
-                valid: false,
-                message: `Sets must be a whole number between ${minSets} and ${maxSets}.`,
-                focusElement: setsInput
-            };
-        }
-        payload.reps = reps;
-        payload.sets = sets;
-
-        if (manualType === "weighted-sets-reps") {
-            const weightInput = form.elements.namedItem("weight");
-            const weightField = config.fields?.find(field => field.name === "weight");
-            const minWeight = weightField?.min ?? 0;
-            const maxWeight = weightField?.max ?? 60;
-            const stepWeight = weightField?.step ?? 0.5;
-            const rawWeight = weightInput?.value?.trim();
-            const weight = rawWeight === "" ? NaN : Number(rawWeight);
-
-            if (
-                !Number.isFinite(weight) ||
-                weight < minWeight ||
-                weight > maxWeight ||
-                !isAlignedToStep(weight, minWeight, stepWeight)
-            ) {
-                return {
-                    valid: false,
-                    message: `Weight must be between ${minWeight} and ${maxWeight} kg in ${stepWeight} kg increments.`,
-                    focusElement: weightInput
-                };
-            }
-            payload.weight = weight;
-        }
-        return { valid: true, payload };
-    }
-
-    if (manualType === "duration") {
-        const durationInput = form.elements.namedItem("duration");
-        const durationField = config.fields?.find(field => field.name === "duration");
-        const minDuration = durationField?.min ?? 1;
-        const maxDuration = durationField?.max ?? 360;
-        const duration = Number(durationInput?.value?.trim());
-
-        if (!Number.isSafeInteger(duration) || duration < minDuration || duration > maxDuration) {
-            return {
-                valid: false,
-                message: `Duration must be a whole number between ${minDuration} and ${maxDuration} seconds.`,
-                focusElement: durationInput
-            };
-        }
-        payload.duration = duration;
-        return { valid: true, payload };
-    }
-
-    if (manualType === "distance-duration") {
-        const amountInput = form.elements.namedItem("amount");
-        const durationInput = form.elements.namedItem("durationMinutes");
-        const distanceField = config.fields?.find(field => field.name === "amount");
-        const durationField = config.fields?.find(field => field.name === "durationMinutes");
-        const minDistance = distanceField?.min ?? 0.01;
-        const maxDistance = distanceField?.max ?? 100;
-        const maxDurationMinutes = durationField?.max ?? 720;
-        const maxDurationSeconds = Math.round(maxDurationMinutes * 60);
-        const rawAmount = amountInput?.value?.trim();
-        const amount = rawAmount === "" ? NaN : Number(rawAmount);
-
-        if (!Number.isFinite(amount) || amount < minDistance || amount > maxDistance) {
-            return {
-                valid: false,
-                message: `Distance must be between ${minDistance} and ${maxDistance} km.`,
-                focusElement: amountInput
-            };
-        }
-
-        const rawDurationMinutes = durationInput?.value?.trim() || "";
-        let duration = null;
-        if (rawDurationMinutes !== "") {
-            const minutes = Number(rawDurationMinutes);
-            const seconds = Math.round(minutes * 60);
-            if (
-                !Number.isFinite(minutes) ||
-                minutes <= 0 ||
-                !Number.isSafeInteger(seconds) ||
-                seconds < 1 ||
-                seconds > maxDurationSeconds
-            ) {
-                return {
-                    valid: false,
-                    message: `Duration must be up to ${maxDurationMinutes} minutes, or leave it blank.`,
-                    focusElement: durationInput
-                };
-            }
-            if (Number.isFinite(config.maxSpeedKmh)) {
-                const speedKmh = amount / (seconds / 3600);
-                if (speedKmh > config.maxSpeedKmh) {
-                    return {
-                        valid: false,
-                        message: `${config.name} speed cannot exceed ${config.maxSpeedKmh} km/h for the entered distance and duration.`,
-                        focusElement: durationInput
-                    };
-                }
-            }
-            duration = seconds;
-        }
-
-        payload.amount = amount;
-        payload.duration = duration;
-        payload.unit = "km";
-        return { valid: true, payload };
-    }
-
-    if (manualType === "jumps-duration") {
-        const amountInput = form.elements.namedItem("amount");
-        const durationInput = form.elements.namedItem("durationMinutes");
-        const jumpsField = config.fields?.find(field => field.name === "amount");
-        const durationField = config.fields?.find(field => field.name === "durationMinutes");
-        const minJumps = jumpsField?.min ?? 1;
-        const maxJumps = jumpsField?.max ?? 10000;
-        const maxDurationMinutes = durationField?.max ?? 120;
-        const maxDurationSeconds = Math.round(maxDurationMinutes * 60);
-        const jumps = Number(amountInput?.value?.trim());
-
-        if (!Number.isSafeInteger(jumps) || jumps < minJumps || jumps > maxJumps) {
-            return {
-                valid: false,
-                message: `Jumps must be a whole number between ${minJumps} and ${maxJumps}.`,
-                focusElement: amountInput
-            };
-        }
-
-        const rawDurationMinutes = durationInput?.value?.trim() || "";
-        let duration = null;
-        if (rawDurationMinutes !== "") {
-            const minutes = Number(rawDurationMinutes);
-            const seconds = Math.round(minutes * 60);
-            if (
-                !Number.isFinite(minutes) ||
-                minutes <= 0 ||
-                !Number.isSafeInteger(seconds) ||
-                seconds < 1 ||
-                seconds > maxDurationSeconds
-            ) {
-                return {
-                    valid: false,
-                    message: `Duration must be up to ${maxDurationMinutes} minutes, or leave it blank.`,
-                    focusElement: durationInput
-                };
-            }
-            if (Number.isFinite(config.maxRatePerSecond)) {
-                const rate = jumps / seconds;
-                if (rate > config.maxRatePerSecond) {
-                    return {
-                        valid: false,
-                        message: `${config.name} rate cannot exceed ${config.maxRatePerSecond} jumps per second.`,
-                        focusElement: durationInput
-                    };
-                }
-            }
-            duration = seconds;
-        }
-
-        payload.amount = jumps;
-        payload.duration = duration;
-        payload.unit = "jumps";
-        return { valid: true, payload };
-    }
-
-    return { valid: false, message: "Editing this workout is not supported yet." };
-}
-
 async function openEditWorkoutDialog(workout, row, container, trigger) {
     if (!isTodayWorkout(workout)) {
         row?.querySelector?.(".workout-actions")?.remove?.();
-        window.showToast?.("Only today's workouts can be edited.", { type: "warning" });
+        window.showToast?.("Only today's workouts can be edited.", {
+            type: "warning"
+        });
         return;
     }
 
@@ -723,28 +322,37 @@ async function openEditWorkoutDialog(workout, row, container, trigger) {
 
     state.title.textContent = `Edit ${workout.exercise}`;
     state.subtitle.textContent = workout.date
-        ? formatDate(workout.date, { day: "numeric", month: "short", year: "numeric" })
+        ? formatDate(workout.date, {
+              day: "numeric",
+              month: "short",
+              year: "numeric"
+          })
         : "";
     state.errorElement.hidden = true;
     state.errorElement.textContent = "";
 
     const isOptionalDurationType =
-        config.manualType === "jumps-duration" || config.manualType === "distance-duration";
-    const hasVariants = Array.isArray(config.variants) && config.variants.length > 0;
+        config.manualType === "jumps-duration" ||
+        config.manualType === "distance-duration";
+    const hasVariants =
+        Array.isArray(config.variants) && config.variants.length > 0;
     const variantHTML = hasVariants
         ? (() => {
-              const currentVariant = typeof workout.variant === "string" &&
+              const currentVariant =
+                  typeof workout.variant === "string" &&
                   config.variants.includes(workout.variant)
-                  ? workout.variant
-                  : "";
+                      ? workout.variant
+                      : "";
               const variantLabel = config.variantLabel || "Type";
               const options = [
                   ...(currentVariant === ""
                       ? ['<option value="" selected>Not specified</option>']
                       : []),
-                  ...config.variants.map(variant => `
+                  ...config.variants.map(
+                      variant => `
                       <option value="${escapeHTML(variant)}"${currentVariant === variant ? " selected" : ""}>${escapeHTML(variant)}</option>
-                  `)
+                  `
+                  )
               ].join("");
               return `
                   <div class="workout-dialog-field">
@@ -757,28 +365,38 @@ async function openEditWorkoutDialog(workout, row, container, trigger) {
           })()
         : "";
 
-    state.fieldsContainer.innerHTML = variantHTML + (config.fields || []).map(field => {
-        const inputId = `workoutEdit-${field.name}`;
-        let currentValue = "";
-        let minAttr = field.min == null ? "" : `min="${escapeHTML(field.min)}"`;
-        let maxAttr = field.max == null ? "" : `max="${escapeHTML(field.max)}"`;
-        let stepAttr = field.step == null ? "" : `step="${escapeHTML(field.step)}"`;
-        let requiredAttr = "required";
-        let placeholderAttr = "";
+    state.fieldsContainer.innerHTML =
+        variantHTML +
+        (config.fields || [])
+            .map(field => {
+                const inputId = `workoutEdit-${field.name}`;
+                let currentValue = "";
+                let minAttr =
+                    field.min == null ? "" : `min="${escapeHTML(field.min)}"`;
+                let maxAttr =
+                    field.max == null ? "" : `max="${escapeHTML(field.max)}"`;
+                let stepAttr =
+                    field.step == null
+                        ? ""
+                        : `step="${escapeHTML(field.step)}"`;
+                let requiredAttr = "required";
+                let placeholderAttr = "";
 
-        if (field.name === "durationMinutes") {
-            currentValue = formatDurationMinutesForInput(workout.duration);
-            minAttr = 'min="0.02"';
-            stepAttr = 'step="any"';
-            if (isOptionalDurationType) {
-                requiredAttr = "";
-                placeholderAttr = 'placeholder="Optional"';
-            }
-        } else if (workout[field.name] != null) {
-            currentValue = String(workout[field.name]);
-        }
+                if (field.name === "durationMinutes") {
+                    currentValue = formatDurationMinutesForInput(
+                        workout.duration
+                    );
+                    minAttr = 'min="0.02"';
+                    stepAttr = 'step="any"';
+                    if (isOptionalDurationType) {
+                        requiredAttr = "";
+                        placeholderAttr = 'placeholder="Optional"';
+                    }
+                } else if (workout[field.name] != null) {
+                    currentValue = String(workout[field.name]);
+                }
 
-        return `
+                return `
             <div class="workout-dialog-field">
                 <label for="${escapeHTML(inputId)}">${escapeHTML(field.label)}</label>
                 <input
@@ -795,7 +413,8 @@ async function openEditWorkoutDialog(workout, row, container, trigger) {
                 >
             </div>
         `;
-    }).join("");
+            })
+            .join("");
 
     if (!state.dialog.open) {
         state.dialog.showModal();
@@ -815,9 +434,18 @@ function applyEditedWorkout(workoutId, updatedWorkout, row, container, streak) {
         const editBtn = row.querySelector('[data-action="edit"]');
         const deleteBtn = row.querySelector('[data-action="delete"]');
         if (nameEl) nameEl.textContent = updatedWorkout.exercise;
-        if (detailsEl) detailsEl.textContent = formatWorkoutDetails(updatedWorkout);
-        if (editBtn) editBtn.setAttribute("aria-label", `Edit ${updatedWorkout.exercise}`);
-        if (deleteBtn) deleteBtn.setAttribute("aria-label", `Delete ${updatedWorkout.exercise}`);
+        if (detailsEl)
+            detailsEl.textContent = formatWorkoutDetails(updatedWorkout);
+        if (editBtn)
+            editBtn.setAttribute(
+                "aria-label",
+                `Edit ${updatedWorkout.exercise}`
+            );
+        if (deleteBtn)
+            deleteBtn.setAttribute(
+                "aria-label",
+                `Delete ${updatedWorkout.exercise}`
+            );
     }
 
     if (container?.id === "userWorkouts") {
@@ -828,7 +456,9 @@ function applyEditedWorkout(workoutId, updatedWorkout, row, container, streak) {
         sessionCache.write(todayWorkoutsKey, todayWorkoutsState);
     } else {
         syncCachedTodayWorkouts(cached =>
-            cached.map(item => (getWorkoutId(item) === workoutId ? updatedWorkout : item))
+            cached.map(item =>
+                getWorkoutId(item) === workoutId ? updatedWorkout : item
+            )
         );
     }
 
@@ -863,7 +493,9 @@ function ensureDeleteDialog() {
 
     const messageElement = dialog.querySelector("#workoutDeleteMessage");
     const errorElement = dialog.querySelector("#workoutDeleteError");
-    const confirmButton = dialog.querySelector(".workout-dialog-confirm-delete");
+    const confirmButton = dialog.querySelector(
+        ".workout-dialog-confirm-delete"
+    );
 
     const state = {
         dialog,
@@ -933,7 +565,13 @@ function ensureDeleteDialog() {
                 throw new Error(data.message || "Could not delete workout.");
             }
 
-            await applyDeletedWorkout(workoutId, workout, row, container, data.streak);
+            await applyDeletedWorkout(
+                workoutId,
+                workout,
+                row,
+                container,
+                data.streak
+            );
 
             state.busy = false;
             state.activeContext = null;
@@ -942,7 +580,8 @@ function ensureDeleteDialog() {
             window.showToast?.("Workout deleted.", { type: "success" });
         } catch (error) {
             console.error("Delete workout error:", error);
-            errorElement.textContent = error.message || "Could not delete workout.";
+            errorElement.textContent =
+                error.message || "Could not delete workout.";
             errorElement.hidden = false;
         } finally {
             state.busy = false;
@@ -958,7 +597,9 @@ function ensureDeleteDialog() {
 function openDeleteWorkoutDialog(workout, row, container, trigger) {
     if (!isTodayWorkout(workout)) {
         row?.querySelector?.(".workout-actions")?.remove?.();
-        window.showToast?.("Only today's workouts can be deleted.", { type: "warning" });
+        window.showToast?.("Only today's workouts can be deleted.", {
+            type: "warning"
+        });
         return;
     }
 
@@ -968,7 +609,9 @@ function openDeleteWorkoutDialog(workout, row, container, trigger) {
 
     state.activeContext = { workout, row, container, trigger };
     const details = formatWorkoutDetails(workout);
-    const summary = details ? `${workout.exercise} (${details})` : workout.exercise;
+    const summary = details
+        ? `${workout.exercise} (${details})`
+        : workout.exercise;
     const isOnlyTodayWorkout =
         container?.id === "userWorkouts" && todayWorkoutsState.length === 1;
     const isOnlyVisibleDayWorkout =
@@ -976,11 +619,9 @@ function openDeleteWorkoutDialog(workout, row, container, trigger) {
         row?.parentNode?.querySelectorAll?.(".history-workout")?.length === 1;
 
     if (isOnlyTodayWorkout) {
-        state.messageElement.textContent =
-            `Delete ${summary}? Todays streak dont count`;
+        state.messageElement.textContent = `Delete ${summary}? Todays streak dont count`;
     } else if (isOnlyVisibleDayWorkout) {
-        state.messageElement.textContent =
-            `Delete ${summary} `;
+        state.messageElement.textContent = `Delete ${summary} `;
     } else {
         state.messageElement.textContent = `Delete ${summary}?`;
     }
@@ -1022,7 +663,11 @@ async function applyDeletedWorkout(workoutId, workout, row, container, streak) {
         row?.remove();
         historyWorkoutCount = Math.max(0, historyWorkoutCount - 1);
 
-        if (dayEl && dayEl.className === "history-day" && !dayEl.querySelector(".history-workout")) {
+        if (
+            dayEl &&
+            dayEl.className === "history-day" &&
+            !dayEl.querySelector(".history-workout")
+        ) {
             const dateKey = dayEl.dataset?.date || String(workout.date || "");
             dayEl.remove();
             if (dateKey) historyDays.delete(dateKey);
@@ -1096,7 +741,9 @@ async function loadToday() {
     }
 
     try {
-        const response = await fetch(`${window.backend_url}/api/workouts/dashboard`);
+        const response = await fetch(
+            `${window.backend_url}/api/workouts/dashboard`
+        );
         if (response.status === 401) {
             await window.MUSTMAKE.logout();
             return;
@@ -1131,7 +778,10 @@ async function loadToday() {
                 action: { label: "Browse exercises", href: "/doit" }
             });
         } else {
-            window.showToast("Could not refresh your workout data. Showing saved data.", { type: "warning" });
+            window.showToast(
+                "Could not refresh your workout data. Showing saved data.",
+                { type: "warning" }
+            );
         }
     }
 }
@@ -1191,7 +841,9 @@ function renderHistory(historyContainer, workouts) {
             const workoutId = getWorkoutId(workout);
             const mutable = Boolean(workoutId && isTodayWorkout(workout));
             if (mutable) workoutsById.set(workoutId, workout);
-            const idAttr = mutable ? ` data-workout-id="${escapeHTML(workoutId)}"` : "";
+            const idAttr = mutable
+                ? ` data-workout-id="${escapeHTML(workoutId)}"`
+                : "";
             workoutsHTML += `<div class="history-workout"${idAttr}>${buildWorkoutRowInnerHTML(workout, workoutId)}</div>`;
         });
 
@@ -1219,7 +871,9 @@ function renderHistory(historyContainer, workouts) {
         historyLoadMoreButton.type = "button";
         historyLoadMoreButton.className = "main-button history-load-more";
         historyLoadMoreButton.textContent = "Load older workouts";
-        historyLoadMoreButton.addEventListener("click", () => loadHistory(historyCursor));
+        historyLoadMoreButton.addEventListener("click", () =>
+            loadHistory(historyCursor)
+        );
         historyContainer.appendChild(historyLoadMoreButton);
     }
 }
@@ -1242,7 +896,9 @@ async function loadHistory(cursor = null) {
     if (cursor) query.set("cursor", cursor);
 
     try {
-        const response = await fetch(`${window.backend_url}/api/workouts/history?${query}`);
+        const response = await fetch(
+            `${window.backend_url}/api/workouts/history?${query}`
+        );
 
         if (response.status === 401) {
             loadToast?.dismiss();
@@ -1252,7 +908,10 @@ async function loadHistory(cursor = null) {
 
         const data = await response.json();
         if (!response.ok) {
-            throw new Error(data.message || `Could not load history (HTTP ${response.status}).`);
+            throw new Error(
+                data.message ||
+                    `Could not load history (HTTP ${response.status}).`
+            );
         }
 
         // Support the previous backend response while frontend/backend deploys
@@ -1261,7 +920,9 @@ async function loadHistory(cursor = null) {
             ? { workouts: data, nextCursor: null }
             : data;
         if (!Array.isArray(page.workouts)) {
-            throw new Error("History response was invalid. Please update the backend and try again.");
+            throw new Error(
+                "History response was invalid. Please update the backend and try again."
+            );
         }
 
         historyCursor = page.nextCursor || null;
@@ -1272,15 +933,27 @@ async function loadHistory(cursor = null) {
         if (historyWorkoutCount === 0) {
             historyContainer.replaceChildren();
             if (loadToast?.element.isConnected) {
-                loadToast.update(error.message || "Could not load workout history.", { type: "error" });
+                loadToast.update(
+                    error.message || "Could not load workout history.",
+                    { type: "error" }
+                );
             } else {
-                window.showToast(error.message || "Could not load workout history.", { type: "error" });
+                window.showToast(
+                    error.message || "Could not load workout history.",
+                    { type: "error" }
+                );
             }
         } else {
             if (loadToast?.element.isConnected) {
-                loadToast.update(error.message || "Could not load older workouts.", { type: "error" });
+                loadToast.update(
+                    error.message || "Could not load older workouts.",
+                    { type: "error" }
+                );
             } else {
-                window.showToast(error.message || "Could not load older workouts.", { type: "error" });
+                window.showToast(
+                    error.message || "Could not load older workouts.",
+                    { type: "error" }
+                );
             }
         }
     } finally {

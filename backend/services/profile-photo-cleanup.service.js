@@ -28,10 +28,13 @@ async function ensureOwnedProfilePhotoAsset(userId, publicId) {
 }
 
 function retryDelay(attempts) {
-    return Math.min(60 * 60 * 1000, 60 * 1000 * (2 ** Math.min(attempts - 1, 6)));
+    return Math.min(60 * 60 * 1000, 60 * 1000 * 2 ** Math.min(attempts - 1, 6));
 }
 
-async function processPendingProfilePhotoCleanups({ userId, limit = 100 } = {}) {
+async function processPendingProfilePhotoCleanups({
+    userId,
+    limit = 100
+} = {}) {
     const filter = {
         status: "pending",
         nextAttemptAt: { $lte: new Date() }
@@ -46,20 +49,25 @@ async function processPendingProfilePhotoCleanups({ userId, limit = 100 } = {}) 
 
     for (const record of records) {
         try {
-            const result = await cloudinary.uploader.destroy(
-                record.publicId,
-                { resource_type: "image" }
-            );
-            if (result?.result && !["ok", "not found"].includes(result.result)) {
-                throw new Error(`Cloudinary destroy returned ${result.result}.`);
+            const result = await cloudinary.uploader.destroy(record.publicId, {
+                resource_type: "image"
+            });
+            if (
+                result?.result &&
+                !["ok", "not found"].includes(result.result)
+            ) {
+                throw new Error(
+                    `Cloudinary destroy returned ${result.result}.`
+                );
             }
             await ProfilePhotoCleanup.deleteOne({ _id: record._id });
             completed += 1;
         } catch (error) {
             failed += 1;
             const attempts = (record.attempts || 0) + 1;
-            const lastError = String(error?.message || "Cloudinary destroy failed.")
-                .slice(0, 1000);
+            const lastError = String(
+                error?.message || "Cloudinary destroy failed."
+            ).slice(0, 1000);
             try {
                 await ProfilePhotoCleanup.updateOne(
                     { _id: record._id },
@@ -67,14 +75,22 @@ async function processPendingProfilePhotoCleanups({ userId, limit = 100 } = {}) 
                         $set: {
                             attempts,
                             lastError,
-                            nextAttemptAt: new Date(Date.now() + retryDelay(attempts))
+                            nextAttemptAt: new Date(
+                                Date.now() + retryDelay(attempts)
+                            )
                         }
                     }
                 );
             } catch (updateError) {
-                logFailure("Could not update profile photo cleanup retry metadata.", updateError);
+                logFailure(
+                    "Could not update profile photo cleanup retry metadata.",
+                    updateError
+                );
             }
-            logFailure("Could not remove deleted account's profile photo.", error);
+            logFailure(
+                "Could not remove deleted account's profile photo.",
+                error
+            );
         }
     }
 

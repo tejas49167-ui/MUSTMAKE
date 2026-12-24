@@ -138,10 +138,26 @@ test("backdated workout creation and workout deletion recalculate streak accurat
         }
     };
 
+    const checkedDates = [];
     const fakeWorkoutModel = {
-        async distinct() {
-            // Suppose user has workouts on 2026-11-23, 2026-11-24, 2026-11-25
-            return ["2026-11-23", "2026-11-24", "2026-11-25"];
+        dates: ["2026-11-23", "2026-11-24", "2026-11-25"],
+        findOne() {
+            const query = {
+                select() {
+                    return query;
+                },
+                sort() {
+                    return query;
+                },
+                lean: async () => ({
+                    date: [...fakeWorkoutModel.dates].sort().at(-1)
+                })
+            };
+            return query;
+        },
+        async exists({ date }) {
+            checkedDates.push(date);
+            return fakeWorkoutModel.dates.includes(date);
         }
     };
 
@@ -153,9 +169,16 @@ test("backdated workout creation and workout deletion recalculate streak accurat
     assert.equal(result.streak, 3);
     assert.equal(result.lastWorkoutDate, "2026-11-25");
     assert.deepEqual(updatedUser, { streak: 3, lastWorkoutDate: "2026-11-25" });
+    assert.deepEqual(checkedDates, [
+        "2026-11-25",
+        "2026-11-24",
+        "2026-11-23",
+        "2026-11-22"
+    ]);
 
     // After deleting today's workout:
-    fakeWorkoutModel.distinct = async () => ["2026-11-23", "2026-11-24"];
+    checkedDates.length = 0;
+    fakeWorkoutModel.dates = ["2026-11-23", "2026-11-24"];
     const afterDelete = await recalculateUserStreak("user-1", today, {
         userModel: fakeUserModel,
         workoutModel: fakeWorkoutModel
@@ -164,9 +187,15 @@ test("backdated workout creation and workout deletion recalculate streak accurat
     assert.equal(afterDelete.streak, 2);
     assert.equal(afterDelete.lastWorkoutDate, "2026-11-24");
     assert.deepEqual(updatedUser, { streak: 2, lastWorkoutDate: "2026-11-24" });
+    assert.deepEqual(checkedDates, [
+        "2026-11-25",
+        "2026-11-24",
+        "2026-11-23",
+        "2026-11-22"
+    ]);
 
     // After deleting all workouts:
-    fakeWorkoutModel.distinct = async () => [];
+    fakeWorkoutModel.dates = [];
     const afterDeleteAll = await recalculateUserStreak("user-1", today, {
         userModel: fakeUserModel,
         workoutModel: fakeWorkoutModel
@@ -239,10 +268,7 @@ test("backfillUserStreaks calculates and writes streaks and lastWorkoutDate for 
     const { backfillUserStreaks } = require("../scripts/backfill-user-streaks");
     const today = "2026-11-25";
 
-    const mockUsers = [
-        { _id: "user-1" },
-        { _id: "user-2" }
-    ];
+    const mockUsers = [{ _id: "user-1" }, { _id: "user-2" }];
 
     let bulkWrittenOps = [];
     const mockUserCollection = {
@@ -304,7 +330,13 @@ test("getDashboard returns today's workouts and cached streak in a single respon
     const originalUserFindById = User.findById;
 
     const mockWorkouts = [
-        { _id: "workout-1", exercise: "Squats", reps: 20, sets: 3, date: getDateString() }
+        {
+            _id: "workout-1",
+            exercise: "Squats",
+            reps: 20,
+            sets: 3,
+            date: getDateString()
+        }
     ];
 
     Workout.find = query => {
@@ -364,7 +396,7 @@ test("deleteWorkout updates streak correspondingly when deleting the first worko
     const originalCreate = Workout.create;
     const originalFindOne = Workout.findOne;
     const originalFindOneAndDelete = Workout.findOneAndDelete;
-    const originalDistinct = Workout.distinct;
+    const originalExists = Workout.exists;
     const originalUserFindById = User.findById;
     const originalUserUpdateOne = User.updateOne;
 
@@ -379,11 +411,30 @@ test("deleteWorkout updates streak correspondingly when deleting the first worko
         workouts.push(created);
         return created;
     };
-    Workout.findOne = async filter => {
-        const match = workouts.find(
-            w => String(w._id) === String(filter._id) && w.user === filter.user
-        );
-        return match ? { ...match } : null;
+    Workout.findOne = filter => {
+        const query = {
+            select() {
+                return query;
+            },
+            sort() {
+                return query;
+            },
+            lean: async () => {
+                if (filter._id) {
+                    const match = workouts.find(
+                        w =>
+                            String(w._id) === String(filter._id) &&
+                            w.user === filter.user
+                    );
+                    return match ? { ...match } : null;
+                }
+                const latest = workouts
+                    .filter(w => w.user === filter.user)
+                    .sort((a, b) => b.date.localeCompare(a.date))[0];
+                return latest ? { date: latest.date } : null;
+            }
+        };
+        return query;
     };
     Workout.findOneAndDelete = async filter => {
         const idx = workouts.findIndex(
@@ -395,9 +446,10 @@ test("deleteWorkout updates streak correspondingly when deleting the first worko
         if (idx === -1) return null;
         return workouts.splice(idx, 1)[0];
     };
-    Workout.distinct = async (_field, filter) => {
-        assert.equal(filter.user, "user-1");
-        return [...new Set(workouts.map(w => w.date))];
+    Workout.exists = async filter => {
+        return workouts.some(
+            w => w.user === filter.user && w.date === filter.date
+        );
     };
     User.findById = () => ({
         select: () => ({
@@ -412,7 +464,7 @@ test("deleteWorkout updates streak correspondingly when deleting the first worko
         Workout.create = originalCreate;
         Workout.findOne = originalFindOne;
         Workout.findOneAndDelete = originalFindOneAndDelete;
-        Workout.distinct = originalDistinct;
+        Workout.exists = originalExists;
         User.findById = originalUserFindById;
         User.updateOne = originalUserUpdateOne;
     });
@@ -432,19 +484,25 @@ test("deleteWorkout updates streak correspondingly when deleting the first worko
 
     // Scenario A: Streak 0 -> log first workout today (1) -> delete it -> streak back to 0
     const addRes1 = createResponseStub();
-    await workoutController.addWorkout({
-        userId: "user-1",
-        body: { exercise: "Push-ups", reps: 15, sets: 2 }
-    }, addRes1);
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: { exercise: "Push-ups", reps: 15, sets: 2 }
+        },
+        addRes1
+    );
     assert.equal(addRes1.statusCode, 201);
     assert.equal(userState.streak, 1);
     assert.equal(userState.lastWorkoutDate, today);
 
     const delRes1 = createResponseStub();
-    await workoutController.deleteWorkout({
-        userId: "user-1",
-        params: { id: String(addRes1.body._id) }
-    }, delRes1);
+    await workoutController.deleteWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(addRes1.body._id) }
+        },
+        delRes1
+    );
     assert.equal(delRes1.statusCode, 200);
     assert.deepEqual(delRes1.body, { success: true, streak: 0 });
     assert.equal(userState.streak, 0);
@@ -452,39 +510,65 @@ test("deleteWorkout updates streak correspondingly when deleting the first worko
 
     // Scenario B: Existing 2-day streak ending yesterday -> log first today (3) -> log second today (3) -> delete one (3) -> delete remaining (2)
     workouts = [
-        { _id: new mongoose.Types.ObjectId(), user: "user-1", exercise: "Squats", reps: 20, sets: 2, date: twoDaysAgo },
-        { _id: new mongoose.Types.ObjectId(), user: "user-1", exercise: "Squats", reps: 20, sets: 2, date: yesterday }
+        {
+            _id: new mongoose.Types.ObjectId(),
+            user: "user-1",
+            exercise: "Squats",
+            reps: 20,
+            sets: 2,
+            date: twoDaysAgo
+        },
+        {
+            _id: new mongoose.Types.ObjectId(),
+            user: "user-1",
+            exercise: "Squats",
+            reps: 20,
+            sets: 2,
+            date: yesterday
+        }
     ];
     userState = { _id: "user-1", streak: 2, lastWorkoutDate: yesterday };
 
     const addToday1 = createResponseStub();
-    await workoutController.addWorkout({
-        userId: "user-1",
-        body: { exercise: "Push-ups", reps: 12, sets: 3 }
-    }, addToday1);
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: { exercise: "Push-ups", reps: 12, sets: 3 }
+        },
+        addToday1
+    );
     assert.equal(userState.streak, 3);
     assert.equal(userState.lastWorkoutDate, today);
 
     const addToday2 = createResponseStub();
-    await workoutController.addWorkout({
-        userId: "user-1",
-        body: { exercise: "Plank", duration: 60 }
-    }, addToday2);
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: { exercise: "Plank", duration: 60 }
+        },
+        addToday2
+    );
     assert.equal(userState.streak, 3);
 
     const delOneToday = createResponseStub();
-    await workoutController.deleteWorkout({
-        userId: "user-1",
-        params: { id: String(addToday2.body._id) }
-    }, delOneToday);
+    await workoutController.deleteWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(addToday2.body._id) }
+        },
+        delOneToday
+    );
     assert.equal(delOneToday.statusCode, 200);
     assert.deepEqual(delOneToday.body, { success: true, streak: 3 });
 
     const delLastToday = createResponseStub();
-    await workoutController.deleteWorkout({
-        userId: "user-1",
-        params: { id: String(addToday1.body._id) }
-    }, delLastToday);
+    await workoutController.deleteWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(addToday1.body._id) }
+        },
+        delLastToday
+    );
     assert.equal(delLastToday.statusCode, 200);
     assert.deepEqual(delLastToday.body, { success: true, streak: 2 });
     assert.equal(userState.streak, 2);
@@ -492,22 +576,34 @@ test("deleteWorkout updates streak correspondingly when deleting the first worko
 
     // Scenario C: Attempting to delete yesterday's or day-before-yesterday's workout is rejected
     const delYesterday = createResponseStub();
-    await workoutController.deleteWorkout({
-        userId: "user-1",
-        params: { id: String(workouts[1]._id) }
-    }, delYesterday);
+    await workoutController.deleteWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(workouts[1]._id) }
+        },
+        delYesterday
+    );
     assert.equal(delYesterday.statusCode, 403);
-    assert.equal(delYesterday.body.message, "Only today's workouts can be deleted.");
+    assert.equal(
+        delYesterday.body.message,
+        "Only today's workouts can be deleted."
+    );
     assert.equal(workouts.length, 2);
     assert.equal(userState.streak, 2);
 
     const delTwoDaysAgo = createResponseStub();
-    await workoutController.deleteWorkout({
-        userId: "user-1",
-        params: { id: String(workouts[0]._id) }
-    }, delTwoDaysAgo);
+    await workoutController.deleteWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(workouts[0]._id) }
+        },
+        delTwoDaysAgo
+    );
     assert.equal(delTwoDaysAgo.statusCode, 403);
-    assert.equal(delTwoDaysAgo.body.message, "Only today's workouts can be deleted.");
+    assert.equal(
+        delTwoDaysAgo.body.message,
+        "Only today's workouts can be deleted."
+    );
     assert.equal(workouts.length, 2);
     assert.equal(userState.streak, 2);
 });
@@ -611,11 +707,20 @@ test("updateWorkout edits only today's owned workout and rejects editing past da
 
     // Editing today's workout succeeds
     const editRes = createResponseStub();
-    await workoutController.updateWorkout({
-        userId: "user-1",
-        params: { id: String(todayWorkoutId) },
-        body: { exercise: "Biceps Curls", weight: 7.5, reps: 12, sets: 3, user: "attacker" }
-    }, editRes);
+    await workoutController.updateWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(todayWorkoutId) },
+            body: {
+                exercise: "Biceps Curls",
+                weight: 7.5,
+                reps: 12,
+                sets: 3,
+                user: "attacker"
+            }
+        },
+        editRes
+    );
 
     assert.equal(editRes.statusCode, 200);
     assert.equal(updateCalled, true);
@@ -628,23 +733,32 @@ test("updateWorkout edits only today's owned workout and rejects editing past da
     // Editing yesterday's workout is rejected
     updateCalled = false;
     const yesterdayRes = createResponseStub();
-    await workoutController.updateWorkout({
-        userId: "user-1",
-        params: { id: String(yesterdayWorkoutId) },
-        body: { reps: 25, sets: 3 }
-    }, yesterdayRes);
+    await workoutController.updateWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(yesterdayWorkoutId) },
+            body: { reps: 25, sets: 3 }
+        },
+        yesterdayRes
+    );
 
     assert.equal(yesterdayRes.statusCode, 403);
-    assert.equal(yesterdayRes.body.message, "Only today's workouts can be edited.");
+    assert.equal(
+        yesterdayRes.body.message,
+        "Only today's workouts can be edited."
+    );
     assert.equal(updateCalled, false);
 
     // Editing day-before-yesterday's workout is rejected
     const olderRes = createResponseStub();
-    await workoutController.updateWorkout({
-        userId: "user-1",
-        params: { id: String(olderWorkoutId) },
-        body: { reps: 30, sets: 3 }
-    }, olderRes);
+    await workoutController.updateWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(olderWorkoutId) },
+            body: { reps: 30, sets: 3 }
+        },
+        olderRes
+    );
 
     assert.equal(olderRes.statusCode, 403);
     assert.equal(olderRes.body.message, "Only today's workouts can be edited.");
@@ -652,14 +766,20 @@ test("updateWorkout edits only today's owned workout and rejects editing past da
 
     // Changing today's workout date to yesterday is rejected
     const changeDateRes = createResponseStub();
-    await workoutController.updateWorkout({
-        userId: "user-1",
-        params: { id: String(todayWorkoutId) },
-        body: { date: yesterday }
-    }, changeDateRes);
+    await workoutController.updateWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(todayWorkoutId) },
+            body: { date: yesterday }
+        },
+        changeDateRes
+    );
 
     assert.equal(changeDateRes.statusCode, 403);
-    assert.equal(changeDateRes.body.message, "Only today's workouts can be edited.");
+    assert.equal(
+        changeDateRes.body.message,
+        "Only today's workouts can be edited."
+    );
     assert.equal(updateCalled, false);
 });
 
@@ -749,19 +869,35 @@ test("workout and competition endpoints preserve and project push-up variants", 
     });
 
     const addRes = createResponseStub();
-    await workoutController.addWorkout({
-        userId: "user-1",
-        body: { exercise: "Push-ups", variant: "Decline", reps: 15, sets: 3 }
-    }, addRes);
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: {
+                exercise: "Push-ups",
+                variant: "Decline",
+                reps: 15,
+                sets: 3
+            }
+        },
+        addRes
+    );
     assert.equal(addRes.statusCode, 201);
     assert.equal(createdDoc.variant, "Decline");
 
     const updateRes = createResponseStub();
-    await workoutController.updateWorkout({
-        userId: "user-1",
-        params: { id: String(workoutId) },
-        body: { exercise: "Push-ups", variant: "Incline", reps: 18, sets: 3 }
-    }, updateRes);
+    await workoutController.updateWorkout(
+        {
+            userId: "user-1",
+            params: { id: String(workoutId) },
+            body: {
+                exercise: "Push-ups",
+                variant: "Incline",
+                reps: 18,
+                sets: 3
+            }
+        },
+        updateRes
+    );
     assert.equal(updateRes.statusCode, 200);
     assert.equal(updateRes.body.workout.variant, "Incline");
 
@@ -774,4 +910,3 @@ test("workout and competition endpoints preserve and project push-up variants", 
     );
     assert.equal(compRes.body[0].todayWorkouts[0].variant, "Incline");
 });
-

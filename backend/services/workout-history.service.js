@@ -11,7 +11,9 @@ function decodeCursor(value) {
     }
 
     try {
-        const cursor = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+        const cursor = JSON.parse(
+            Buffer.from(value, "base64url").toString("utf8")
+        );
         if (!cursor || typeof cursor !== "object") {
             return null;
         }
@@ -39,25 +41,29 @@ function encodeCursor(workout) {
     if (!workout || !isValidDateString(workout.date) || !workout._id) {
         return null;
     }
-    const createdAt = workout.createdAt instanceof Date
-        ? workout.createdAt
-        : new Date(workout.createdAt);
+    const createdAt =
+        workout.createdAt instanceof Date
+            ? workout.createdAt
+            : new Date(workout.createdAt);
     if (Number.isNaN(createdAt.getTime())) {
         return null;
     }
-    return Buffer.from(JSON.stringify({
-        date: workout.date.trim(),
-        createdAt: createdAt.toISOString(),
-        id: workout._id.toString()
-    })).toString("base64url");
+    return Buffer.from(
+        JSON.stringify({
+            date: workout.date.trim(),
+            createdAt: createdAt.toISOString(),
+            id: workout._id.toString()
+        })
+    ).toString("base64url");
 }
 
 async function getWorkoutHistoryPage(user, query = {}, options = {}) {
     const { includeId = false } = options;
     const requestedLimit = Number(query.limit);
-    const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
-        ? Math.min(requestedLimit, MAX_PAGE_SIZE)
-        : DEFAULT_PAGE_SIZE;
+    const limit =
+        Number.isInteger(requestedLimit) && requestedLimit > 0
+            ? Math.min(requestedLimit, MAX_PAGE_SIZE)
+            : DEFAULT_PAGE_SIZE;
     const hasCursor = query.cursor !== undefined;
     const cursor = hasCursor ? decodeCursor(query.cursor) : null;
 
@@ -70,12 +76,18 @@ async function getWorkoutHistoryPage(user, query = {}, options = {}) {
         filter.$or = [
             { date: { $lt: cursor.date } },
             { date: cursor.date, createdAt: { $lt: cursor.createdAt } },
-            { date: cursor.date, createdAt: cursor.createdAt, _id: { $lt: cursor.id } }
+            {
+                date: cursor.date,
+                createdAt: cursor.createdAt,
+                _id: { $lt: cursor.id }
+            }
         ];
     }
 
     const workouts = await Workout.find(filter)
-        .select("exercise variant reps sets weight amount duration unit date createdAt")
+        .select(
+            "exercise variant reps sets weight amount duration unit date createdAt"
+        )
         .sort({ date: -1, createdAt: -1, _id: -1 })
         .limit(limit + 1)
         .lean();

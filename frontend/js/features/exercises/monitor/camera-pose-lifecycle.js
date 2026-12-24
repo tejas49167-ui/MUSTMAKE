@@ -83,10 +83,7 @@ export function createCameraPoseController({
             try {
                 landmarker.close();
             } catch (error) {
-                console.warn(
-                    "Could not close pose detector cleanly.",
-                    error
-                );
+                console.warn("Could not close pose detector cleanly.", error);
             }
 
             landmarker = null;
@@ -110,10 +107,7 @@ export function createCameraPoseController({
     }
 
     async function switchToCpuAfterInferenceError(error) {
-        console.warn(
-            "GPU pose inference failed; switching to CPU.",
-            error
-        );
+        console.warn("GPU pose inference failed; switching to CPU.", error);
 
         const gpuLandmarker = landmarker;
         landmarker = null;
@@ -148,20 +142,16 @@ export function createCameraPoseController({
                 return;
             }
 
-            console.error(
-                "CPU pose inference fallback failed:",
-                cpuError
+            console.error("CPU pose inference fallback failed:", cpuError);
+            onFatalError(
+                "AI paused. Finish session to review.",
+                "Tracking stopped"
             );
-            onFatalError("AI paused. Finish session to review.", "Tracking stopped");
         }
     }
 
     function processFrames(now) {
-        if (
-            isDisposed() ||
-            getLifecycle() !== "running" ||
-            document.hidden
-        ) {
+        if (isDisposed() || getLifecycle() !== "running" || document.hidden) {
             return;
         }
 
@@ -171,10 +161,7 @@ export function createCameraPoseController({
         ) {
             lastInferenceAt = now;
 
-            const timestamp = Math.max(
-                now,
-                lastTimestamp + 1
-            );
+            const timestamp = Math.max(now, lastTimestamp + 1);
 
             lastTimestamp = timestamp;
 
@@ -189,7 +176,10 @@ export function createCameraPoseController({
                 }
 
                 console.error("Pose inference error:", error);
-                onFatalError("AI paused. Finish session to review.", "Tracking stopped");
+                onFatalError(
+                    "AI paused. Finish session to review.",
+                    "Tracking stopped"
+                );
                 return;
             }
 
@@ -381,7 +371,10 @@ export function createCameraPoseController({
                 try {
                     initializedLandmarker.landmarker?.close();
                 } catch (error) {
-                    console.warn("Could not close pose detector cleanly.", error);
+                    console.warn(
+                        "Could not close pose detector cleanly.",
+                        error
+                    );
                 }
                 releaseStartStream(startStream);
                 return;
@@ -410,10 +403,7 @@ export function createCameraPoseController({
                 return;
             }
 
-            console.error(
-                "AI monitoring initialization error:",
-                error
-            );
+            console.error("AI monitoring initialization error:", error);
 
             const message =
                 error?.name === "SecurityError" ||

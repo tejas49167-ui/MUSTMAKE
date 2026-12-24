@@ -7,7 +7,8 @@ process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
 const app = require("../app");
 if (originalGoogleClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
 else process.env.GOOGLE_CLIENT_ID = originalGoogleClientId;
-if (originalGoogleClientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+if (originalGoogleClientSecret === undefined)
+    delete process.env.GOOGLE_CLIENT_SECRET;
 else process.env.GOOGLE_CLIENT_SECRET = originalGoogleClientSecret;
 
 test("email preference endpoints require the existing authenticated session", async t => {
@@ -18,15 +19,20 @@ test("email preference endpoints require the existing authenticated session", as
     await new Promise(resolve => server.once("listening", resolve));
 
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
-    const getResponse = await fetch(`${baseUrl}/api/settings/email-notifications`);
-    const updateResponse = await fetch(`${baseUrl}/api/settings/email-notifications`, {
-        method: "PUT",
-        headers: {
-            Origin: "https://mustmake.site",
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ enabled: true })
-    });
+    const getResponse = await fetch(
+        `${baseUrl}/api/settings/email-notifications`
+    );
+    const updateResponse = await fetch(
+        `${baseUrl}/api/settings/email-notifications`,
+        {
+            method: "PUT",
+            headers: {
+                Origin: "https://mustmake.site",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ enabled: true })
+        }
+    );
 
     assert.equal(getResponse.status, 401);
     assert.equal(updateResponse.status, 401);

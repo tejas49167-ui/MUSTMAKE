@@ -100,7 +100,9 @@ export function createMonitorUi({
     }) {
         window.addEventListener("pagehide", onPageHide, { signal });
 
-        elements.video.addEventListener("loadedmetadata", onVideoResize, { signal });
+        elements.video.addEventListener("loadedmetadata", onVideoResize, {
+            signal
+        });
         elements.video.addEventListener("resize", onVideoResize, { signal });
 
         window.addEventListener(
@@ -126,13 +128,24 @@ export function createMonitorUi({
         window.addEventListener(
             "storage",
             event => {
-                if (event.key === "user" || event.key === getCameraMirrorPreferenceKey()) {
+                if (
+                    event.key === "user" ||
+                    event.key === getCameraMirrorPreferenceKey()
+                ) {
                     applyCameraMirrorPreference();
                 }
-                if (event.key === "user" || event.key === getSmartCameraModePreferenceKey()) {
-                    smartCameraPreview.setEnabled(getSmartCameraModePreference());
+                if (
+                    event.key === "user" ||
+                    event.key === getSmartCameraModePreferenceKey()
+                ) {
+                    smartCameraPreview.setEnabled(
+                        getSmartCameraModePreference()
+                    );
                 }
-                if (event.key === "user" || event.key === getExerciseSoundPreferenceKey()) {
+                if (
+                    event.key === "user" ||
+                    event.key === getExerciseSoundPreferenceKey()
+                ) {
                     onSyncSoundPreference();
                 }
             },

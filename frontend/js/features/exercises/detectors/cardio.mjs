@@ -1,4 +1,10 @@
-import { RepDetector, EXERCISE_LANDMARK_REQUIREMENTS, detectionThresholds, getDetectionMode, visibleRequirement } from "./base.mjs";
+import {
+    RepDetector,
+    EXERCISE_LANDMARK_REQUIREMENTS,
+    detectionThresholds,
+    getDetectionMode,
+    visibleRequirement
+} from "./base.mjs";
 import { MIN_SEGMENT_LENGTH, angleAt, distance2d } from "./geometry.mjs";
 
 export const JUMPING_JACK_THRESHOLDS = Object.freeze({
@@ -16,7 +22,11 @@ export const JUMPING_JACK_THRESHOLDS = Object.freeze({
 export class JumpingJackDetector extends RepDetector {
     constructor(thresholds = JUMPING_JACK_THRESHOLDS, options = {}) {
         const mode = getDetectionMode(options);
-        super(detectionThresholds(thresholds, mode), "Get set.", "Can't see hands/legs.");
+        super(
+            detectionThresholds(thresholds, mode),
+            "Get set.",
+            "Can't see hands/legs."
+        );
     }
 
     update(landmarks, now = performance.now()) {
@@ -34,16 +44,18 @@ export class JumpingJackDetector extends RepDetector {
         }
 
         this.resumeTracking(now);
-        const armHeight = (
-            (landmarks[11].y - landmarks[15].y) +
-            (landmarks[12].y - landmarks[16].y)
-        ) / (2 * shoulderWidth);
+        const armHeight =
+            (landmarks[11].y -
+                landmarks[15].y +
+                (landmarks[12].y - landmarks[16].y)) /
+            (2 * shoulderWidth);
         const legWidth = Math.abs(landmarks[27].x - landmarks[28].x) / hipWidth;
 
         const armsOpen = armHeight >= t.armsUpMin;
         const legsOpen = legWidth >= t.feetOpenMin;
         const jumping = armsOpen || legsOpen;
-        const closed = armHeight <= t.armsDownMax && legWidth <= t.feetClosedMax;
+        const closed =
+            armHeight <= t.armsDownMax && legWidth <= t.feetClosedMax;
 
         if (this.state === "unknown") {
             this.feedback = "Get set.";
@@ -89,7 +101,11 @@ export const SKIPPING_ROPE_THRESHOLDS = Object.freeze({
 export class SkippingRopeDetector extends RepDetector {
     constructor(thresholds = SKIPPING_ROPE_THRESHOLDS, options = {}) {
         const mode = getDetectionMode(options);
-        super(detectionThresholds(thresholds, mode), "Get set.", "Can't see legs.");
+        super(
+            detectionThresholds(thresholds, mode),
+            "Get set.",
+            "Can't see legs."
+        );
         this.baselineHipY = null;
     }
 
@@ -108,10 +124,10 @@ export class SkippingRopeDetector extends RepDetector {
         const leftLeg = angleAt(landmarks[23], landmarks[25], landmarks[27]);
         const rightLeg = angleAt(landmarks[24], landmarks[26], landmarks[28]);
         const hipY = (landmarks[23].y + landmarks[24].y) / 2;
-        const torsoLength = (
-            distance2d(landmarks[11], landmarks[23]) +
-            distance2d(landmarks[12], landmarks[24])
-        ) / 2;
+        const torsoLength =
+            (distance2d(landmarks[11], landmarks[23]) +
+                distance2d(landmarks[12], landmarks[24])) /
+            2;
 
         if (
             leftLeg == null ||
@@ -127,9 +143,10 @@ export class SkippingRopeDetector extends RepDetector {
         this.resumeTracking(now);
         if (this.state === "unknown") {
             this.feedback = "Get set.";
-            this.baselineHipY = this.baselineHipY == null
-                ? hipY
-                : this.baselineHipY * 0.8 + hipY * 0.2;
+            this.baselineHipY =
+                this.baselineHipY == null
+                    ? hipY
+                    : this.baselineHipY * 0.8 + hipY * 0.2;
             if (leftLeg > 140 && rightLeg > 140) {
                 this.holdTransition("grounded", now, t.establishMs, () => {
                     this.state = "grounded";
@@ -153,7 +170,8 @@ export class SkippingRopeDetector extends RepDetector {
                 if (rise <= t.landingTolerance) {
                     this.holdTransition("grounded", now, t.returnMs, () => {
                         this.state = "grounded";
-                        this.baselineHipY = this.baselineHipY * 0.85 + hipY * 0.15;
+                        this.baselineHipY =
+                            this.baselineHipY * 0.85 + hipY * 0.15;
                         this.completeRep(now);
                     });
                 } else {
@@ -164,4 +182,3 @@ export class SkippingRopeDetector extends RepDetector {
         return this.result(hipY);
     }
 }
-

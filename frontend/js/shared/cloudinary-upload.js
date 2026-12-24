@@ -11,9 +11,10 @@
     const ALLOWED_IMAGE_EXT = /\.(?:jpe?g|png|webp)$/i;
 
     function validateCloudinaryImage(file) {
-        const normalizedType = typeof file?.type === "string"
-            ? file.type.trim().toLowerCase()
-            : "";
+        const normalizedType =
+            typeof file?.type === "string"
+                ? file.type.trim().toLowerCase()
+                : "";
         if (!file || !ALLOWED_IMAGE_TYPES.has(normalizedType)) {
             throw new Error("Please select a JPG, PNG or WebP image.");
         }
@@ -24,7 +25,11 @@
         ) {
             throw new Error("Please select a JPG, PNG or WebP image.");
         }
-        if (typeof file.size !== "number" || !Number.isFinite(file.size) || file.size <= 0) {
+        if (
+            typeof file.size !== "number" ||
+            !Number.isFinite(file.size) ||
+            file.size <= 0
+        ) {
             throw new Error("Please select a valid image file.");
         }
         if (file.size > MAX_IMAGE_SIZE) {
@@ -52,8 +57,12 @@
             }
         );
         if (!signatureResponse.ok) {
-            const errorData = await signatureResponse.json?.().catch(() => null);
-            throw new Error(errorData?.message || "Could not authorize photo upload.");
+            const errorData = await signatureResponse
+                .json?.()
+                .catch(() => null);
+            throw new Error(
+                errorData?.message || "Could not authorize photo upload."
+            );
         }
 
         const {
@@ -100,10 +109,16 @@
         );
         if (!uploadResponse.ok) {
             const errorData = await uploadResponse.json?.().catch(() => null);
-            throw new Error(errorData?.error?.message || "Photo upload failed.");
+            throw new Error(
+                errorData?.error?.message || "Photo upload failed."
+            );
         }
         const result = await uploadResponse.json();
-        if (!result || typeof result.secure_url !== "string" || !result.secure_url) {
+        if (
+            !result ||
+            typeof result.secure_url !== "string" ||
+            !result.secure_url
+        ) {
             throw new Error("Photo upload failed.");
         }
         return result;

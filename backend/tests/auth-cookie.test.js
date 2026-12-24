@@ -266,12 +266,17 @@ test("unsafe requests require an allowed frontend origin", () => {
     const res = responseStub();
     let nextCalled = false;
 
-    csrfOrigin({
-        method: "POST",
-        get: header => header === "Origin" ? "https://attacker.example" : null
-    }, res, () => {
-        nextCalled = true;
-    });
+    csrfOrigin(
+        {
+            method: "POST",
+            get: header =>
+                header === "Origin" ? "https://attacker.example" : null
+        },
+        res,
+        () => {
+            nextCalled = true;
+        }
+    );
 
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 403);
@@ -281,12 +286,16 @@ test("unsafe requests reject a missing origin", () => {
     const res = responseStub();
     let nextCalled = false;
 
-    csrfOrigin({
-        method: "DELETE",
-        get: () => null
-    }, res, () => {
-        nextCalled = true;
-    });
+    csrfOrigin(
+        {
+            method: "DELETE",
+            get: () => null
+        },
+        res,
+        () => {
+            nextCalled = true;
+        }
+    );
 
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 403);
@@ -295,12 +304,17 @@ test("unsafe requests reject a missing origin", () => {
 test("unsafe requests accept the bare production frontend origin", () => {
     let nextCalled = false;
 
-    csrfOrigin({
-        method: "POST",
-        get: header => header === "Origin" ? "https://mustmake.site" : null
-    }, responseStub(), () => {
-        nextCalled = true;
-    });
+    csrfOrigin(
+        {
+            method: "POST",
+            get: header =>
+                header === "Origin" ? "https://mustmake.site" : null
+        },
+        responseStub(),
+        () => {
+            nextCalled = true;
+        }
+    );
 
     assert.equal(nextCalled, true);
 });
@@ -308,12 +322,17 @@ test("unsafe requests accept the bare production frontend origin", () => {
 test("unsafe requests accept the www frontend alias", () => {
     let nextCalled = false;
 
-    csrfOrigin({
-        method: "POST",
-        get: header => header === "Origin" ? "https://www.mustmake.site" : null
-    }, responseStub(), () => {
-        nextCalled = true;
-    });
+    csrfOrigin(
+        {
+            method: "POST",
+            get: header =>
+                header === "Origin" ? "https://www.mustmake.site" : null
+        },
+        responseStub(),
+        () => {
+            nextCalled = true;
+        }
+    );
 
     assert.equal(nextCalled, true);
 });
@@ -321,12 +340,17 @@ test("unsafe requests accept the www frontend alias", () => {
 test("unsafe requests continue accepting the legacy Vercel frontend origin", () => {
     let nextCalled = false;
 
-    csrfOrigin({
-        method: "POST",
-        get: header => header === "Origin" ? "https://mustmake.vercel.app" : null
-    }, responseStub(), () => {
-        nextCalled = true;
-    });
+    csrfOrigin(
+        {
+            method: "POST",
+            get: header =>
+                header === "Origin" ? "https://mustmake.vercel.app" : null
+        },
+        responseStub(),
+        () => {
+            nextCalled = true;
+        }
+    );
 
     assert.equal(nextCalled, true);
 });
@@ -334,12 +358,16 @@ test("unsafe requests continue accepting the legacy Vercel frontend origin", () 
 test("safe requests do not require a frontend origin", () => {
     let nextCalled = false;
 
-    csrfOrigin({
-        method: "GET",
-        get: () => null
-    }, responseStub(), () => {
-        nextCalled = true;
-    });
+    csrfOrigin(
+        {
+            method: "GET",
+            get: () => null
+        },
+        responseStub(),
+        () => {
+            nextCalled = true;
+        }
+    );
 
     assert.equal(nextCalled, true);
 });

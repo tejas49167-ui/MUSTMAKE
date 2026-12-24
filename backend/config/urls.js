@@ -1,4 +1,5 @@
-const backend_url = process.env.BACKEND_URL || "https://mustmakebackend.vercel.app";
+const backend_url =
+    process.env.BACKEND_URL || "https://mustmakebackend.vercel.app";
 const frontend_url = process.env.FRONTEND_URL || "https://mustmake.site";
 const frontend_origins = [
     frontend_url,
@@ -18,13 +19,15 @@ function getFrontendRedirect(path) {
         throw new Error("FRONTEND_URL must be a valid absolute URL.");
     }
 
-    const allowedOrigins = new Set(frontend_origins.map(origin => {
-        try {
-            return new URL(origin).origin;
-        } catch {
-            return null;
-        }
-    }));
+    const allowedOrigins = new Set(
+        frontend_origins.map(origin => {
+            try {
+                return new URL(origin).origin;
+            } catch {
+                return null;
+            }
+        })
+    );
 
     if (
         !["http:", "https:"].includes(frontend.protocol) ||

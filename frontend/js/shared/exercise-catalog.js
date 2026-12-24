@@ -5,7 +5,10 @@
     let catalogRequest;
 
     function readCachedCatalog() {
-        const catalog = window.MUSTMAKE.sessionCache.read(CACHE_KEY, "exercise catalog");
+        const catalog = window.MUSTMAKE.sessionCache.read(
+            CACHE_KEY,
+            "exercise catalog"
+        );
         return Array.isArray(catalog) ? catalog : null;
     }
 
@@ -20,7 +23,9 @@
                 { cache: "no-cache" }
             );
             if (!response.ok) {
-                throw new Error(`Exercise catalog returned ${response.status}.`);
+                throw new Error(
+                    `Exercise catalog returned ${response.status}.`
+                );
             }
 
             const catalog = await response.json();
@@ -28,7 +33,11 @@
                 throw new Error("Exercise catalog returned invalid data.");
             }
 
-            window.MUSTMAKE.sessionCache.write(CACHE_KEY, catalog, "exercise catalog");
+            window.MUSTMAKE.sessionCache.write(
+                CACHE_KEY,
+                catalog,
+                "exercise catalog"
+            );
             return catalog;
         })().finally(() => {
             catalogRequest = null;

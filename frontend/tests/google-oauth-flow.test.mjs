@@ -63,7 +63,14 @@ function runCallback(fetch) {
     });
 
     vm.runInContext(callbackSource, context);
-    return { window, document, sessionStorage, redirects, savedUsers, toastUpdates };
+    return {
+        window,
+        document,
+        sessionStorage,
+        redirects,
+        savedUsers,
+        toastUpdates
+    };
 }
 
 function response(status, payload) {
@@ -86,7 +93,10 @@ test("Google callback verifies the cookie session before redirecting directly to
 
     assert.equal(flow.window.MUSTMAKE.authState, "pending");
     assert.equal(flow.document.documentElement.dataset.authState, "pending");
-    assert.equal(flow.sessionStorage.getItem("mustmake_google_auth_pending"), "true");
+    assert.equal(
+        flow.sessionStorage.getItem("mustmake_google_auth_pending"),
+        "true"
+    );
     assert.deepEqual(flow.redirects, []);
     assert.equal(request.url, "/api/auth/session");
     assert.equal(request.options.credentials, "include");
@@ -99,34 +109,50 @@ test("Google callback verifies the cookie session before redirecting directly to
     assert.deepEqual(flow.savedUsers, [user]);
     assert.deepEqual(flow.redirects, ["/today"]);
     assert.equal(flow.window.MUSTMAKE.authState, "authenticated");
-    assert.equal(flow.sessionStorage.getItem("mustmake_google_auth_pending"), null);
+    assert.equal(
+        flow.sessionStorage.getItem("mustmake_google_auth_pending"),
+        null
+    );
 });
 
 test("Google callback returns to login only after the backend confirms no session", async () => {
-    const flow = runCallback(async () => response(401, {
-        message: "Authentication required."
-    }));
+    const flow = runCallback(async () =>
+        response(401, {
+            message: "Authentication required."
+        })
+    );
 
     await new Promise(resolve => setImmediate(resolve));
 
     assert.deepEqual(flow.savedUsers, []);
     assert.deepEqual(flow.redirects, ["/login?googleAuth=failed"]);
     assert.equal(flow.window.MUSTMAKE.authState, "unauthenticated");
-    assert.equal(flow.sessionStorage.getItem("mustmake_google_auth_pending"), null);
+    assert.equal(
+        flow.sessionStorage.getItem("mustmake_google_auth_pending"),
+        null
+    );
 });
 
 test("Google callback keeps its pending screen after a temporary verification error", async () => {
-    const flow = runCallback(async () => response(503, {
-        message: "Session service unavailable."
-    }));
+    const flow = runCallback(async () =>
+        response(503, {
+            message: "Session service unavailable."
+        })
+    );
 
     await new Promise(resolve => setImmediate(resolve));
 
     assert.deepEqual(flow.savedUsers, []);
     assert.deepEqual(flow.redirects, []);
     assert.equal(flow.window.MUSTMAKE.authState, "pending");
-    assert.equal(flow.sessionStorage.getItem("mustmake_google_auth_pending"), "true");
-    assert.equal(flow.toastUpdates[0][0], "Could not verify Google sign-in. Please try again.");
+    assert.equal(
+        flow.sessionStorage.getItem("mustmake_google_auth_pending"),
+        "true"
+    );
+    assert.equal(
+        flow.toastUpdates[0][0],
+        "Could not verify Google sign-in. Please try again."
+    );
 });
 
 test("Google OAuth starts in the current tab and route guards preserve pending verification", () => {
@@ -138,10 +164,17 @@ test("Google OAuth starts in the current tab and route guards preserve pending v
     };
     vm.runInNewContext(authMechanicsSource, { window, console });
 
-    window.authMechanics.navigateToGoogleAuth("https://mustmakebackend.vercel.app/api/auth/google");
+    window.authMechanics.navigateToGoogleAuth(
+        "https://mustmakebackend.vercel.app/api/auth/google"
+    );
 
-    assert.equal(sessionStorage.getItem("mustmake_google_auth_pending"), "true");
-    assert.deepEqual(redirects, ["https://mustmakebackend.vercel.app/api/auth/google"]);
+    assert.equal(
+        sessionStorage.getItem("mustmake_google_auth_pending"),
+        "true"
+    );
+    assert.deepEqual(redirects, [
+        "https://mustmakebackend.vercel.app/api/auth/google"
+    ]);
 
     const guardWindow = { location: { replace: path => redirects.push(path) } };
     vm.runInNewContext(requireAuthSource, {
@@ -156,7 +189,9 @@ test("Google OAuth starts in the current tab and route guards preserve pending v
         "/google-callback"
     ]);
 
-    const publicGuardWindow = { location: { replace: path => redirects.push(path) } };
+    const publicGuardWindow = {
+        location: { replace: path => redirects.push(path) }
+    };
     vm.runInNewContext(redirectAuthenticatedSource, {
         window: publicGuardWindow,
         localStorage: makeStorage(),

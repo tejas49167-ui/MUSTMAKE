@@ -23,7 +23,7 @@ if (googleSignupLink) {
 }
 
 if (loginLink) {
-    loginLink.addEventListener("click", (event) => {
+    loginLink.addEventListener("click", event => {
         if (!window.authMechanics.isUnmodifiedPrimaryClick(event)) return;
 
         event.preventDefault();
@@ -32,7 +32,11 @@ if (loginLink) {
 }
 
 function postAuth(path, payload) {
-    return window.authMechanics.postAuth(path, payload, "Could not complete signup.");
+    return window.authMechanics.postAuth(
+        path,
+        payload,
+        "Could not complete signup."
+    );
 }
 
 function saveSession(data) {
@@ -90,12 +94,14 @@ function setSignupMessage(message, isError = false) {
     const type = isError
         ? "error"
         : /^(sending|verifying)/i.test(message)
-            ? "loading"
-            : /sent|verified|success/i.test(message)
-                ? "success"
-                : "info";
+          ? "loading"
+          : /sent|verified|success/i.test(message)
+            ? "success"
+            : "info";
 
-    signupToast = window.MUSTMAKE.updateOrShowToast(signupToast, message, { type });
+    signupToast = window.MUSTMAKE.updateOrShowToast(signupToast, message, {
+        type
+    });
 }
 
 function returnToSignup(message, isError = true) {
@@ -120,14 +126,19 @@ if (signupForm && signupOtpForm) {
             savedEmail,
             Number(sessionStorage.getItem(SIGNUP_SENT_AT_KEY)) || 0
         );
-        setSignupMessage("Enter the code from your email to finish creating your account.");
+        setSignupMessage(
+            "Enter the code from your email to finish creating your account."
+        );
     }
 
-    signupForm.addEventListener("submit", async (event) => {
+    signupForm.addEventListener("submit", async event => {
         event.preventDefault();
 
         const username = document.getElementById("username").value.trim();
-        const email = document.getElementById("email").value.trim().toLowerCase();
+        const email = document
+            .getElementById("email")
+            .value.trim()
+            .toLowerCase();
         const password = document.getElementById("password").value;
         const submitButton = signupForm.querySelector('button[type="submit"]');
 
@@ -142,8 +153,15 @@ if (signupForm && signupOtpForm) {
                 purpose: "signup"
             });
 
-            setSignupStep(email, result.sentAt || Date.now(), result.challengeToken);
-            setSignupMessage(result.message || "Verification code sent. Check your inbox and spam folder.");
+            setSignupStep(
+                email,
+                result.sentAt || Date.now(),
+                result.challengeToken
+            );
+            setSignupMessage(
+                result.message ||
+                    "Verification code sent. Check your inbox and spam folder."
+            );
         } catch (error) {
             if (/already exists/i.test(error.message || "")) {
                 returnToSignup("User already exists. Please log in.", true);
@@ -155,27 +173,38 @@ if (signupForm && signupOtpForm) {
                 error.message.includes("wait 60 seconds") &&
                 savedEmail === email
             ) {
-                setSignupStep(email, Number(sessionStorage.getItem(SIGNUP_SENT_AT_KEY)) || Date.now());
+                setSignupStep(
+                    email,
+                    Number(sessionStorage.getItem(SIGNUP_SENT_AT_KEY)) ||
+                        Date.now()
+                );
             }
 
             console.error(error);
-            setSignupMessage(error instanceof TypeError
-                ? "Cannot reach the backend. Please try again shortly."
-                : error.message || "Could not send a verification code.", true);
+            setSignupMessage(
+                error instanceof TypeError
+                    ? "Cannot reach the backend. Please try again shortly."
+                    : error.message || "Could not send a verification code.",
+                true
+            );
         } finally {
             submitButton.disabled = false;
         }
     });
 
-    signupOtpForm.addEventListener("submit", async (event) => {
+    signupOtpForm.addEventListener("submit", async event => {
         event.preventDefault();
 
         const email = sessionStorage.getItem(SIGNUP_EMAIL_KEY);
         const otp = document.getElementById("signupOtp").value.trim();
-        const submitButton = signupOtpForm.querySelector('button[type="submit"]');
+        const submitButton = signupOtpForm.querySelector(
+            'button[type="submit"]'
+        );
 
         if (!email) {
-            return returnToSignup("Signup session expired. Please enter your details again.");
+            return returnToSignup(
+                "Signup session expired. Please enter your details again."
+            );
         }
 
         setSignupMessage("Verifying code...");
@@ -196,12 +225,20 @@ if (signupForm && signupOtpForm) {
             }
         } catch (error) {
             console.error(error);
-            const message = error instanceof TypeError
-                ? "Cannot reach the backend. Please try again shortly."
-                : error.message || "Could not verify your code.";
+            const message =
+                error instanceof TypeError
+                    ? "Cannot reach the backend. Please try again shortly."
+                    : error.message || "Could not verify your code.";
 
-            if (/expired|restart signup|start signup again|signup details|too many incorrect attempts/i.test(message)) {
-                returnToSignup(`${message} Please enter your details again.`, true);
+            if (
+                /expired|restart signup|start signup again|signup details|too many incorrect attempts/i.test(
+                    message
+                )
+            ) {
+                returnToSignup(
+                    `${message} Please enter your details again.`,
+                    true
+                );
             } else {
                 setSignupMessage(message, true);
             }
@@ -213,35 +250,52 @@ if (signupForm && signupOtpForm) {
     signupResend.addEventListener("click", async () => {
         const email = sessionStorage.getItem(SIGNUP_EMAIL_KEY);
         if (!email) {
-            return returnToSignup("Signup session expired. Please enter your details again.");
+            return returnToSignup(
+                "Signup session expired. Please enter your details again."
+            );
         }
 
         signupResend.disabled = true;
         setSignupMessage("Sending another verification code...");
 
         try {
-            const result = await postAuth("/api/auth/send-otp", { email, purpose: "signup" });
+            const result = await postAuth("/api/auth/send-otp", {
+                email,
+                purpose: "signup"
+            });
             if (result.challengeToken) {
-                sessionStorage.setItem(SIGNUP_CHALLENGE_KEY, result.challengeToken);
+                sessionStorage.setItem(
+                    SIGNUP_CHALLENGE_KEY,
+                    result.challengeToken
+                );
             }
             sessionStorage.setItem(SIGNUP_SENT_AT_KEY, String(Date.now()));
             updateResendCooldown();
             setSignupMessage("A new verification code was sent.");
         } catch (error) {
             console.error(error);
-            setSignupMessage(error instanceof TypeError
-                ? "Cannot reach the backend. Please try again shortly."
-                : error.message || "Could not resend the verification code.", true);
+            setSignupMessage(
+                error instanceof TypeError
+                    ? "Cannot reach the backend. Please try again shortly."
+                    : error.message ||
+                          "Could not resend the verification code.",
+                true
+            );
 
             if (/signup details expired/i.test(error.message)) {
-                returnToSignup("Signup details expired. Please enter them again.", true);
+                returnToSignup(
+                    "Signup details expired. Please enter them again.",
+                    true
+                );
             } else {
                 updateResendCooldown();
             }
         }
     });
 
-    document.getElementById("editSignupDetails").addEventListener("click", () => {
-        returnToSignup("", false);
-    });
+    document
+        .getElementById("editSignupDetails")
+        .addEventListener("click", () => {
+            returnToSignup("", false);
+        });
 }

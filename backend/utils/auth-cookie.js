@@ -15,7 +15,11 @@ function getCookieOptions(maxAge) {
 }
 
 function setSessionCookie(res, token) {
-    res.cookie(SESSION_COOKIE_NAME, token, getCookieOptions(SESSION_MAX_AGE_MS));
+    res.cookie(
+        SESSION_COOKIE_NAME,
+        token,
+        getCookieOptions(SESSION_MAX_AGE_MS)
+    );
 }
 
 function clearSessionCookie(res) {
@@ -42,10 +46,7 @@ function getFrontendOrigins() {
         .map(origin => origin.trim())
         .filter(Boolean);
 
-    return new Set([
-        ...frontend_origins,
-        ...configuredOrigins
-    ]);
+    return new Set([...frontend_origins, ...configuredOrigins]);
 }
 
 module.exports = {

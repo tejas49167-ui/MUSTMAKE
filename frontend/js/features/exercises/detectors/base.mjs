@@ -23,7 +23,7 @@ export const DETECTION_MODE_CONFIG = Object.freeze({
 });
 
 export const EXERCISE_LANDMARK_REQUIREMENTS = Object.freeze({
-    "squats": Object.freeze({
+    squats: Object.freeze({
         side: Object.freeze([
             Object.freeze([23, 25, 27]),
             Object.freeze([24, 26, 28])
@@ -34,14 +34,14 @@ export const EXERCISE_LANDMARK_REQUIREMENTS = Object.freeze({
             Object.freeze([11, 13, 15]),
             Object.freeze([12, 14, 16])
         ]),
-        front: Object.freeze([Object.freeze([11, 13, 15, 12, 14, 16])]),
+        front: Object.freeze([Object.freeze([11, 13, 15, 12, 14, 16])])
     }),
     "pull-ups": Object.freeze({
         side: Object.freeze([
             Object.freeze([11, 13, 15]),
             Object.freeze([12, 14, 16])
         ]),
-        front: Object.freeze([Object.freeze([11, 13, 15, 12, 14, 16])]),
+        front: Object.freeze([Object.freeze([11, 13, 15, 12, 14, 16])])
     }),
     "biceps-curls": Object.freeze({
         side: Object.freeze([
@@ -73,17 +73,20 @@ export const EXERCISE_LANDMARK_REQUIREMENTS = Object.freeze({
     "skipping-rope": Object.freeze({
         any: Object.freeze([Object.freeze([11, 12, 23, 24, 25, 26, 27, 28])])
     }),
-    "plank": Object.freeze({
+    plank: Object.freeze({
         side: Object.freeze([
             Object.freeze([11, 13, 15, 23, 27]),
             Object.freeze([12, 14, 16, 24, 28])
         ]),
-        front: Object.freeze([Object.freeze([11, 13, 15, 23, 27, 12, 14, 16, 24, 28])])
+        front: Object.freeze([
+            Object.freeze([11, 13, 15, 23, 27, 12, 14, 16, 24, 28])
+        ])
     })
 });
 
 export function detectionThresholds(thresholds, mode, startKey = null) {
-    const config = DETECTION_MODE_CONFIG[mode] || DETECTION_MODE_CONFIG.forgiving;
+    const config =
+        DETECTION_MODE_CONFIG[mode] || DETECTION_MODE_CONFIG.forgiving;
     const result = {
         ...thresholds,
         mode: DETECTION_MODE_CONFIG[mode] ? mode : DEFAULT_DETECTION_MODE,
@@ -105,21 +108,47 @@ export function detectionThresholds(thresholds, mode, startKey = null) {
 
     const direction = result.mode === "strict" ? 1 : -1;
 
-    adjustThresholdPair(result, thresholds, "armsUpMin", "armsDownMax", config, direction);
-    adjustThresholdPair(result, thresholds, "feetOpenMin", "feetClosedMax", config, direction);
+    adjustThresholdPair(
+        result,
+        thresholds,
+        "armsUpMin",
+        "armsDownMax",
+        config,
+        direction
+    );
+    adjustThresholdPair(
+        result,
+        thresholds,
+        "feetOpenMin",
+        "feetClosedMax",
+        config,
+        direction
+    );
     adjustPlankThresholds(result, thresholds, config, direction);
     adjustStartAndBottom(result, thresholds, startKey, config, direction);
 
     return result;
 }
 
-function adjustThresholdPair(result, thresholds, upperKey, lowerKey, config, direction) {
-    if (!Number.isFinite(thresholds[upperKey]) || !Number.isFinite(thresholds[lowerKey])) {
+function adjustThresholdPair(
+    result,
+    thresholds,
+    upperKey,
+    lowerKey,
+    config,
+    direction
+) {
+    if (
+        !Number.isFinite(thresholds[upperKey]) ||
+        !Number.isFinite(thresholds[lowerKey])
+    ) {
         return;
     }
 
-    const adjustment = Math.abs(thresholds[upperKey] - thresholds[lowerKey]) *
-        config.rangeFraction * direction;
+    const adjustment =
+        Math.abs(thresholds[upperKey] - thresholds[lowerKey]) *
+        config.rangeFraction *
+        direction;
     result[upperKey] += adjustment;
     result[lowerKey] -= adjustment;
 }
@@ -135,20 +164,27 @@ function adjustPlankThresholds(result, thresholds, config, direction) {
     const modeDirection = result.mode === "strict" ? -1 : 1;
     result.maxBodyLineAngle *= 1 + config.rangeFraction * modeDirection;
     result.minFrontalBodyLineAngle +=
-        (90 - thresholds.minFrontalBodyLineAngle) * config.rangeFraction * direction;
+        (90 - thresholds.minFrontalBodyLineAngle) *
+        config.rangeFraction *
+        direction;
     result.maxHipDeviation *= config.movementScale;
     result.minSupportArmAngle *= config.movementScale;
 }
 
 function adjustStartAndBottom(result, thresholds, startKey, config, direction) {
-    if (!startKey || !Number.isFinite(thresholds[startKey]) ||
-        !Number.isFinite(thresholds.bottom)) {
+    if (
+        !startKey ||
+        !Number.isFinite(thresholds[startKey]) ||
+        !Number.isFinite(thresholds.bottom)
+    ) {
         return;
     }
 
     const startDirection = Math.sign(thresholds[startKey] - thresholds.bottom);
-    const adjustment = Math.abs(thresholds[startKey] - thresholds.bottom) *
-        config.rangeFraction * direction;
+    const adjustment =
+        Math.abs(thresholds[startKey] - thresholds.bottom) *
+        config.rangeFraction *
+        direction;
     result[startKey] = thresholds[startKey] + startDirection * adjustment;
     result.bottom = thresholds.bottom - startDirection * adjustment;
 }
@@ -268,7 +304,11 @@ export const EXERCISE_THRESHOLDS = Object.freeze({
 });
 
 export class RepDetector {
-    constructor(thresholds, initialLabel = "Get set.", lostTrackingLabel = "Can't see u.") {
+    constructor(
+        thresholds,
+        initialLabel = "Get set.",
+        lostTrackingLabel = "Can't see u."
+    ) {
         this.thresholds = thresholds;
         this.initialLabel = initialLabel;
         this.lostTrackingLabel = lostTrackingLabel;
@@ -291,7 +331,8 @@ export class RepDetector {
     }
 
     loseTracking(now = null) {
-        const graceMs = this.thresholds?.maxLostFramesGraceMs ?? DEFAULT_LOST_GRACE_MS;
+        const graceMs =
+            this.thresholds?.maxLostFramesGraceMs ?? DEFAULT_LOST_GRACE_MS;
         if (
             now != null &&
             this.lastSeenAt != null &&
@@ -308,7 +349,8 @@ export class RepDetector {
     }
 
     resumeTracking(now) {
-        const graceMs = this.thresholds?.maxLostFramesGraceMs ?? DEFAULT_LOST_GRACE_MS;
+        const graceMs =
+            this.thresholds?.maxLostFramesGraceMs ?? DEFAULT_LOST_GRACE_MS;
         if (this.lastSeenAt != null && now - this.lastSeenAt > graceMs) {
             this.resetMovement();
         }
@@ -316,7 +358,8 @@ export class RepDetector {
     }
 
     completeRep(now) {
-        const minInterval = this.thresholds?.minRepIntervalMs ?? DEFAULT_MIN_REP_INTERVAL_MS;
+        const minInterval =
+            this.thresholds?.minRepIntervalMs ?? DEFAULT_MIN_REP_INTERVAL_MS;
         if (now - this.lastRepAt < minInterval) {
             return false;
         }
@@ -356,4 +399,3 @@ export class RepDetector {
         };
     }
 }
-

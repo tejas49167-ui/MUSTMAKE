@@ -45,28 +45,27 @@ export function mountAiMonitor(
     const minWeight = weightField?.min ?? 0;
     const maxWeight = weightField?.max ?? 60;
     const weightStep = weightField?.step ?? 0.5;
-    const maxPlankDuration = exercise.fields?.find(field => field.name === "duration")?.max ??
+    const maxPlankDuration =
+        exercise.fields?.find(field => field.name === "duration")?.max ??
         MAX_PLANK_DURATION_SECONDS;
     const maxReviewedValue = getMaxReviewedValue(exercise);
-    const maxLiveCount = !isPlank && Number.isFinite(getReviewedField(exercise)?.max)
-        ? Math.min(MAX_REPETITIONS, getReviewedField(exercise).max)
-        : MAX_REPETITIONS;
+    const maxLiveCount =
+        !isPlank && Number.isFinite(getReviewedField(exercise)?.max)
+            ? Math.min(MAX_REPETITIONS, getReviewedField(exercise).max)
+            : MAX_REPETITIONS;
 
     const elements = getMonitorElements(root);
     const detector = createExerciseDetector(exercise.slug, {
         mode: getStrictAiPreference() ? "strict" : "forgiving",
         frontView: getFrontViewPreference()
     });
-    const {
-        setFeedback,
-        setExerciseFeedback,
-        updateClock
-    } = createMonitorFeedback({
-        feedback: elements.feedback,
-        timeOutput: elements.timeOutput,
-        detector,
-        isPlank
-    });
+    const { setFeedback, setExerciseFeedback, updateClock } =
+        createMonitorFeedback({
+            feedback: elements.feedback,
+            timeOutput: elements.timeOutput,
+            detector,
+            isPlank
+        });
     const listeners = new AbortController();
     const audioCues = createAudioCues();
     const sessionState = createMonitorSessionState({
@@ -227,7 +226,9 @@ export function mountAiMonitor(
         clearBackgroundPause: sessionState.clearBackgroundPause,
         onStarted: () => {
             detector.reset(
-                isPlank ? sessionState.getElapsedMs() : sessionState.getRawCount()
+                isPlank
+                    ? sessionState.getElapsedMs()
+                    : sessionState.getRawCount()
             );
             sessionState.markSessionStarted();
             ui.setStatus("running", "Monitoring");
@@ -296,21 +297,23 @@ export function mountAiMonitor(
 
     renderer.resize();
 
-    sessionState.applyRestoredSession(restoreMonitorSession({
-        exercise,
-        snapshot,
-        pendingWorkout,
-        detector,
-        review,
-        elements: {
-            countOutput: elements.countOutput,
-            timeOutput: elements.timeOutput,
-            weightInput: elements.weightInput
-        },
-        onStatus: ui.setStatus,
-        setFeedback,
-        onSessionStateChange
-    }));
+    sessionState.applyRestoredSession(
+        restoreMonitorSession({
+            exercise,
+            snapshot,
+            pendingWorkout,
+            detector,
+            review,
+            elements: {
+                countOutput: elements.countOutput,
+                timeOutput: elements.timeOutput,
+                weightInput: elements.weightInput
+            },
+            onStatus: ui.setStatus,
+            setFeedback,
+            onSessionStateChange
+        })
+    );
 
     if (!snapshot?.finished && !pendingWorkout) {
         void cameraPose.startMonitoring();

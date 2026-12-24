@@ -6,7 +6,9 @@ const {
     parseAddWorkout,
     parseUpdateWorkout
 } = require("../schemas/workout.schemas");
-const { getWorkoutHistoryPage } = require("../services/workout-history.service");
+const {
+    getWorkoutHistoryPage
+} = require("../services/workout-history.service");
 const {
     getWorkoutStreak,
     recordWorkoutStreak,
@@ -37,7 +39,9 @@ const addWorkout = async (req, res) => {
     } catch (error) {
         if (error?.name === "ValidationError") {
             const firstMessage = Object.values(error.errors || {})[0]?.message;
-            return res.status(400).json({ message: firstMessage || "Invalid workout data." });
+            return res
+                .status(400)
+                .json({ message: firstMessage || "Invalid workout data." });
         }
         logFailure("Save workout failed.", error);
         return res.status(500).json({ message: "Could not save workout." });
@@ -61,7 +65,9 @@ const getDashboard = async (req, res) => {
         return res.json({ workouts, streak });
     } catch (error) {
         logFailure("Load dashboard failed.", error);
-        return res.status(500).json({ message: "Could not load dashboard data." });
+        return res
+            .status(500)
+            .json({ message: "Could not load dashboard data." });
     }
 };
 
@@ -100,7 +106,9 @@ const getWorkoutHistory = async (req, res) => {
             includeId: true
         });
         if (page.invalidCursor) {
-            return res.status(400).json({ message: "Invalid workout history cursor." });
+            return res
+                .status(400)
+                .json({ message: "Invalid workout history cursor." });
         }
 
         return res.json({
@@ -124,9 +132,10 @@ async function findOwnedTodayWorkout(req, res, actionVerb) {
         _id: req.params.id,
         user: req.userId
     });
-    const existingWorkout = typeof existingQuery?.lean === "function"
-        ? await existingQuery.lean()
-        : await existingQuery;
+    const existingWorkout =
+        typeof existingQuery?.lean === "function"
+            ? await existingQuery.lean()
+            : await existingQuery;
 
     if (!existingWorkout) {
         res.status(404).json({ message: "Workout not found." });
@@ -178,9 +187,10 @@ const updateWorkout = async (req, res) => {
                 runValidators: true
             }
         );
-        const workout = typeof updateQuery?.lean === "function"
-            ? await updateQuery.lean()
-            : await updateQuery;
+        const workout =
+            typeof updateQuery?.lean === "function"
+                ? await updateQuery.lean()
+                : await updateQuery;
 
         if (!workout) {
             return res.status(404).json({ message: "Workout not found." });
@@ -192,7 +202,9 @@ const updateWorkout = async (req, res) => {
     } catch (error) {
         if (error?.name === "ValidationError") {
             const firstMessage = Object.values(error.errors || {})[0]?.message;
-            return res.status(400).json({ message: firstMessage || "Invalid workout data." });
+            return res
+                .status(400)
+                .json({ message: firstMessage || "Invalid workout data." });
         }
         logFailure("Update workout failed.", error);
         return res.status(500).json({ message: "Could not update workout." });

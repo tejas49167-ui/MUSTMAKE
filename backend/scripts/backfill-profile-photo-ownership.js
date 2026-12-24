@@ -6,7 +6,9 @@ const User = require("../models/User");
 const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
 const cloudinary = require("../config/cloudinary");
 const connectDB = require("../config/database");
-const { getUserProfilePhotoPublicId } = require("../services/profile-photo-cleanup.service");
+const {
+    getUserProfilePhotoPublicId
+} = require("../services/profile-photo-cleanup.service");
 
 function extractProfilePublicId(url) {
     if (typeof url !== "string") return null;
@@ -52,7 +54,9 @@ async function recordOwnership(userId, publicId) {
     const existing = await ProfilePhotoAsset.findOne({ publicId });
     if (existing) {
         if (String(existing.userId) !== String(userId)) {
-            throw new Error(`Public ID ${publicId} is already assigned to another user.`);
+            throw new Error(
+                `Public ID ${publicId} is already assigned to another user.`
+            );
         }
         return false;
     }
@@ -64,7 +68,9 @@ async function recordOwnership(userId, publicId) {
         if (error?.code !== 11000) throw error;
         const owner = await ProfilePhotoAsset.findOne({ publicId });
         if (owner && String(owner.userId) === String(userId)) return false;
-        throw new Error(`Public ID ${publicId} is already assigned to another user.`);
+        throw new Error(
+            `Public ID ${publicId} is already assigned to another user.`
+        );
     }
 }
 
@@ -75,13 +81,16 @@ async function main() {
             mappingPath = process.argv[index + 1];
             index += 1;
         } else {
-            throw new Error("Usage: node scripts/backfill-profile-photo-ownership.js [--mapping verified-mapping.json]");
+            throw new Error(
+                "Usage: node scripts/backfill-profile-photo-ownership.js [--mapping verified-mapping.json]"
+            );
         }
     }
 
     await connectDB();
-    const users = await User.find({ profilePicture: { $type: "string" } })
-        .select("_id profilePicture");
+    const users = await User.find({
+        profilePicture: { $type: "string" }
+    }).select("_id profilePicture");
     let created = 0;
     let skipped = 0;
 
@@ -95,7 +104,9 @@ async function main() {
     if (mappingPath) {
         const mappings = JSON.parse(await fs.readFile(mappingPath, "utf8"));
         if (!Array.isArray(mappings)) {
-            throw new Error("The verified mapping file must contain a JSON array.");
+            throw new Error(
+                "The verified mapping file must contain a JSON array."
+            );
         }
         for (const mapping of mappings) {
             if (
@@ -103,26 +114,42 @@ async function main() {
                 typeof mapping.userId !== "string" ||
                 typeof mapping.publicId !== "string"
             ) {
-                throw new Error("Each verified mapping must contain string userId and publicId fields.");
+                throw new Error(
+                    "Each verified mapping must contain string userId and publicId fields."
+                );
             }
-            const user = await User.findById(mapping.userId).select("_id profilePicture");
-            if (!user || extractProfilePublicId(user.profilePicture) !== mapping.publicId) {
-                throw new Error(`Verified mapping for user ${mapping.userId} does not match the stored profile photo.`);
+            const user = await User.findById(mapping.userId).select(
+                "_id profilePicture"
+            );
+            if (
+                !user ||
+                extractProfilePublicId(user.profilePicture) !== mapping.publicId
+            ) {
+                throw new Error(
+                    `Verified mapping for user ${mapping.userId} does not match the stored profile photo.`
+                );
             }
             if (await recordOwnership(user._id, mapping.publicId)) created += 1;
             else skipped += 1;
         }
     }
 
-    console.log(`Profile photo ownership backfill complete: ${created} created, ${skipped} already recorded.`);
+    console.log(
+        `Profile photo ownership backfill complete: ${created} created, ${skipped} already recorded.`
+    );
     if (!mappingPath) {
-        console.log("Legacy random public IDs were left unchanged. Add only operator-verified userId/publicId pairs with --mapping.");
+        console.log(
+            "Legacy random public IDs were left unchanged. Add only operator-verified userId/publicId pairs with --mapping."
+        );
     }
 }
 
 main()
     .catch(error => {
-        console.error("Profile photo ownership backfill failed:", error.message);
+        console.error(
+            "Profile photo ownership backfill failed:",
+            error.message
+        );
         process.exitCode = 1;
     })
     .finally(async () => {

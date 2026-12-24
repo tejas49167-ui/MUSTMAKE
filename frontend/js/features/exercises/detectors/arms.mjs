@@ -1,5 +1,20 @@
-import { RepDetector, EXERCISE_THRESHOLDS, EXERCISE_LANDMARK_REQUIREMENTS, detectionThresholds, getDetectionMode, visibleRequirement } from "./base.mjs";
-import { LANDMARKS, MIN_SEGMENT_LENGTH, angleAt, armLengths, average, distance2d, smoothedAngle } from "./geometry.mjs";
+import {
+    RepDetector,
+    EXERCISE_THRESHOLDS,
+    EXERCISE_LANDMARK_REQUIREMENTS,
+    detectionThresholds,
+    getDetectionMode,
+    visibleRequirement
+} from "./base.mjs";
+import {
+    LANDMARKS,
+    MIN_SEGMENT_LENGTH,
+    angleAt,
+    armLengths,
+    average,
+    distance2d,
+    smoothedAngle
+} from "./geometry.mjs";
 
 class AngleCycleDetector extends RepDetector {
     constructor(thresholds, lostTrackingLabel) {
@@ -14,13 +29,22 @@ class AngleCycleDetector extends RepDetector {
 
         this.resumeTracking(now);
         const t = this.thresholds;
-        const filtered = this.filteredAngle = smoothedAngle(this.filteredAngle, angle);
+        const filtered = (this.filteredAngle = smoothedAngle(
+            this.filteredAngle,
+            angle
+        ));
         const descending = t.start > t.bottom;
 
         const atStart = descending ? filtered >= t.start : filtered <= t.start;
-        const atActive = descending ? filtered <= t.active : filtered >= t.active;
-        const atBottom = descending ? filtered <= t.bottom : filtered >= t.bottom;
-        const atReturn = descending ? filtered >= t.return : filtered <= t.return;
+        const atActive = descending
+            ? filtered <= t.active
+            : filtered >= t.active;
+        const atBottom = descending
+            ? filtered <= t.bottom
+            : filtered >= t.bottom;
+        const atReturn = descending
+            ? filtered >= t.return
+            : filtered <= t.return;
 
         if (this.state === "unknown") {
             this.feedback = "Get set.";
@@ -67,10 +91,10 @@ export function armCycleAngles(landmarks, slug, thresholds) {
         const shoulder = landmarks?.[side.shoulder];
         const elbow = landmarks?.[side.elbow];
         const wrist = landmarks?.[side.wrist];
-        const required = EXERCISE_LANDMARK_REQUIREMENTS[slug].side[
-            name === "left" ? 0 : 1
-        ];
-        if (!visibleRequirement(landmarks, [required], thresholds.visibility)) continue;
+        const required =
+            EXERCISE_LANDMARK_REQUIREMENTS[slug].side[name === "left" ? 0 : 1];
+        if (!visibleRequirement(landmarks, [required], thresholds.visibility))
+            continue;
         const angle = angleAt(shoulder, elbow, wrist);
         if (angle == null) continue;
         if (distance2d(shoulder, elbow) < 0.02) continue;
@@ -85,10 +109,10 @@ export function shoulderRaiseAngles(landmarks, slug, thresholds) {
         const shoulder = landmarks?.[side.shoulder];
         const elbow = landmarks?.[side.elbow];
         const hip = landmarks?.[side.hip];
-        const required = EXERCISE_LANDMARK_REQUIREMENTS[slug].side[
-            name === "left" ? 0 : 1
-        ];
-        if (!visibleRequirement(landmarks, [required], thresholds.visibility)) continue;
+        const required =
+            EXERCISE_LANDMARK_REQUIREMENTS[slug].side[name === "left" ? 0 : 1];
+        if (!visibleRequirement(landmarks, [required], thresholds.visibility))
+            continue;
         const angle = angleAt(hip, shoulder, elbow);
         if (angle != null) values.push({ side: name, angle });
     }
@@ -98,14 +122,18 @@ export function shoulderRaiseAngles(landmarks, slug, thresholds) {
 export class ExerciseArmDetector extends AngleCycleDetector {
     constructor(slug, options = {}) {
         const baseConfig = EXERCISE_THRESHOLDS[slug];
-        if (!baseConfig) throw new Error(`No arm detector configuration exists for ${slug}.`);
+        if (!baseConfig)
+            throw new Error(
+                `No arm detector configuration exists for ${slug}.`
+            );
         const mode = getDetectionMode(options);
         const config = detectionThresholds(baseConfig, mode, "start");
-        const lostTrackingLabel = slug === "pull-ups"
-            ? "Can't see hands/hips."
-            : slug === "lateral-raises"
-                ? "Can't see arms."
-                : "Can't see hands.";
+        const lostTrackingLabel =
+            slug === "pull-ups"
+                ? "Can't see hands/hips."
+                : slug === "lateral-raises"
+                  ? "Can't see arms."
+                  : "Can't see hands.";
 
         super(config, lostTrackingLabel);
         this.slug = slug;
@@ -132,9 +160,10 @@ export class ExerciseArmDetector extends AngleCycleDetector {
     }
 
     update(landmarks, now = performance.now()) {
-        const angles = this.thresholds.name === "lateral raise"
-            ? shoulderRaiseAngles(landmarks, this.slug, this.thresholds)
-            : armCycleAngles(landmarks, this.slug, this.thresholds);
+        const angles =
+            this.thresholds.name === "lateral raise"
+                ? shoulderRaiseAngles(landmarks, this.slug, this.thresholds)
+                : armCycleAngles(landmarks, this.slug, this.thresholds);
 
         if (!angles.length) {
             this.loseTracking(now);
@@ -164,11 +193,15 @@ export class ExerciseArmDetector extends AngleCycleDetector {
             this.feedback = "Get set.";
         }
 
-        const activeDetectors = Object.values(this.sideDetectors)
-            .filter(detector => detector.state !== "unknown");
-        const current = activeDetectors.sort((first, second) =>
-            ["start", "active", "bottom", "returning"].indexOf(second.state) -
-            ["start", "active", "bottom", "returning"].indexOf(first.state)
+        const activeDetectors = Object.values(this.sideDetectors).filter(
+            detector => detector.state !== "unknown"
+        );
+        const current = activeDetectors.sort(
+            (first, second) =>
+                ["start", "active", "bottom", "returning"].indexOf(
+                    second.state
+                ) -
+                ["start", "active", "bottom", "returning"].indexOf(first.state)
         )[0];
 
         const angle = average(angles.map(value => value.angle));
@@ -229,19 +262,29 @@ export class FrontPullUpDetector extends RepDetector {
         }
 
         this.resumeTracking(now);
-        const angle = this.filteredAngle = smoothedAngle(
+        const angle = (this.filteredAngle = smoothedAngle(
             this.filteredAngle,
             average(sides.map(side => side.angle))
+        ));
+        const currentShoulderWristY = average(
+            sides.map(side => side.shoulderWristY)
         );
-        const currentShoulderWristY = average(sides.map(side => side.shoulderWristY));
         const currentArmLength = average(sides.map(side => side.armLength));
-        const hasShoulderRise = this.baselineShoulderWristY != null &&
+        const hasShoulderRise =
+            this.baselineShoulderWristY != null &&
             (currentShoulderWristY - this.baselineShoulderWristY) /
-                Math.max(this.baselineArmLength || currentArmLength, MIN_SEGMENT_LENGTH) >=
+                Math.max(
+                    this.baselineArmLength || currentArmLength,
+                    MIN_SEGMENT_LENGTH
+                ) >=
                 t.minShoulderRiseRatio * t.movementScale;
-        const returnedToHang = this.baselineShoulderWristY == null ||
+        const returnedToHang =
+            this.baselineShoulderWristY == null ||
             (currentShoulderWristY - this.baselineShoulderWristY) /
-                Math.max(this.baselineArmLength || currentArmLength, MIN_SEGMENT_LENGTH) <=
+                Math.max(
+                    this.baselineArmLength || currentArmLength,
+                    MIN_SEGMENT_LENGTH
+                ) <=
                 t.minShoulderRiseRatio * t.movementScale;
 
         if (this.state === "unknown") {
@@ -257,9 +300,13 @@ export class FrontPullUpDetector extends RepDetector {
             }
         } else if (this.state === "start" || this.state === "active") {
             if (angle >= t.start) {
-                this.baselineShoulderWristY = this.baselineShoulderWristY == null
-                    ? currentShoulderWristY
-                    : Math.min(this.baselineShoulderWristY, currentShoulderWristY);
+                this.baselineShoulderWristY =
+                    this.baselineShoulderWristY == null
+                        ? currentShoulderWristY
+                        : Math.min(
+                              this.baselineShoulderWristY,
+                              currentShoulderWristY
+                          );
                 this.baselineArmLength = currentArmLength;
                 this.state = "start";
                 this.clearPending();
@@ -292,4 +339,3 @@ export class FrontPullUpDetector extends RepDetector {
         return this.result(angle);
     }
 }
-

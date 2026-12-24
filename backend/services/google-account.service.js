@@ -15,10 +15,13 @@ function getVerifiedEmail(profile) {
 }
 
 function getBaseUsername(email) {
-    return email.split("@")[0]
-        .toLowerCase()
-        .replace(/[^a-z0-9_]/g, "")
-        .slice(0, 24) || "user";
+    return (
+        email
+            .split("@")[0]
+            .toLowerCase()
+            .replace(/[^a-z0-9_]/g, "")
+            .slice(0, 24) || "user"
+    );
 }
 
 async function getAccountForVerifiedGoogleProfile(profile) {
@@ -27,8 +30,9 @@ async function getAccountForVerifiedGoogleProfile(profile) {
         throw new Error("Google account email is not verified.");
     }
 
-    const googleUser = await User.findOne({ googleId: profile.id })
-        .select("+ageReferenceYear +sessionVersion");
+    const googleUser = await User.findOne({ googleId: profile.id }).select(
+        "+ageReferenceYear +sessionVersion"
+    );
     if (googleUser) {
         if (!googleUser.emailVerifiedAt && googleUser.email === email) {
             googleUser.emailVerifiedAt = new Date();
@@ -37,8 +41,9 @@ async function getAccountForVerifiedGoogleProfile(profile) {
         return googleUser;
     }
 
-    const emailUser = await User.findOne({ email })
-        .select("+ageReferenceYear +sessionVersion");
+    const emailUser = await User.findOne({ email }).select(
+        "+ageReferenceYear +sessionVersion"
+    );
     if (emailUser) {
         const linkedUser = await User.findOneAndUpdate(
             {
@@ -59,8 +64,9 @@ async function getAccountForVerifiedGoogleProfile(profile) {
 
         if (linkedUser) return linkedUser;
 
-        const racedGoogleUser = await User.findOne({ googleId: profile.id })
-            .select("+ageReferenceYear +sessionVersion");
+        const racedGoogleUser = await User.findOne({
+            googleId: profile.id
+        }).select("+ageReferenceYear +sessionVersion");
         if (racedGoogleUser) return racedGoogleUser;
 
         throw new Error("Google account could not be linked safely.");

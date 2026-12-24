@@ -66,4 +66,7 @@ emailNotificationLogSchema.index(
     { unique: true }
 );
 
-module.exports = mongoose.model("EmailNotificationLog", emailNotificationLogSchema);
+module.exports = mongoose.model(
+    "EmailNotificationLog",
+    emailNotificationLogSchema
+);

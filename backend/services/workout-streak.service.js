@@ -7,28 +7,45 @@ const {
     previousDateString
 } = require("../utils/date");
 
-async function getWorkoutStreak(userId, today = getDateString(), userModelOrDependencies = User) {
+async function getWorkoutStreak(
+    userId,
+    today = getDateString(),
+    userModelOrDependencies = User
+) {
     let userModel = User;
     if (userModelOrDependencies) {
-        if (userModelOrDependencies.userModel || userModelOrDependencies.UserModel) {
-            userModel = userModelOrDependencies.userModel || userModelOrDependencies.UserModel;
+        if (
+            userModelOrDependencies.userModel ||
+            userModelOrDependencies.UserModel
+        ) {
+            userModel =
+                userModelOrDependencies.userModel ||
+                userModelOrDependencies.UserModel;
         } else if (typeof userModelOrDependencies.findById === "function") {
             userModel = userModelOrDependencies;
         } else if (typeof userModelOrDependencies.distinct === "function") {
             // Fallback if a Workout model mock was passed directly
-            const workoutDates = await userModelOrDependencies.distinct("date", {
-                user: userId,
-                date: {
-                    $lte: `${today}\uffff`,
-                    $regex: /^\d{4}-\d{2}-\d{2}/
+            const workoutDates = await userModelOrDependencies.distinct(
+                "date",
+                {
+                    user: userId,
+                    date: {
+                        $lte: `${today}\uffff`,
+                        $regex: /^\d{4}-\d{2}-\d{2}/
+                    }
                 }
-            });
+            );
             return calculateStreak(workoutDates, today);
         }
     }
 
-    const userQuery = userModel.findById(userId).select("streak lastWorkoutDate");
-    const user = typeof userQuery?.lean === "function" ? await userQuery.lean() : await userQuery;
+    const userQuery = userModel
+        .findById(userId)
+        .select("streak lastWorkoutDate");
+    const user =
+        typeof userQuery?.lean === "function"
+            ? await userQuery.lean()
+            : await userQuery;
 
     if (!user || !user.lastWorkoutDate) {
         return 0;
@@ -44,13 +61,19 @@ async function getWorkoutStreak(userId, today = getDateString(), userModelOrDepe
 
 async function recordWorkoutStreak(userId, workoutDate, dependencies = {}) {
     const userModel = dependencies.userModel || dependencies.UserModel || User;
-    const workoutModel = dependencies.workoutModel || dependencies.WorkoutModel || Workout;
+    const workoutModel =
+        dependencies.workoutModel || dependencies.WorkoutModel || Workout;
     const today = dependencies.today || getDateString();
 
     if (workoutDate === today) {
         const yesterday = previousDateString(today);
-        const userQuery = userModel.findById(userId).select("streak lastWorkoutDate");
-        const user = typeof userQuery?.lean === "function" ? await userQuery.lean() : await userQuery;
+        const userQuery = userModel
+            .findById(userId)
+            .select("streak lastWorkoutDate");
+        const user =
+            typeof userQuery?.lean === "function"
+                ? await userQuery.lean()
+                : await userQuery;
 
         if (user) {
             let nextStreak = user.streak || 0;
@@ -74,23 +97,47 @@ async function recordWorkoutStreak(userId, workoutDate, dependencies = {}) {
     return recalculateUserStreak(userId, today, { userModel, workoutModel });
 }
 
-async function recalculateUserStreak(userId, today = getDateString(), dependencies = {}) {
+async function recalculateUserStreak(
+    userId,
+    today = getDateString(),
+    dependencies = {}
+) {
     const userModel = dependencies.userModel || dependencies.UserModel || User;
-    const workoutModel = dependencies.workoutModel || dependencies.WorkoutModel || Workout;
+    const workoutModel =
+        dependencies.workoutModel || dependencies.WorkoutModel || Workout;
 
-    const workoutDates = await workoutModel.distinct("date", {
+    const latestWorkoutQuery = workoutModel.findOne({
         user: userId,
-        date: { $regex: /^\d{4}-\d{2}-\d{2}/ }
+        date: { $regex: /^\d{4}-\d{2}-\d{2}$/ }
     });
+    const latestWorkout = await latestWorkoutQuery
+        .select("date")
+        .sort({ date: -1 })
+        .lean();
+    const lastWorkoutDate = isValidDateString(latestWorkout?.date)
+        ? latestWorkout.date.trim()
+        : null;
 
-    const validDates = (workoutDates || [])
-        .filter(d => typeof d === "string")
-        .map(d => d.trim().slice(0, 10))
-        .filter(isValidDateString)
-        .sort();
+    let currentDate = today;
+    let hasWorkout = await workoutModel.exists({
+        user: userId,
+        date: currentDate
+    });
+    if (!hasWorkout) {
+        currentDate = previousDateString(today);
+        hasWorkout = currentDate
+            ? await workoutModel.exists({ user: userId, date: currentDate })
+            : false;
+    }
 
-    const lastWorkoutDate = validDates.length > 0 ? validDates[validDates.length - 1] : null;
-    const streak = calculateStreak(validDates, today);
+    let streak = 0;
+    while (currentDate && hasWorkout) {
+        streak += 1;
+        currentDate = previousDateString(currentDate);
+        hasWorkout = currentDate
+            ? await workoutModel.exists({ user: userId, date: currentDate })
+            : false;
+    }
 
     await userModel.updateOne(
         { _id: userId },

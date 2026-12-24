@@ -33,15 +33,23 @@ test("upload-signature endpoint returns signed Cloudinary upload payload with pr
     const previousPreset = process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
     process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET = "mustmake_profile_uploads";
     t.after(() => {
-        if (previousPreset === undefined) delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
+        if (previousPreset === undefined)
+            delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
         else process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET = previousPreset;
     });
 
     const res = responseStub();
-    await profileController.getUploadSignature({
-        userId: "user-1",
-        body: { fileType: "image/jpeg", fileSize: 512 * 1024, fileName: "avatar.jpg" }
-    }, res);
+    await profileController.getUploadSignature(
+        {
+            userId: "user-1",
+            body: {
+                fileType: "image/jpeg",
+                fileSize: 512 * 1024,
+                fileName: "avatar.jpg"
+            }
+        },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.ok(res.body.signature, "signature should be present");
@@ -78,21 +86,26 @@ test("upload-signature fails when CLOUDINARY_PROFILE_UPLOAD_PRESET is missing", 
     const previousPreset = process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
     delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
     t.after(() => {
-        if (previousPreset === undefined) delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
+        if (previousPreset === undefined)
+            delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
         else process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET = previousPreset;
     });
 
     const res = responseStub();
     await profileController.getUploadSignature({ userId: "user-1" }, res);
     assert.equal(res.statusCode, 500);
-    assert.equal(res.body.message, "Cloudinary profile upload preset is not configured.");
+    assert.equal(
+        res.body.message,
+        "Cloudinary profile upload preset is not configured."
+    );
 });
 
 test("upload-signature rejects unsupported file types, extensions, and sizes over 2 MB", async t => {
     const previousPreset = process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
     process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET = "mustmake_profile_uploads";
     t.after(() => {
-        if (previousPreset === undefined) delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
+        if (previousPreset === undefined)
+            delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
         else process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET = previousPreset;
     });
 
@@ -105,7 +118,10 @@ test("upload-signature rejects unsupported file types, extensions, and sizes ove
         { fileType: "image/png", fileSize: "100" }
     ]) {
         const res = responseStub();
-        await profileController.getUploadSignature({ userId: "user-1", body }, res);
+        await profileController.getUploadSignature(
+            { userId: "user-1", body },
+            res
+        );
         assert.equal(res.statusCode, 400);
     }
 });
@@ -136,12 +152,16 @@ test("profile update rejects base64 photo payloads with 400", async t => {
     });
 
     const res = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: {
-            profilePicture: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-        }
-    }, res);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: {
+                profilePicture:
+                    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+            }
+        },
+        res
+    );
 
     assert.equal(res.statusCode, 400);
     assert.equal(res.body.message, "Invalid profile photo.");
@@ -166,12 +186,15 @@ test("profile update rejects non-Cloudinary photo URLs with 400", async t => {
     });
 
     const res = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: {
-            profilePicture: "https://evil.com/malicious-avatar.png"
-        }
-    }, res);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: {
+                profilePicture: "https://evil.com/malicious-avatar.png"
+            }
+        },
+        res
+    );
 
     assert.equal(res.statusCode, 400);
     assert.equal(res.body.message, "Invalid profile photo.");
@@ -201,7 +224,10 @@ test("profile update saves verified Cloudinary secure_url directly without serve
     User.findById = () => ({
         select: async () => user
     });
-    cloudinary.api.resource = async () => ({ format: "jpg", bytes: 256 * 1024 });
+    cloudinary.api.resource = async () => ({
+        format: "jpg",
+        bytes: 256 * 1024
+    });
     ProfilePhotoAsset.findOne = async () => null;
     ProfilePhotoAsset.create = async asset => {
         createdAssets.push(asset);
@@ -215,20 +241,25 @@ test("profile update saves verified Cloudinary secure_url directly without serve
     });
 
     const res = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: {
-            profilePicture: validCloudinaryUrl
-        }
-    }, res);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: {
+                profilePicture: validCloudinaryUrl
+            }
+        },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.equal(saved, true);
     assert.equal(user.profilePicture, validCloudinaryUrl);
-    assert.deepEqual(createdAssets, [{
-        userId: "user-1",
-        publicId: "just-do-it/profile-pictures/user_user-1"
-    }]);
+    assert.deepEqual(createdAssets, [
+        {
+            userId: "user-1",
+            publicId: "just-do-it/profile-pictures/user_user-1"
+        }
+    ]);
 });
 
 test("profile update rejects another user's Cloudinary photo", async t => {
@@ -249,7 +280,10 @@ test("profile update rejects another user's Cloudinary photo", async t => {
     const originalResource = cloudinary.api.resource;
     const originalAssetFindOne = ProfilePhotoAsset.findOne;
     User.findById = () => ({ select: async () => user });
-    cloudinary.api.resource = async () => ({ format: "jpg", bytes: 256 * 1024 });
+    cloudinary.api.resource = async () => ({
+        format: "jpg",
+        bytes: 256 * 1024
+    });
     ProfilePhotoAsset.findOne = async () => ({ userId: "user-2" });
     t.after(() => {
         User.findById = originalFindById;
@@ -258,13 +292,19 @@ test("profile update rejects another user's Cloudinary photo", async t => {
     });
 
     const res = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: { profilePicture: otherUsersUrl }
-    }, res);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: { profilePicture: otherUsersUrl }
+        },
+        res
+    );
 
     assert.equal(res.statusCode, 403);
-    assert.equal(res.body.message, "Profile photo does not belong to this account.");
+    assert.equal(
+        res.body.message,
+        "Profile photo does not belong to this account."
+    );
     assert.equal(saved, false);
     assert.equal(user.profilePicture, otherUsersUrl);
 });
@@ -287,7 +327,10 @@ test("profile update accepts an explicitly owned legacy random public ID", async
     const originalResource = cloudinary.api.resource;
     const originalAssetFindOne = ProfilePhotoAsset.findOne;
     User.findById = () => ({ select: async () => user });
-    cloudinary.api.resource = async () => ({ format: "png", bytes: 256 * 1024 });
+    cloudinary.api.resource = async () => ({
+        format: "png",
+        bytes: 256 * 1024
+    });
     ProfilePhotoAsset.findOne = async () => ({ userId: "user-1" });
     t.after(() => {
         User.findById = originalFindById;
@@ -296,10 +339,13 @@ test("profile update accepts an explicitly owned legacy random public ID", async
     });
 
     const res = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: { profilePicture: legacyUrl }
-    }, res);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: { profilePicture: legacyUrl }
+        },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.equal(saved, true);
@@ -337,26 +383,41 @@ test("profile update rejects oversized or disallowed Cloudinary assets without u
     });
 
     // Oversized asset
-    cloudinary.api.resource = async () => ({ format: "png", bytes: 2 * 1024 * 1024 + 10 });
+    cloudinary.api.resource = async () => ({
+        format: "png",
+        bytes: 2 * 1024 * 1024 + 10
+    });
     const sizeRes = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: { profilePicture: ownUploadUrl }
-    }, sizeRes);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: { profilePicture: ownUploadUrl }
+        },
+        sizeRes
+    );
     assert.equal(sizeRes.statusCode, 400);
-    assert.equal(sizeRes.body.message, "Profile photo must be 2 MB or smaller.");
+    assert.equal(
+        sizeRes.body.message,
+        "Profile photo must be 2 MB or smaller."
+    );
     assert.equal(saved, false);
     assert.equal(user.profilePicture, existingUrl);
 
     // Disallowed format even with .png extension
     cloudinary.api.resource = async () => ({ format: "gif", bytes: 1024 });
     const formatRes = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: { profilePicture: ownUploadUrl }
-    }, formatRes);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: { profilePicture: ownUploadUrl }
+        },
+        formatRes
+    );
     assert.equal(formatRes.statusCode, 400);
-    assert.equal(formatRes.body.message, "Only JPG, JPEG, PNG and WebP images are allowed.");
+    assert.equal(
+        formatRes.body.message,
+        "Only JPG, JPEG, PNG and WebP images are allowed."
+    );
     assert.equal(saved, false);
     assert.equal(user.profilePicture, existingUrl);
     assert.equal(destroyed.length, 2);
@@ -368,10 +429,13 @@ test("profile update rejects oversized or disallowed Cloudinary assets without u
         throw err;
     };
     const missingRes = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: { profilePicture: ownUploadUrl }
-    }, missingRes);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: { profilePicture: ownUploadUrl }
+        },
+        missingRes
+    );
     assert.equal(missingRes.statusCode, 400);
     assert.equal(saved, false);
     assert.equal(user.profilePicture, existingUrl);
@@ -399,12 +463,15 @@ test("profile update allows clearing photo with null", async t => {
     });
 
     const res = responseStub();
-    await profileController.updateProfile({
-        userId: "user-1",
-        body: {
-            profilePicture: null
-        }
-    }, res);
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: {
+                profilePicture: null
+            }
+        },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.equal(saved, true);

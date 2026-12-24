@@ -66,7 +66,9 @@
     };
     window.MUSTMAKE.isAccountDeleted = function () {
         try {
-            return getSessionStorage()?.getItem?.(ACCOUNT_DELETED_KEY) === "true";
+            return (
+                getSessionStorage()?.getItem?.(ACCOUNT_DELETED_KEY) === "true"
+            );
         } catch {
             return false;
         }
@@ -75,21 +77,15 @@
         window.clearPrivateCaches?.();
         localStorage.removeItem("user");
     };
-    window.MUSTMAKE.logout = async function (options = {}) {
-        const normalized = typeof options === "boolean"
-            ? { reload: !options }
-            : typeof options === "string"
-                ? { redirectTo: options }
-                : (options || {});
-        const {
-            redirectTo = "/login",
-            replace = false,
-            reload = false
-        } = normalized;
+    window.MUSTMAKE.logout = async function ({
+        redirectTo = "/login",
+        replace = false
+    } = {}) {
         const baseUrl = window.backend_url || "";
-        const fetchFn = typeof window.fetch === "function"
-            ? window.fetch.bind(window)
-            : fetch;
+        const fetchFn =
+            typeof window.fetch === "function"
+                ? window.fetch.bind(window)
+                : fetch;
 
         try {
             const response = await fetchFn(`${baseUrl}/api/auth/logout`, {
@@ -97,15 +93,16 @@
                 credentials: "include"
             });
             if (response && !response.ok && response.status !== 401) {
-                console.warn("Could not end the server session.", response.status);
+                console.warn(
+                    "Could not end the server session.",
+                    response.status
+                );
             }
         } catch (error) {
             console.warn("Could not end the server session.", error);
         } finally {
             window.MUSTMAKE.clearSession();
-            if (reload) {
-                window.location.reload();
-            } else if (replace) {
+            if (replace) {
                 window.location.replace(redirectTo);
             } else {
                 window.location.href = redirectTo;
@@ -117,7 +114,10 @@
         if (!window.history?.pushState) return;
         const href = window.location?.href || "/";
         window.history.pushState(
-            { ...(window.history?.state || {}), [POST_DELETE_GUARD_STATE]: true },
+            {
+                ...(window.history?.state || {}),
+                [POST_DELETE_GUARD_STATE]: true
+            },
             "",
             href
         );

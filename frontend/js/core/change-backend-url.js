@@ -1,4 +1,6 @@
-const isLocalFrontend = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const isLocalFrontend = ["localhost", "127.0.0.1"].includes(
+    window.location.hostname
+);
 window.backend_url = isLocalFrontend
     ? `http://${window.location.hostname}:4000`
     : "";
@@ -12,7 +14,8 @@ try {
 
 const SLOW_API_THRESHOLD_MS = 1500;
 const originalFetch = window.fetch.bind(window);
-const apiOrigin = new URL(window.backend_url || "/", window.location.href).origin;
+const apiOrigin = new URL(window.backend_url || "/", window.location.href)
+    .origin;
 window.fetch = function (input, init = {}) {
     const requestUrl = input instanceof Request ? input.url : input;
     const url = new URL(requestUrl, window.location.href);
@@ -20,8 +23,12 @@ window.fetch = function (input, init = {}) {
         return originalFetch(input, init);
     }
 
-    const headers = new Headers(input instanceof Request ? input.headers : undefined);
-    new Headers(init.headers).forEach((value, name) => headers.set(name, value));
+    const headers = new Headers(
+        input instanceof Request ? input.headers : undefined
+    );
+    new Headers(init.headers).forEach((value, name) =>
+        headers.set(name, value)
+    );
     headers.delete("Authorization");
 
     const fetchInit = {

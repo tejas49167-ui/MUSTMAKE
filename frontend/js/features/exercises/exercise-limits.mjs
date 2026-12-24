@@ -26,5 +26,7 @@ export function getMaxReviewedValue(exercise) {
 export function isAlignedToStep(value, min, step) {
     if (!Number.isFinite(step) || step <= 0) return true;
     const steps = (value - min) / step;
-    return Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12;
+    return (
+        Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12
+    );
 }

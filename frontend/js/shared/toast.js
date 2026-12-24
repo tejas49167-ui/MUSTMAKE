@@ -5,7 +5,8 @@
     const PENDING_TOAST_KEY = "mustmake_pending_toast";
     const PENDING_FINISH_SOUND_KEY = "mustmake_pending_finish_sound";
     const PENDING_DISCARD_SOUND_KEY = "mustmake_pending_discard_sound";
-    const PENDING_WORKOUT_CELEBRATION_KEY = "mustmake_pending_workout_celebration";
+    const PENDING_WORKOUT_CELEBRATION_KEY =
+        "mustmake_pending_workout_celebration";
     const EXERCISE_SOUND_KEY_PREFIX = "mustmake_exercise_sound:";
     const finishSound = new Audio();
     const discardSound = new Audio();
@@ -21,19 +22,27 @@
             } catch {
                 // Use the separate guest preference when account data is unavailable.
             }
-            const identity = user?._id ?? user?.id ?? user?.email ?? user?.username;
-            const userKey = identity == null
-                ? "guest"
-                : String(identity).trim().toLowerCase();
-            return localStorage.getItem(
-                `${EXERCISE_SOUND_KEY_PREFIX}${encodeURIComponent(userKey)}`
-            ) !== "false";
+            const identity =
+                user?._id ?? user?.id ?? user?.email ?? user?.username;
+            const userKey =
+                identity == null
+                    ? "guest"
+                    : String(identity).trim().toLowerCase();
+            return (
+                localStorage.getItem(
+                    `${EXERCISE_SOUND_KEY_PREFIX}${encodeURIComponent(userKey)}`
+                ) !== "false"
+            );
         } catch {
             return true;
         }
     }
 
-    function playAudio(sound, label, soundEnabled = getExerciseSoundPreference()) {
+    function playAudio(
+        sound,
+        label,
+        soundEnabled = getExerciseSoundPreference()
+    ) {
         if (!soundEnabled) return;
 
         sound.currentTime = 0;
@@ -44,15 +53,25 @@
             }
 
             const resumeOnInteraction = () => {
-                document.removeEventListener("pointerdown", resumeOnInteraction);
+                document.removeEventListener(
+                    "pointerdown",
+                    resumeOnInteraction
+                );
                 document.removeEventListener("keydown", resumeOnInteraction);
                 if (!getExerciseSoundPreference()) return;
                 Promise.resolve(sound.play()).catch(playError => {
-                    console.warn(`Could not play the ${label} sound.`, playError);
+                    console.warn(
+                        `Could not play the ${label} sound.`,
+                        playError
+                    );
                 });
             };
-            document.addEventListener("pointerdown", resumeOnInteraction, { once: true });
-            document.addEventListener("keydown", resumeOnInteraction, { once: true });
+            document.addEventListener("pointerdown", resumeOnInteraction, {
+                once: true
+            });
+            document.addEventListener("keydown", resumeOnInteraction, {
+                once: true
+            });
         });
     }
 
@@ -91,7 +110,11 @@
     }
 
     function showToast(message, options = {}) {
-        if (!document.body || message == null || String(message).trim() === "") {
+        if (
+            !document.body ||
+            message == null ||
+            String(message).trim() === ""
+        ) {
             return null;
         }
 
@@ -120,7 +143,8 @@
         close.className = "toast-close";
         close.type = "button";
         close.setAttribute("aria-label", "Dismiss notification");
-        close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+        close.innerHTML =
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
 
         body.append(text, actions);
         toast.append(body, close);
@@ -150,8 +174,8 @@
             const list = Array.isArray(nextActions)
                 ? nextActions
                 : nextActions
-                    ? [nextActions]
-                    : [];
+                  ? [nextActions]
+                  : [];
 
             list.forEach(action => {
                 if (!action || !action.label) return;
@@ -180,10 +204,18 @@
             text.textContent = String(nextMessage ?? "");
             renderActions(nextOptions.actions || nextOptions.action);
 
-            const duration = type === "loading"
-                ? 0
-                : Math.min(4000, Math.max(3000, Number(nextOptions.duration) || DEFAULT_DURATION));
-            if (duration > 0) timer = window.setTimeout(() => dismiss(), duration);
+            const duration =
+                type === "loading"
+                    ? 0
+                    : Math.min(
+                          4000,
+                          Math.max(
+                              3000,
+                              Number(nextOptions.duration) || DEFAULT_DURATION
+                          )
+                      );
+            if (duration > 0)
+                timer = window.setTimeout(() => dismiss(), duration);
             return handle;
         };
 
@@ -207,27 +239,38 @@
 
     function queueToast(message, type = "success") {
         try {
-            sessionStorage.setItem(PENDING_TOAST_KEY, JSON.stringify({
-                message: String(message),
-                type: normalizeType(type),
-                createdAt: Date.now()
-            }));
+            sessionStorage.setItem(
+                PENDING_TOAST_KEY,
+                JSON.stringify({
+                    message: String(message),
+                    type: normalizeType(type),
+                    createdAt: Date.now()
+                })
+            );
         } catch (error) {
-            console.warn("Could not queue a notification for the next page.", error);
+            console.warn(
+                "Could not queue a notification for the next page.",
+                error
+            );
         }
     }
 
     function queueWorkoutCelebration() {
         try {
-            sessionStorage.setItem(PENDING_WORKOUT_CELEBRATION_KEY, JSON.stringify({
-                createdAt: Date.now()
-            }));
+            sessionStorage.setItem(
+                PENDING_WORKOUT_CELEBRATION_KEY,
+                JSON.stringify({
+                    createdAt: Date.now()
+                })
+            );
         } catch (error) {
             console.warn("Could not queue the workout celebration.", error);
         }
     }
 
-    function queueWorkoutCompletion(soundEnabled = getExerciseSoundPreference()) {
+    function queueWorkoutCompletion(
+        soundEnabled = getExerciseSoundPreference()
+    ) {
         queueWorkoutCelebration();
         if (!soundEnabled) return;
 
@@ -261,7 +304,14 @@
         context.scale(scale, scale);
         document.body.appendChild(canvas);
 
-        const colors = ["#ff4d6d", "#ffd166", "#06d6a0", "#4cc9f0", "#a78bfa", "#f97316"];
+        const colors = [
+            "#ff4d6d",
+            "#ffd166",
+            "#06d6a0",
+            "#4cc9f0",
+            "#a78bfa",
+            "#f97316"
+        ];
         const particles = Array.from({ length: 110 }, () => {
             const angle = Math.random() * Math.PI * 2;
             const speed = 2.5 + Math.random() * 7;
@@ -319,11 +369,15 @@
         let pending;
         try {
             pending = JSON.parse(
-                sessionStorage.getItem(PENDING_WORKOUT_CELEBRATION_KEY) || "null"
+                sessionStorage.getItem(PENDING_WORKOUT_CELEBRATION_KEY) ||
+                    "null"
             );
             sessionStorage.removeItem(PENDING_WORKOUT_CELEBRATION_KEY);
         } catch (error) {
-            console.warn("Could not read the pending workout celebration.", error);
+            console.warn(
+                "Could not read the pending workout celebration.",
+                error
+            );
             return;
         }
 
@@ -343,7 +397,8 @@
     let slowRequestCount = 0;
     let slowNavigation = false;
     let navigationTimer = null;
-    let isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+    let isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
 
     function isNetworkToastActive() {
         return Boolean(
@@ -473,14 +528,24 @@
     });
 
     function showQueuedToast() {
-        playPendingSound(PENDING_FINISH_SOUND_KEY, finishSound, "session finish");
-        playPendingSound(PENDING_DISCARD_SOUND_KEY, discardSound, "session discard");
+        playPendingSound(
+            PENDING_FINISH_SOUND_KEY,
+            finishSound,
+            "session finish"
+        );
+        playPendingSound(
+            PENDING_DISCARD_SOUND_KEY,
+            discardSound,
+            "session discard"
+        );
         showQueuedWorkoutCelebration();
         if (isOffline) {
             syncNetworkToast();
         }
         try {
-            const pending = JSON.parse(sessionStorage.getItem(PENDING_TOAST_KEY) || "null");
+            const pending = JSON.parse(
+                sessionStorage.getItem(PENDING_TOAST_KEY) || "null"
+            );
             sessionStorage.removeItem(PENDING_TOAST_KEY);
             if (
                 pending &&
@@ -506,7 +571,9 @@
     window.MUSTMAKE.playDiscardSound = playDiscardSound;
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", showQueuedToast, { once: true });
+        document.addEventListener("DOMContentLoaded", showQueuedToast, {
+            once: true
+        });
     } else {
         showQueuedToast();
     }

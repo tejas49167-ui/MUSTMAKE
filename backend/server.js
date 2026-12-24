@@ -5,7 +5,6 @@ const PORT = process.env.PORT || 4000;
 
 (async () => {
     await connectDB();
-    await connectDB.ensureIndexes();
 
     app.listen(PORT, () => {
         console.log(`Server running at http://localhost:${PORT}`);

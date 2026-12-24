@@ -1,10 +1,29 @@
-import { RepDetector, PUSH_UP_THRESHOLDS, EXERCISE_LANDMARK_REQUIREMENTS, detectionThresholds, getDetectionMode, visibleRequirement } from "./base.mjs";
-import { LANDMARKS, MIN_SEGMENT_LENGTH, angleAt, angleAt3d, armLengths, average, smoothedAngle } from "./geometry.mjs";
+import {
+    RepDetector,
+    PUSH_UP_THRESHOLDS,
+    EXERCISE_LANDMARK_REQUIREMENTS,
+    detectionThresholds,
+    getDetectionMode,
+    visibleRequirement
+} from "./base.mjs";
+import {
+    LANDMARKS,
+    MIN_SEGMENT_LENGTH,
+    angleAt,
+    angleAt3d,
+    armLengths,
+    average,
+    smoothedAngle
+} from "./geometry.mjs";
 
 export class PushUpDetector extends RepDetector {
     constructor(thresholds = PUSH_UP_THRESHOLDS, options = {}) {
         const mode = getDetectionMode(options);
-        super(detectionThresholds(thresholds, mode, "starting"), "Get set.", "Can't see arm.");
+        super(
+            detectionThresholds(thresholds, mode, "starting"),
+            "Get set.",
+            "Can't see arm."
+        );
         this.frontView = Boolean(options.frontView);
         this.startShoulderWristY = null;
         this.startArmLength = null;
@@ -28,10 +47,12 @@ export class PushUpDetector extends RepDetector {
             const elbow = landmarks?.[side.elbow];
             const wrist = landmarks?.[side.wrist];
 
-            const required = side === LANDMARKS.left
-                ? EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].side[0]
-                : EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].side[1];
-            if (!visibleRequirement(landmarks, [required], t.visibility)) continue;
+            const required =
+                side === LANDMARKS.left
+                    ? EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].side[0]
+                    : EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].side[1];
+            if (!visibleRequirement(landmarks, [required], t.visibility))
+                continue;
 
             const armAngle = angleAt3d(shoulder, elbow, wrist);
             if (armAngle == null) continue;
@@ -40,12 +61,17 @@ export class PushUpDetector extends RepDetector {
             if (lengths.upperArm < 0.02) continue;
 
             const armLength = lengths.total;
-            const shoulderWristY = (wrist.y - shoulder.y) / Math.max(armLength, 0.1);
+            const shoulderWristY =
+                (wrist.y - shoulder.y) / Math.max(armLength, 0.1);
 
             validSides.push({
                 angle: armAngle,
                 shoulderWristY,
-                confidence: (shoulder.visibility + elbow.visibility + wrist.visibility) / 3
+                confidence:
+                    (shoulder.visibility +
+                        elbow.visibility +
+                        wrist.visibility) /
+                    3
             });
         }
 
@@ -60,29 +86,55 @@ export class PushUpDetector extends RepDetector {
 
         validSides.sort((a, b) => b.confidence - a.confidence);
         const bestSide = validSides[0];
-        const averageSides = validSides.length === 2 &&
+        const averageSides =
+            validSides.length === 2 &&
             validSides[1].confidence >= bestSide.confidence - 0.2 &&
-            Math.abs(validSides[0].angle - validSides[1].angle) <= t.maxSideAngleDifference;
+            Math.abs(validSides[0].angle - validSides[1].angle) <=
+                t.maxSideAngleDifference;
         const totalConfidence = averageSides
             ? validSides[0].confidence + validSides[1].confidence
             : 1;
         const rawAngle = averageSides
-            ? validSides.reduce((sum, side) => sum + side.angle * side.confidence, 0) / totalConfidence
+            ? validSides.reduce(
+                  (sum, side) => sum + side.angle * side.confidence,
+                  0
+              ) / totalConfidence
             : bestSide.angle;
         const currentShoulderWristY = averageSides
-            ? validSides.reduce((sum, side) => sum + side.shoulderWristY * side.confidence, 0) / totalConfidence
+            ? validSides.reduce(
+                  (sum, side) => sum + side.shoulderWristY * side.confidence,
+                  0
+              ) / totalConfidence
             : bestSide.shoulderWristY;
 
-        return this.updateCycle(rawAngle, currentShoulderWristY, validSides.length, now);
+        return this.updateCycle(
+            rawAngle,
+            currentShoulderWristY,
+            validSides.length,
+            now
+        );
     }
 
-    updateCycle(rawAngle, currentShoulderWristY, sideCount, now, armLength = null) {
+    updateCycle(
+        rawAngle,
+        currentShoulderWristY,
+        sideCount,
+        now,
+        armLength = null
+    ) {
         const t = this.thresholds;
         this.resumeTracking(now);
-        const angle = this.filteredAngle = smoothedAngle(this.filteredAngle, rawAngle);
-        const hasRealChestDrop = this.startShoulderWristY == null ||
+        const angle = (this.filteredAngle = smoothedAngle(
+            this.filteredAngle,
+            rawAngle
+        ));
+        const hasRealChestDrop =
+            this.startShoulderWristY == null ||
             (this.startShoulderWristY - currentShoulderWristY) /
-                Math.max(this.startArmLength || armLength || 1, MIN_SEGMENT_LENGTH) >=
+                Math.max(
+                    this.startArmLength || armLength || 1,
+                    MIN_SEGMENT_LENGTH
+                ) >=
                 t.minShoulderDropRatio * t.movementScale;
 
         if (this.state === "unknown") {
@@ -99,12 +151,14 @@ export class PushUpDetector extends RepDetector {
             }
         } else if (this.state === "starting" || this.state === "lowering") {
             if (angle >= t.starting) {
-                this.startShoulderWristY = this.startShoulderWristY == null
-                    ? currentShoulderWristY
-                    : Math.max(
-                        this.startShoulderWristY * 0.9 + currentShoulderWristY * 0.1,
-                        currentShoulderWristY
-                    );
+                this.startShoulderWristY =
+                    this.startShoulderWristY == null
+                        ? currentShoulderWristY
+                        : Math.max(
+                              this.startShoulderWristY * 0.9 +
+                                  currentShoulderWristY * 0.1,
+                              currentShoulderWristY
+                          );
                 this.startArmLength = armLength;
                 this.state = "starting";
                 this.clearPending();
@@ -118,7 +172,10 @@ export class PushUpDetector extends RepDetector {
             }
         } else if (this.state === "bottom" || this.state === "returning") {
             if (angle >= t.starting) {
-                if (this.expectedSideCount != null && sideCount < this.expectedSideCount) {
+                if (
+                    this.expectedSideCount != null &&
+                    sideCount < this.expectedSideCount
+                ) {
                     this.clearPending();
                     this.state = "returning";
                 } else {
@@ -182,9 +239,16 @@ export class PushUpDetector extends RepDetector {
         }
 
         const rawAngle = average(sides.map(side => side.angle));
-        const currentShoulderWristY = average(sides.map(side => side.shoulderWristY));
+        const currentShoulderWristY = average(
+            sides.map(side => side.shoulderWristY)
+        );
         const currentArmLength = average(sides.map(side => side.armLength));
-        return this.updateCycle(rawAngle, currentShoulderWristY, 2, now, currentArmLength);
+        return this.updateCycle(
+            rawAngle,
+            currentShoulderWristY,
+            2,
+            now,
+            currentArmLength
+        );
     }
 }
-

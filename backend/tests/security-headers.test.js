@@ -5,13 +5,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 test("production responses include secure headers and protected routes reject anonymous access", async t => {
-    const frontendDeployment = JSON.parse(fs.readFileSync(
-        path.resolve(__dirname, "../../frontend/vercel.json"),
-        "utf8"
-    ));
+    const frontendDeployment = JSON.parse(
+        fs.readFileSync(
+            path.resolve(__dirname, "../../frontend/vercel.json"),
+            "utf8"
+        )
+    );
     const staticHeaders = frontendDeployment.headers[0].headers;
-    const staticCsp = staticHeaders.find(header =>
-        header.key === "Content-Security-Policy"
+    const staticCsp = staticHeaders.find(
+        header => header.key === "Content-Security-Policy"
     ).value;
     assert.match(staticCsp, /frame-ancestors 'none'/);
     assert.match(staticCsp, /https:\/\/cdn\.jsdelivr\.net/);
@@ -27,7 +29,8 @@ test("production responses include secure headers and protected routes reject an
         /<script type="application\/ld\+json">([\s\S]*?)<\/script>/
     );
     assert.ok(jsonLdScript);
-    const jsonLdHash = crypto.createHash("sha256")
+    const jsonLdHash = crypto
+        .createHash("sha256")
         .update(jsonLdScript[1])
         .digest("base64");
     const expectedJsonLdHash = `'sha256-${jsonLdHash}'`;
@@ -73,7 +76,10 @@ test("production responses include secure headers and protected routes reject an
         csp.includes(expectedJsonLdHash),
         `backend/app.js CSP is missing expected JSON-LD hash ${expectedJsonLdHash}; configured sha256 hashes: ${runtimeSha256Hashes.join(", ") || "none"}`
     );
-    assert.equal(response.headers.get("strict-transport-security"), "max-age=15552000");
+    assert.equal(
+        response.headers.get("strict-transport-security"),
+        "max-age=15552000"
+    );
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.equal(response.headers.get("x-frame-options"), "DENY");
     assert.equal(
@@ -92,12 +98,6 @@ test("production responses include secure headers and protected routes reject an
     const publicHtml = await publicPage.text();
     assert.equal(publicPage.status, 200);
     assert.match(publicHtml, /\/js\/core\/redirect-authenticated\.js/);
-    assert.match(
-        csp,
-        /sha256-AG\+vOfzKv0M1XNihG6rStjG83roV3D0JSXoRUPQD1OQ=/,
-        `backend/app.js CSP does not match expected JSON-LD hash ${expectedJsonLdHash}; configured sha256 hashes: ${runtimeSha256Hashes.join(", ") || "none"}`
-    );
-
     const protectedRequests = [
         { method: "GET", path: "/api/profile" },
         { method: "POST", path: "/api/profile/upload-signature" },
@@ -106,9 +106,17 @@ test("production responses include secure headers and protected routes reject an
         { method: "GET", path: "/api/competition" },
         { method: "GET", path: "/api/users/0123456789abcdef01234567" },
         { method: "POST", path: "/api/workouts", body: { exercise: "Squats" } },
-        { method: "POST", path: "/api/competition/add", body: { competitorId: "0123456789abcdef01234567" } },
+        {
+            method: "POST",
+            path: "/api/competition/add",
+            body: { competitorId: "0123456789abcdef01234567" }
+        },
         { method: "PUT", path: "/api/profile", body: { name: "Attacker" } },
-        { method: "PUT", path: "/api/workouts/0123456789abcdef01234567", body: { reps: 10, sets: 2 } },
+        {
+            method: "PUT",
+            path: "/api/workouts/0123456789abcdef01234567",
+            body: { reps: 10, sets: 2 }
+        },
         { method: "DELETE", path: "/api/workouts/0123456789abcdef01234567" },
         { method: "DELETE", path: "/api/competition/0123456789abcdef01234567" },
         { method: "DELETE", path: "/api/account" }
@@ -150,34 +158,54 @@ test("backend serverless entry point and vercel routing are properly configured"
     const app = require("../app");
     assert.equal(apiIndex, app);
 
-    const backendVercel = JSON.parse(fs.readFileSync(
-        path.resolve(__dirname, "../vercel.json"),
-        "utf8"
-    ));
+    const backendVercel = JSON.parse(
+        fs.readFileSync(path.resolve(__dirname, "../vercel.json"), "utf8")
+    );
     assert.ok(Array.isArray(backendVercel.rewrites));
-    assert.ok(backendVercel.rewrites.some(r => r.source === "/(.*)" && r.destination === "/api/index.js"));
+    assert.ok(
+        backendVercel.rewrites.some(
+            r => r.source === "/(.*)" && r.destination === "/api/index.js"
+        )
+    );
     assert.equal(backendVercel.functions?.["api/index.js"]?.maxDuration, 60);
 });
 
 test("privacy route serves mobile-privacy.html with legal styles and frontend route rewrites", async t => {
-    const frontendVercel = JSON.parse(fs.readFileSync(
-        path.resolve(__dirname, "../../frontend/vercel.json"),
-        "utf8"
-    ));
-    assert.ok(frontendVercel.rewrites.some(
-        r => r.source === "/privacy" && r.destination === "/pages/mobile-privacy"
-    ));
-    assert.ok(frontendVercel.redirects.some(
-        r => r.source === "/privacy.html" && r.destination === "/privacy" && r.permanent === true
-    ));
+    const frontendVercel = JSON.parse(
+        fs.readFileSync(
+            path.resolve(__dirname, "../../frontend/vercel.json"),
+            "utf8"
+        )
+    );
+    assert.ok(
+        frontendVercel.rewrites.some(
+            r =>
+                r.source === "/privacy" &&
+                r.destination === "/pages/mobile-privacy"
+        )
+    );
+    assert.ok(
+        frontendVercel.redirects.some(
+            r =>
+                r.source === "/privacy.html" &&
+                r.destination === "/privacy" &&
+                r.permanent === true
+        )
+    );
 
-    const frontendServe = JSON.parse(fs.readFileSync(
-        path.resolve(__dirname, "../../frontend/serve.json"),
-        "utf8"
-    ));
-    assert.ok(frontendServe.rewrites.some(
-        r => r.source === "/privacy" && r.destination === "/pages/mobile-privacy.html"
-    ));
+    const frontendServe = JSON.parse(
+        fs.readFileSync(
+            path.resolve(__dirname, "../../frontend/serve.json"),
+            "utf8"
+        )
+    );
+    assert.ok(
+        frontendServe.rewrites.some(
+            r =>
+                r.source === "/privacy" &&
+                r.destination === "/pages/mobile-privacy.html"
+        )
+    );
 
     const app = require("../app");
     const server = app.listen(0);

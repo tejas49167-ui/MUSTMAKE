@@ -24,13 +24,19 @@ test("workout API rejects plank durations above six minutes", async () => {
         }
     };
 
-    await addWorkout({
-        body: {
-            exercise: "Plank",
-            duration: 361
-        }
-    }, response);
+    await addWorkout(
+        {
+            body: {
+                exercise: "Plank",
+                duration: 361
+            }
+        },
+        response
+    );
 
     assert.equal(response.statusCode, 400);
-    assert.equal(response.body.message, "Duration must be between 1 and 360 seconds.");
+    assert.equal(
+        response.body.message,
+        "Duration must be between 1 and 360 seconds."
+    );
 });

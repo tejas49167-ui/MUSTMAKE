@@ -1,21 +1,23 @@
-import {
-    DEFAULT_MAX_REVIEWED_VALUE
-} from "./exercise-limits.mjs";
+import { DEFAULT_MAX_REVIEWED_VALUE } from "./exercise-limits.mjs";
 import {
     buildReviewedWorkoutPayload,
     isValidWorkoutWeight,
     saveReviewedWorkout
 } from "./workout-save-flow.js";
 
-function correctionErrorMessage(parsed, minimum, maximum, isPlank, isJumpCount) {
+function correctionErrorMessage(
+    parsed,
+    minimum,
+    maximum,
+    isPlank,
+    isJumpCount
+) {
     if (parsed === 0) return "Cannot be zero.";
     if (parsed < minimum) {
         return `${minimum}–${maximum}${isPlank ? " sec" : isJumpCount ? " jumps" : " reps"}.`;
     }
     if (parsed > maximum) {
-        return isPlank
-            ? `1–${maximum} sec.`
-            : "Don't lie, enter truth.";
+        return isPlank ? `1–${maximum} sec.` : "Don't lie, enter truth.";
     }
     return `${minimum}–${maximum}${isPlank ? " sec" : isJumpCount ? " jumps" : " reps"}.`;
 }
@@ -62,8 +64,7 @@ export function createWorkoutReview({
 
     function setStatus(state) {
         saveButton.disabled =
-            !["finished", "saving"].includes(state) ||
-            saveInFlight;
+            !["finished", "saving"].includes(state) || saveInFlight;
         discardButton.disabled = state !== "finished";
         correction.disabled = state === "saving" || state === "saved";
 
@@ -87,16 +88,12 @@ export function createWorkoutReview({
 
         endSession();
         const { rawCount, elapsedMs } = getSessionValues();
-        correction.value = String(isPlank
-            ? Math.max(0, Math.floor(elapsedMs / 1000))
-            : rawCount);
+        correction.value = String(
+            isPlank ? Math.max(0, Math.floor(elapsedMs / 1000)) : rawCount
+        );
         correctionError.textContent = "";
 
-        setFeedback(
-            isPlank
-                ? "Review your time."
-                : "Review your count."
-        );
+        setFeedback(isPlank ? "Review your time." : "Review your count.");
 
         onStatus("finished", "Session finished.");
 
@@ -117,7 +114,10 @@ export function createWorkoutReview({
     }
 
     function discard() {
-        if (discardInProgress || !["finished", "saved"].includes(getLifecycle())) {
+        if (
+            discardInProgress ||
+            !["finished", "saved"].includes(getLifecycle())
+        ) {
             return;
         }
 
@@ -133,9 +133,15 @@ export function createWorkoutReview({
         onWorkoutSaved?.();
         if (getSessionValues().soundEnabled) {
             try {
-                sessionStorage.setItem("mustmake_pending_discard_sound", "true");
+                sessionStorage.setItem(
+                    "mustmake_pending_discard_sound",
+                    "true"
+                );
             } catch (error) {
-                console.warn("Could not queue the session discard sound.", error);
+                console.warn(
+                    "Could not queue the session discard sound.",
+                    error
+                );
             }
         }
         window.location.replace("/today");
@@ -155,12 +161,15 @@ export function createWorkoutReview({
 
         correctionError.textContent = valid
             ? ""
-            : correctionErrorMessage(parsed, minimum, maximum, isPlank, isJumpCount);
+            : correctionErrorMessage(
+                  parsed,
+                  minimum,
+                  maximum,
+                  isPlank,
+                  isJumpCount
+              );
 
-        correction.setAttribute(
-            "aria-invalid",
-            String(!valid)
-        );
+        correction.setAttribute("aria-invalid", String(!valid));
 
         return valid ? parsed : null;
     }
@@ -173,7 +182,9 @@ export function createWorkoutReview({
 
         const rawWeight = weightInput ? weightInput.value.trim() : "";
         const weight = weightInput
-            ? (rawWeight === "" ? NaN : Number(rawWeight))
+            ? rawWeight === ""
+                ? NaN
+                : Number(rawWeight)
             : null;
 
         if (
@@ -222,7 +233,9 @@ export function createWorkoutReview({
         saveInFlight = true;
 
         onStatus("saving", "Saving reviewed workout…");
-        const saveToast = window.showToast("Saving your reviewed workout…", { type: "loading" });
+        const saveToast = window.showToast("Saving your reviewed workout…", {
+            type: "loading"
+        });
 
         try {
             const saveResult = await saveReviewedWorkout({
@@ -251,7 +264,10 @@ export function createWorkoutReview({
 
                 saveToast?.update(
                     "Your sign-in expired. Sign in again; this reviewed session has not been discarded.",
-                    { type: "warning", action: { label: "Sign in", href: "/login" } }
+                    {
+                        type: "warning",
+                        action: { label: "Sign in", href: "/login" }
+                    }
                 );
 
                 onStatus("finished", "Sign-in required to save.");
@@ -267,29 +283,28 @@ export function createWorkoutReview({
             console.error("AI workout save error:", error);
 
             saveToast?.update(
-                error.message || "Could not connect to the server. Your reviewed session is still available to retry.",
+                error.message ||
+                    "Could not connect to the server. Your reviewed session is still available to retry.",
                 { type: "error" }
             );
 
-            onStatus("finished", "Save failed. Review is preserved; retry when ready.");
+            onStatus(
+                "finished",
+                "Save failed. Review is preserved; retry when ready."
+            );
         } finally {
             saveInFlight = false;
 
-            if (
-                getLifecycle() === "finished" ||
-                getLifecycle() === "saved"
-            ) {
+            if (getLifecycle() === "finished" || getLifecycle() === "saved") {
                 saveButton.disabled = getLifecycle() === "saved";
             }
         }
     }
 
     finishButton.addEventListener("click", finish, { signal });
-    summary.addEventListener(
-        "cancel",
-        event => event.preventDefault(),
-        { signal }
-    );
+    summary.addEventListener("cancel", event => event.preventDefault(), {
+        signal
+    });
     saveButton.addEventListener("click", save, { signal });
     discardButton.addEventListener("click", discard, { signal });
     correction.addEventListener("input", validate, { signal });

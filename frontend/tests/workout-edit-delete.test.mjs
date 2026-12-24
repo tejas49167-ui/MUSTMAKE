@@ -23,8 +23,15 @@ const workoutScriptSource = await readFile(
     new URL("../js/features/workouts/script.js", import.meta.url),
     "utf8"
 );
+const workoutEditingSource = await readFile(
+    new URL("../js/features/workouts/editing.js", import.meta.url),
+    "utf8"
+);
 const exercisesConfig = JSON.parse(
-    await readFile(new URL("../../backend/config/exercises.json", import.meta.url), "utf8")
+    await readFile(
+        new URL("../../backend/config/exercises.json", import.meta.url),
+        "utf8"
+    )
 );
 
 function parseAttributes(attrString) {
@@ -111,7 +118,9 @@ class MockElement {
 
     get textContent() {
         if (this.children.length === 0) return this._text;
-        return this._text + this.children.map(child => child.textContent).join("");
+        return (
+            this._text + this.children.map(child => child.textContent).join("")
+        );
     }
 
     set textContent(value) {
@@ -257,7 +266,10 @@ class MockElement {
             return this.id === selector.slice(1);
         }
         if (selector === "button[data-action]") {
-            return this.tagName === "button" && Object.hasOwn(this.dataset, "action");
+            return (
+                this.tagName === "button" &&
+                Object.hasOwn(this.dataset, "action")
+            );
         }
         if (selector === "[data-workout-id]") {
             return Object.hasOwn(this.dataset, "workoutId");
@@ -297,7 +309,8 @@ class MockElement {
     get elements() {
         const controls = this.querySelectorAll("input, select");
         return {
-            namedItem: name => controls.find(control => control.name === name) || null
+            namedItem: name =>
+                controls.find(control => control.name === name) || null
         };
     }
 }
@@ -315,7 +328,11 @@ function createHarness({ page, fetchHandler }) {
             return frag;
         },
         getElementById(id) {
-            return doc.elementsById.get(id) || doc.body?.querySelector(`#${id}`) || null;
+            return (
+                doc.elementsById.get(id) ||
+                doc.body?.querySelector(`#${id}`) ||
+                null
+            );
         }
     };
     doc.body = new MockElement("body", doc);
@@ -335,7 +352,10 @@ function createHarness({ page, fetchHandler }) {
         removeItem: key => storageMap.delete(key)
     };
     const localStorageMock = {
-        getItem: key => (key === "user" ? JSON.stringify({ _id: "user-1", name: "Athlete" }) : null),
+        getItem: key =>
+            key === "user"
+                ? JSON.stringify({ _id: "user-1", name: "Athlete" })
+                : null,
         removeItem: () => {}
     };
 
@@ -383,13 +403,22 @@ function createHarness({ page, fetchHandler }) {
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);
     vm.runInContext(sessionCacheSource, context);
+    vm.runInContext(workoutEditingSource, context);
     context.window.MUSTMAKE.loadExerciseCatalog = async () => exercisesConfig;
 
-    return { context, doc, sessionStorageMock, toasts, getDiscardSoundCalls: () => discardSoundCalls };
+    return {
+        context,
+        doc,
+        sessionStorageMock,
+        toasts,
+        getDiscardSoundCalls: () => discardSoundCalls
+    };
 }
 
 test("Today page edits workouts and updates streak + caches on delete of first daily workout", async () => {
-    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const todayStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata"
+    }).format(new Date());
     const fetchCalls = [];
     let currentWorkouts = [
         {
@@ -403,45 +432,66 @@ test("Today page edits workouts and updates streak + caches on delete of first d
     ];
     let currentStreak = 1;
 
-    const { context, doc, sessionStorageMock, toasts, getDiscardSoundCalls } = createHarness({
-        page: "today",
-        fetchHandler: async (url, init = {}) => {
-            fetchCalls.push({ url, method: init.method || "GET", body: init.body });
-            if (url.endsWith("/api/workouts/dashboard")) {
-                return {
-                    status: 200,
-                    ok: true,
-                    json: async () => ({ workouts: currentWorkouts, streak: currentStreak })
-                };
+    const { context, doc, sessionStorageMock, toasts, getDiscardSoundCalls } =
+        createHarness({
+            page: "today",
+            fetchHandler: async (url, init = {}) => {
+                fetchCalls.push({
+                    url,
+                    method: init.method || "GET",
+                    body: init.body
+                });
+                if (url.endsWith("/api/workouts/dashboard")) {
+                    return {
+                        status: 200,
+                        ok: true,
+                        json: async () => ({
+                            workouts: currentWorkouts,
+                            streak: currentStreak
+                        })
+                    };
+                }
+                if (
+                    url.endsWith("/api/workouts/w-1") &&
+                    init.method === "PUT"
+                ) {
+                    const payload = JSON.parse(init.body);
+                    currentWorkouts = [
+                        {
+                            _id: "w-1",
+                            exercise: payload.exercise,
+                            weight: payload.weight,
+                            reps: payload.reps,
+                            sets: payload.sets,
+                            date: todayStr
+                        }
+                    ];
+                    return {
+                        status: 200,
+                        ok: true,
+                        json: async () => ({
+                            workout: currentWorkouts[0],
+                            streak: currentStreak
+                        })
+                    };
+                }
+                if (
+                    url.endsWith("/api/workouts/w-1") &&
+                    init.method === "DELETE"
+                ) {
+                    currentWorkouts = [];
+                    currentStreak = 0;
+                    return {
+                        status: 200,
+                        ok: true,
+                        json: async () => ({ success: true, streak: 0 })
+                    };
+                }
+                throw new Error(
+                    `Unexpected fetch: ${init.method || "GET"} ${url}`
+                );
             }
-            if (url.endsWith("/api/workouts/w-1") && init.method === "PUT") {
-                const payload = JSON.parse(init.body);
-                currentWorkouts = [{
-                    _id: "w-1",
-                    exercise: payload.exercise,
-                    weight: payload.weight,
-                    reps: payload.reps,
-                    sets: payload.sets,
-                    date: todayStr
-                }];
-                return {
-                    status: 200,
-                    ok: true,
-                    json: async () => ({ workout: currentWorkouts[0], streak: currentStreak })
-                };
-            }
-            if (url.endsWith("/api/workouts/w-1") && init.method === "DELETE") {
-                currentWorkouts = [];
-                currentStreak = 0;
-                return {
-                    status: 200,
-                    ok: true,
-                    json: async () => ({ success: true, streak: 0 })
-                };
-            }
-            throw new Error(`Unexpected fetch: ${init.method || "GET"} ${url}`);
-        }
-    });
+        });
 
     vm.runInContext(workoutScriptSource, context);
     await new Promise(resolve => setTimeout(resolve, 20));
@@ -460,7 +510,10 @@ test("Today page edits workouts and updates streak + caches on delete of first d
     const editDialog = doc.body.querySelector(".workout-edit-dialog");
     assert.ok(editDialog && editDialog.open);
     assert.equal(editDialog.querySelector(".workout-dialog-cancel"), null);
-    assert.equal(editDialog.querySelector(".popup-cancel-hint")?.textContent, "Cancel");
+    assert.equal(
+        editDialog.querySelector(".popup-cancel-hint")?.textContent,
+        "Cancel"
+    );
     const weightInput = editDialog.querySelector("#workoutEdit-weight");
     const repsInput = editDialog.querySelector("#workoutEdit-reps");
     const setsInput = editDialog.querySelector("#workoutEdit-sets");
@@ -474,7 +527,10 @@ test("Today page edits workouts and updates streak + caches on delete of first d
     await form.dispatchEvent({ type: "submit", bubbles: true });
     assert.equal(editDialog.open, true);
     assert.equal(editDialog.querySelector("#workoutEditError").hidden, false);
-    assert.equal(fetchCalls.some(call => call.method === "PUT"), false);
+    assert.equal(
+        fetchCalls.some(call => call.method === "PUT"),
+        false
+    );
 
     // Valid edit submits PUT and updates DOM + cache
     weightInput.value = "5";
@@ -487,7 +543,9 @@ test("Today page edits workouts and updates streak + caches on delete of first d
         userWorkouts.querySelector(".workout-details").textContent,
         "5 kg each hand · 12 reps × 3 sets = 36 reps"
     );
-    const cachedAfterEdit = JSON.parse(sessionStorageMock.getItem("mustmake_today_workouts_user-1"));
+    const cachedAfterEdit = JSON.parse(
+        sessionStorageMock.getItem("mustmake_today_workouts_user-1")
+    );
     assert.equal(cachedAfterEdit[0].reps, 12);
     assert.equal(cachedAfterEdit[0].weight, 5);
     assert.equal(toasts.at(-1).message, "Workout updated.");
@@ -498,14 +556,20 @@ test("Today page edits workouts and updates streak + caches on delete of first d
 
     const deleteDialog = doc.body.querySelector(".workout-delete-dialog");
     assert.ok(deleteDialog && deleteDialog.open);
-    assert.match(deleteDialog.querySelector("#workoutDeleteMessage").textContent, /Todays streak dont count/);
+    assert.match(
+        deleteDialog.querySelector("#workoutDeleteMessage").textContent,
+        /Todays streak dont count/
+    );
 
     await deleteDialog.querySelector(".workout-dialog-confirm-delete").click();
     assert.equal(deleteDialog.open, false);
     assert.equal(getDiscardSoundCalls(), 1);
     assert.equal(streakEl.textContent, "0");
     assert.equal(sessionStorageMock.getItem("mustmake_streak_user-1"), "0");
-    assert.equal(sessionStorageMock.getItem("mustmake_today_workouts_user-1"), "[]");
+    assert.equal(
+        sessionStorageMock.getItem("mustmake_today_workouts_user-1"),
+        "[]"
+    );
     assert.equal(userWorkouts.querySelectorAll(".workout-item").length, 0);
     assert.ok(userWorkouts.querySelector(".no-workout"));
     assert.equal(toasts.at(-1).message, "Workout deleted.");
@@ -520,45 +584,73 @@ test("History page allows edit and delete only on today's workouts, deletes empt
             month: "2-digit",
             day: "2-digit"
         }).formatToParts(d);
-        const map = Object.fromEntries(parts.filter(p => p.type !== "literal").map(p => [p.type, p.value]));
+        const map = Object.fromEntries(
+            parts.filter(p => p.type !== "literal").map(p => [p.type, p.value])
+        );
         return `${map.year}-${map.month}-${map.day}`;
     };
     const todayStr = formatIstDate(0);
     const yesterdayStr = formatIstDate(-1);
     const dayBeforeYesterdayStr = formatIstDate(-2);
 
-    const { context, doc, sessionStorageMock, getDiscardSoundCalls } = createHarness({
-        page: "history",
-        fetchHandler: async (url, init = {}) => {
-            if (url.includes("/api/workouts/history")) {
-                return {
-                    status: 200,
-                    ok: true,
-                    json: async () => ({
-                        workouts: [
-                            { _id: "h-1", exercise: "Plank", duration: 60, date: todayStr },
-                            { _id: "h-2", exercise: "Running", amount: 3, duration: 900, unit: "km", date: yesterdayStr },
-                            { _id: "h-3", exercise: "Squats", reps: 15, sets: 2, date: dayBeforeYesterdayStr }
-                        ],
-                        nextCursor: null
-                    })
-                };
+    const { context, doc, sessionStorageMock, getDiscardSoundCalls } =
+        createHarness({
+            page: "history",
+            fetchHandler: async (url, init = {}) => {
+                if (url.includes("/api/workouts/history")) {
+                    return {
+                        status: 200,
+                        ok: true,
+                        json: async () => ({
+                            workouts: [
+                                {
+                                    _id: "h-1",
+                                    exercise: "Plank",
+                                    duration: 60,
+                                    date: todayStr
+                                },
+                                {
+                                    _id: "h-2",
+                                    exercise: "Running",
+                                    amount: 3,
+                                    duration: 900,
+                                    unit: "km",
+                                    date: yesterdayStr
+                                },
+                                {
+                                    _id: "h-3",
+                                    exercise: "Squats",
+                                    reps: 15,
+                                    sets: 2,
+                                    date: dayBeforeYesterdayStr
+                                }
+                            ],
+                            nextCursor: null
+                        })
+                    };
+                }
+                if (
+                    url.endsWith("/api/workouts/h-1") &&
+                    init.method === "DELETE"
+                ) {
+                    return {
+                        status: 200,
+                        ok: true,
+                        json: async () => ({ success: true, streak: 0 })
+                    };
+                }
+                throw new Error(
+                    `Unexpected fetch: ${init.method || "GET"} ${url}`
+                );
             }
-            if (url.endsWith("/api/workouts/h-1") && init.method === "DELETE") {
-                return {
-                    status: 200,
-                    ok: true,
-                    json: async () => ({ success: true, streak: 0 })
-                };
-            }
-            throw new Error(`Unexpected fetch: ${init.method || "GET"} ${url}`);
-        }
-    });
+        });
 
     sessionStorageMock.setItem("mustmake_streak_user-1", "1");
     sessionStorageMock.setItem(
         "mustmake_today_workouts_user-1",
-        JSON.stringify([{ _id: "h-1", exercise: "Plank", duration: 60, date: todayStr }])
+        JSON.stringify([
+            { _id: "h-1", exercise: "Plank", duration: 60, date: todayStr }
+        ])
     );
 
     vm.runInContext(workoutScriptSource, context);
@@ -579,7 +671,10 @@ test("History page allows edit and delete only on today's workouts, deletes empt
     await firstDeleteBtn.click();
     const deleteDialog = doc.body.querySelector(".workout-delete-dialog");
     assert.equal(deleteDialog.querySelector(".workout-dialog-cancel"), null);
-    assert.equal(deleteDialog.querySelector(".popup-cancel-hint")?.textContent, "Cancel");
+    assert.equal(
+        deleteDialog.querySelector(".popup-cancel-hint")?.textContent,
+        "Cancel"
+    );
     await deleteDialog.click();
     assert.equal(deleteDialog.open, false);
     assert.equal(getDiscardSoundCalls(), 0);
@@ -591,16 +686,42 @@ test("History page allows edit and delete only on today's workouts, deletes empt
     assert.equal(history.querySelectorAll(".history-day").length, 2);
     assert.equal(history.querySelectorAll(".history-workout").length, 2);
     assert.equal(sessionStorageMock.getItem("mustmake_streak_user-1"), "0");
-    assert.equal(sessionStorageMock.getItem("mustmake_today_workouts_user-1"), "[]");
+    assert.equal(
+        sessionStorageMock.getItem("mustmake_today_workouts_user-1"),
+        "[]"
+    );
 });
 
 test("Today page edit dialog enforces exercise-specific distance, jumps, duration, and speed limits", async () => {
     const fetchCalls = [];
-    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const todayStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata"
+    }).format(new Date());
     const currentWorkouts = [
-        { _id: "w-swim", exercise: "Swimming", amount: 2, duration: 3600, unit: "km", date: todayStr },
-        { _id: "w-jump", exercise: "Skipping Rope", amount: 200, duration: 120, unit: "jumps", date: todayStr },
-        { _id: "w-raise", exercise: "Lateral Raises", weight: 10, reps: 15, sets: 3, date: todayStr }
+        {
+            _id: "w-swim",
+            exercise: "Swimming",
+            amount: 2,
+            duration: 3600,
+            unit: "km",
+            date: todayStr
+        },
+        {
+            _id: "w-jump",
+            exercise: "Skipping Rope",
+            amount: 200,
+            duration: 120,
+            unit: "jumps",
+            date: todayStr
+        },
+        {
+            _id: "w-raise",
+            exercise: "Lateral Raises",
+            weight: 10,
+            reps: 15,
+            sets: 3,
+            date: todayStr
+        }
     ];
 
     const { context, doc } = createHarness({
@@ -632,17 +753,26 @@ test("Today page edit dialog enforces exercise-specific distance, jumps, duratio
     let form = editDialog.querySelector("form");
     editDialog.querySelector("#workoutEdit-amount").value = "26";
     await form.dispatchEvent({ type: "submit", bubbles: true });
-    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Distance must be between 0\.01 and 25 km/);
+    assert.match(
+        editDialog.querySelector("#workoutEditError").textContent,
+        /Distance must be between 0\.01 and 25 km/
+    );
 
     editDialog.querySelector("#workoutEdit-amount").value = "10";
     editDialog.querySelector("#workoutEdit-durationMinutes").value = "481";
     await form.dispatchEvent({ type: "submit", bubbles: true });
-    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Duration must be up to 480 minutes/);
+    assert.match(
+        editDialog.querySelector("#workoutEditError").textContent,
+        /Duration must be up to 480 minutes/
+    );
 
     editDialog.querySelector("#workoutEdit-amount").value = "10";
     editDialog.querySelector("#workoutEdit-durationMinutes").value = "10";
     await form.dispatchEvent({ type: "submit", bubbles: true });
-    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Swimming speed cannot exceed 15 km\/h/);
+    assert.match(
+        editDialog.querySelector("#workoutEditError").textContent,
+        /Swimming speed cannot exceed 15 km\/h/
+    );
     await editDialog.click();
 
     // 2. Skipping Rope: rejects jumps > 10000 and rate > 8 jumps/sec
@@ -652,12 +782,18 @@ test("Today page edit dialog enforces exercise-specific distance, jumps, duratio
     form = editDialog.querySelector("form");
     editDialog.querySelector("#workoutEdit-amount").value = "10001";
     await form.dispatchEvent({ type: "submit", bubbles: true });
-    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Jumps must be a whole number between 1 and 10000/);
+    assert.match(
+        editDialog.querySelector("#workoutEditError").textContent,
+        /Jumps must be a whole number between 1 and 10000/
+    );
 
     editDialog.querySelector("#workoutEdit-amount").value = "600";
     editDialog.querySelector("#workoutEdit-durationMinutes").value = "1";
     await form.dispatchEvent({ type: "submit", bubbles: true });
-    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Skipping Rope rate cannot exceed 8 jumps per second/);
+    assert.match(
+        editDialog.querySelector("#workoutEditError").textContent,
+        /Skipping Rope rate cannot exceed 8 jumps per second/
+    );
     await editDialog.click();
 
     // 3. Lateral Raises: rejects weight > 30 kg
@@ -667,17 +803,70 @@ test("Today page edit dialog enforces exercise-specific distance, jumps, duratio
     form = editDialog.querySelector("form");
     editDialog.querySelector("#workoutEdit-weight").value = "35";
     await form.dispatchEvent({ type: "submit", bubbles: true });
-    assert.match(editDialog.querySelector("#workoutEditError").textContent, /Weight must be between 0 and 30 kg/);
+    assert.match(
+        editDialog.querySelector("#workoutEditError").textContent,
+        /Weight must be between 0 and 30 kg/
+    );
 
-    assert.equal(fetchCalls.some(call => call.method === "PUT"), false);
+    assert.equal(
+        fetchCalls.some(call => call.method === "PUT"),
+        false
+    );
+});
+
+test("workout editor infers compatible field ranges when the exercise catalog is unavailable", async () => {
+    const { context } = createHarness({
+        page: "today",
+        fetchHandler: async () => {
+            throw new Error(
+                "No fetch should be needed to infer an existing workout."
+            );
+        }
+    });
+    context.window.MUSTMAKE.loadExerciseCatalog = async () => {
+        throw new Error("catalog unavailable");
+    };
+    const inferredConfig =
+        await context.window.MUSTMAKE.workoutEditing.resolveExerciseConfig({
+            exercise: "Cycling",
+            amount: 200,
+            duration: 3600,
+            unit: "km"
+        });
+    assert.equal(inferredConfig.manualType, "distance-duration");
+    assert.equal(
+        inferredConfig.fields.find(field => field.name === "amount").max,
+        200
+    );
+    assert.equal(
+        inferredConfig.fields.find(field => field.name === "durationMinutes")
+            .max,
+        720
+    );
 });
 
 test("Today page edits Push-ups type (Normal, Incline, Decline) and preserves unspecified AI Push-ups type", async () => {
-    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const todayStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata"
+    }).format(new Date());
     const putBodies = [];
     let currentWorkouts = [
-        { _id: "w-push-manual", exercise: "Push-ups", variant: "Decline", reps: 15, sets: 3, date: todayStr },
-        { _id: "w-push-ai", exercise: "Push-ups", variant: null, reps: 12, sets: 1, date: todayStr }
+        {
+            _id: "w-push-manual",
+            exercise: "Push-ups",
+            variant: "Decline",
+            reps: 15,
+            sets: 3,
+            date: todayStr
+        },
+        {
+            _id: "w-push-ai",
+            exercise: "Push-ups",
+            variant: null,
+            reps: 12,
+            sets: 1,
+            date: todayStr
+        }
     ];
 
     const { context, doc, sessionStorageMock } = createHarness({
@@ -695,9 +884,7 @@ test("Today page edits Push-ups type (Normal, Incline, Decline) and preserves un
                 const payload = JSON.parse(init.body);
                 putBodies.push({ id, payload });
                 currentWorkouts = currentWorkouts.map(item =>
-                    item._id === id
-                        ? { ...item, ...payload }
-                        : item
+                    item._id === id ? { ...item, ...payload } : item
                 );
                 return {
                     status: 200,
@@ -716,7 +903,9 @@ test("Today page edits Push-ups type (Normal, Incline, Decline) and preserves un
     await new Promise(resolve => setTimeout(resolve, 20));
 
     const userWorkouts = doc.getElementById("userWorkouts");
-    const detailTexts = userWorkouts.querySelectorAll(".workout-details").map(el => el.textContent);
+    const detailTexts = userWorkouts
+        .querySelectorAll(".workout-details")
+        .map(el => el.textContent);
     assert.deepEqual(detailTexts, [
         "Decline · 15 reps × 3 sets = 45 reps",
         "12 reps × 1 sets = 12 reps"
@@ -738,7 +927,9 @@ test("Today page edits Push-ups type (Normal, Incline, Decline) and preserves un
     );
     variantSelect.value = "Incline";
     editDialog.querySelector("#workoutEdit-reps").value = "20";
-    await editDialog.querySelector("form").dispatchEvent({ type: "submit", bubbles: true });
+    await editDialog
+        .querySelector("form")
+        .dispatchEvent({ type: "submit", bubbles: true });
 
     assert.equal(editDialog.open, false);
     assert.deepEqual(putBodies[0], {
@@ -749,7 +940,9 @@ test("Today page edits Push-ups type (Normal, Incline, Decline) and preserves un
         userWorkouts.querySelectorAll(".workout-details")[0].textContent,
         "Incline · 20 reps × 3 sets = 60 reps"
     );
-    const cachedAfterManualEdit = JSON.parse(sessionStorageMock.getItem("mustmake_today_workouts_user-1"));
+    const cachedAfterManualEdit = JSON.parse(
+        sessionStorageMock.getItem("mustmake_today_workouts_user-1")
+    );
     assert.equal(cachedAfterManualEdit[0].variant, "Incline");
 
     // Edit AI Push-ups (variant: null): keeps Not specified selected and sends variant: null when only reps change
@@ -763,7 +956,9 @@ test("Today page edits Push-ups type (Normal, Incline, Decline) and preserves un
         ["", "Normal", "Incline", "Decline"]
     );
     editDialog.querySelector("#workoutEdit-reps").value = "14";
-    await editDialog.querySelector("form").dispatchEvent({ type: "submit", bubbles: true });
+    await editDialog
+        .querySelector("form")
+        .dispatchEvent({ type: "submit", bubbles: true });
 
     assert.deepEqual(putBodies[1], {
         id: "w-push-ai",

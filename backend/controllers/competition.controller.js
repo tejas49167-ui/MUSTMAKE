@@ -27,8 +27,13 @@ const addCompetitor = async (req, res) => {
             return res.status(404).json({ message: "User not found." });
         }
 
-        if (competitor.isPrivate && String(competitor._id) !== String(req.userId)) {
-            return res.status(403).json({ message: "This account is private." });
+        if (
+            competitor.isPrivate &&
+            String(competitor._id) !== String(req.userId)
+        ) {
+            return res
+                .status(403)
+                .json({ message: "This account is private." });
         }
 
         const existing = await Competition.findOne({
@@ -90,7 +95,9 @@ const removeCompetitor = async (req, res) => {
         }
 
         logFailure("Remove competition failed.", error);
-        return res.status(500).json({ message: "Could not remove competitor." });
+        return res
+            .status(500)
+            .json({ message: "Could not remove competitor." });
     }
 };
 
@@ -112,7 +119,9 @@ const getCompetitors = async (req, res) => {
 
         const today = getDateString();
         const records = await Workout.find({ user: { $in: ids }, date: today })
-            .select("user exercise variant reps sets weight amount duration unit date createdAt")
+            .select(
+                "user exercise variant reps sets weight amount duration unit date createdAt"
+            )
             .sort({ createdAt: 1 })
             .lean();
 
@@ -131,7 +140,8 @@ const getCompetitors = async (req, res) => {
                 name: item.competitor.name,
                 username: item.competitor.username,
                 profilePicture: item.competitor.profilePicture,
-                todayWorkouts: workoutsByUser.get(item.competitor._id.toString()) || []
+                todayWorkouts:
+                    workoutsByUser.get(item.competitor._id.toString()) || []
             }));
 
         return res.json(result);

@@ -15,8 +15,15 @@ const exerciseDetailSource = await readFile(
     new URL("../js/features/exercises/exercise-detail.js", import.meta.url),
     "utf8"
 );
+const exerciseFormSource = await readFile(
+    new URL("../js/features/exercises/exercise-form.js", import.meta.url),
+    "utf8"
+);
 const exercisesConfig = JSON.parse(
-    await readFile(new URL("../../backend/config/exercises.json", import.meta.url), "utf8")
+    await readFile(
+        new URL("../../backend/config/exercises.json", import.meta.url),
+        "utf8"
+    )
 );
 
 function parseAttributes(attrString) {
@@ -94,7 +101,9 @@ class MockElement {
 
     get textContent() {
         if (this.children.length === 0) return this._text;
-        return this._text + this.children.map(child => child.textContent).join("");
+        return (
+            this._text + this.children.map(child => child.textContent).join("")
+        );
     }
 
     set textContent(value) {
@@ -202,7 +211,9 @@ class MockElement {
         this.querySelectorAll("input, select").forEach(control => {
             if (control.tagName === "select") {
                 const options = control.querySelectorAll("option");
-                const defaultOption = options.find(opt => opt.attributes.has("selected")) || options[0];
+                const defaultOption =
+                    options.find(opt => opt.attributes.has("selected")) ||
+                    options[0];
                 control.value = defaultOption ? defaultOption.value : "";
             } else {
                 control.value = "";
@@ -215,8 +226,10 @@ class MockElement {
             return selector.split(",").some(part => this.matches(part.trim()));
         }
         if (selector.startsWith("#")) return this.id === selector.slice(1);
-        if (selector.startsWith(".")) return this._className.split(/\s+/).includes(selector.slice(1));
-        if (selector === "[data-exercise-mode]") return Object.hasOwn(this.dataset, "exerciseMode");
+        if (selector.startsWith("."))
+            return this._className.split(/\s+/).includes(selector.slice(1));
+        if (selector === "[data-exercise-mode]")
+            return Object.hasOwn(this.dataset, "exerciseMode");
         if (selector === "button[type='submit']") {
             return this.tagName === "button" && this.type === "submit";
         }
@@ -242,7 +255,8 @@ class MockElement {
     get elements() {
         const controls = this.querySelectorAll("input, select");
         return {
-            namedItem: name => controls.find(control => control.name === name) || null
+            namedItem: name =>
+                controls.find(control => control.name === name) || null
         };
     }
 }
@@ -266,7 +280,12 @@ class FakeFormData {
     }
 }
 
-function createDetailHarness({ slug = "push-ups", signedIn = true, storageMap = new Map(), fetchHandler }) {
+function createDetailHarness({
+    slug = "push-ups",
+    signedIn = true,
+    storageMap = new Map(),
+    fetchHandler
+}) {
     const doc = {
         title: "",
         body: null,
@@ -286,7 +305,10 @@ function createDetailHarness({ slug = "push-ups", signedIn = true, storageMap = 
         removeItem: key => storageMap.delete(key)
     };
     const localStorageMock = {
-        getItem: key => (key === "user" && signedIn ? JSON.stringify({ _id: "user-1", name: "Athlete" }) : null),
+        getItem: key =>
+            key === "user" && signedIn
+                ? JSON.stringify({ _id: "user-1", name: "Athlete" })
+                : null,
         removeItem: () => {}
     };
 
@@ -321,25 +343,39 @@ function createDetailHarness({ slug = "push-ups", signedIn = true, storageMap = 
 
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);
+    vm.runInContext(exerciseFormSource, context);
     context.window.MUSTMAKE.loadExerciseCatalog = async () => exercisesConfig;
 
-    return { context, doc, root, sessionStorageMock, toasts, redirects, getCompletionQueued: () => completionQueued };
+    return {
+        context,
+        doc,
+        root,
+        sessionStorageMock,
+        toasts,
+        redirects,
+        getCompletionQueued: () => completionQueued
+    };
 }
 
 test("Push-ups manual entry offers Normal, Incline, and Decline types and submits the selected type", async () => {
     const fetchCalls = [];
-    const { context, root, toasts, redirects, getCompletionQueued } = createDetailHarness({
-        slug: "push-ups",
-        signedIn: true,
-        fetchHandler: async (url, init = {}) => {
-            fetchCalls.push({ url, method: init.method, body: JSON.parse(init.body) });
-            return {
-                status: 201,
-                ok: true,
-                json: async () => ({ _id: "w-1", ...JSON.parse(init.body) })
-            };
-        }
-    });
+    const { context, root, toasts, redirects, getCompletionQueued } =
+        createDetailHarness({
+            slug: "push-ups",
+            signedIn: true,
+            fetchHandler: async (url, init = {}) => {
+                fetchCalls.push({
+                    url,
+                    method: init.method,
+                    body: JSON.parse(init.body)
+                });
+                return {
+                    status: 201,
+                    ok: true,
+                    json: async () => ({ _id: "w-1", ...JSON.parse(init.body) })
+                };
+            }
+        });
 
     vm.runInContext(exerciseDetailSource, context);
     await new Promise(resolve => setTimeout(resolve, 20));
@@ -413,19 +449,28 @@ test("Push-ups manual entry preserves selected type across sign-in and non-varia
     const pending = JSON.parse(storageMap.get("mustmake_pending_workout"));
     assert.equal(pending.slug, "push-ups");
     assert.equal(pending.mode, "manual");
-    assert.deepEqual(pending.payload, { variant: "Incline", reps: "12", sets: "3" });
+    assert.deepEqual(pending.payload, {
+        variant: "Incline",
+        reps: "12",
+        sets: "3"
+    });
 
     // 2. After sign-in, page opens directly in Manual Entry with Incline restored
     const signedInHarness = createDetailHarness({
         slug: "push-ups",
         signedIn: true,
         storageMap,
-        fetchHandler: async () => ({ status: 201, ok: true, json: async () => ({}) })
+        fetchHandler: async () => ({
+            status: 201,
+            ok: true,
+            json: async () => ({})
+        })
     });
     vm.runInContext(exerciseDetailSource, signedInHarness.context);
     await new Promise(resolve => setTimeout(resolve, 20));
 
-    const restoredForm = signedInHarness.root.querySelector("#manualWorkoutForm");
+    const restoredForm =
+        signedInHarness.root.querySelector("#manualWorkoutForm");
     assert.ok(restoredForm);
     assert.equal(restoredForm.elements.namedItem("variant").value, "Incline");
     assert.equal(restoredForm.elements.namedItem("reps").value, "12");
@@ -435,7 +480,11 @@ test("Push-ups manual entry preserves selected type across sign-in and non-varia
     const squatsHarness = createDetailHarness({
         slug: "squats",
         signedIn: true,
-        fetchHandler: async () => ({ status: 201, ok: true, json: async () => ({}) })
+        fetchHandler: async () => ({
+            status: 201,
+            ok: true,
+            json: async () => ({})
+        })
     });
     vm.runInContext(exerciseDetailSource, squatsHarness.context);
     await new Promise(resolve => setTimeout(resolve, 20));

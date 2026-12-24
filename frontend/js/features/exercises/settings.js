@@ -58,7 +58,8 @@ function bindLocalSwitch(doc, win, { id, get, set, errorMessage }) {
 }
 
 async function requestJson(win, path, options = {}) {
-    const fetchFn = typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
+    const fetchFn =
+        typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
     const response = await fetchFn(`${win.backend_url}${path}`, options);
     const data = await response.json().catch(() => ({}));
 
@@ -77,7 +78,14 @@ async function requestJson(win, path, options = {}) {
     return data;
 }
 
-function createExpandableSection({ trigger, panel, loadingStatus, errorState, errorText, content }) {
+function createExpandableSection({
+    trigger,
+    panel,
+    loadingStatus,
+    errorState,
+    errorText,
+    content
+}) {
     function setExpanded(open) {
         if (panel) panel.hidden = !open;
         trigger?.setAttribute?.("aria-expanded", String(open));
@@ -153,7 +161,9 @@ function setupInlineReminder(doc, win, onUnauthorized) {
             if (actionButton) {
                 actionButton.textContent = saving
                     ? "Saving…"
-                    : (reminderEnabled ? "Don't remind me" : "Remind me");
+                    : reminderEnabled
+                      ? "Don't remind me"
+                      : "Remind me";
             }
         }
 
@@ -171,7 +181,10 @@ function setupInlineReminder(doc, win, onUnauthorized) {
 
         pendingLoad = (async () => {
             try {
-                const data = await requestJson(win, "/api/settings/email-notifications");
+                const data = await requestJson(
+                    win,
+                    "/api/settings/email-notifications"
+                );
                 emailPreferences = data.preferences;
                 syncReminderUI();
                 section.showContent();
@@ -181,7 +194,8 @@ function setupInlineReminder(doc, win, onUnauthorized) {
                     return;
                 }
                 emailPreferences = null;
-                const message = error.message || "Could not load reminder setting.";
+                const message =
+                    error.message || "Could not load reminder setting.";
                 section.showError(message);
                 if (section.isOpen()) {
                     win.showToast?.(message, { type: "error" });
@@ -205,18 +219,24 @@ function setupInlineReminder(doc, win, onUnauthorized) {
         syncReminderUI();
 
         try {
-            const data = await requestJson(win, "/api/settings/email-notifications", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(updatedPreferences)
-            });
+            const data = await requestJson(
+                win,
+                "/api/settings/email-notifications",
+                {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(updatedPreferences)
+                }
+            );
             emailPreferences = data.preferences;
         } catch (error) {
             if (error.status === 401) {
                 await onUnauthorized();
                 return;
             }
-            win.showToast?.(error.message || "Could not save preferences.", { type: "error" });
+            win.showToast?.(error.message || "Could not save preferences.", {
+                type: "error"
+            });
         } finally {
             saving = false;
             syncReminderUI();
@@ -232,7 +252,9 @@ function setupInlineReminder(doc, win, onUnauthorized) {
         return undefined;
     });
 
-    actionButton?.addEventListener("click", () => savePreference(!isReminderEnabled()));
+    actionButton?.addEventListener("click", () =>
+        savePreference(!isReminderEnabled())
+    );
 
     retryButton?.addEventListener("click", () => load());
 
@@ -315,7 +337,8 @@ function setupInlinePrivacy(doc, win, onUnauthorized) {
                     return;
                 }
                 isPrivate = null;
-                const message = error.message || "Could not load privacy setting.";
+                const message =
+                    error.message || "Could not load privacy setting.";
                 section.showError(message);
                 if (section.isOpen()) {
                     win.showToast?.(message, { type: "error" });
@@ -355,7 +378,11 @@ function setupInlinePrivacy(doc, win, onUnauthorized) {
     });
 
     doc.addEventListener("keydown", event => {
-        if (event.key === "Escape" && confirmOverlay && !confirmOverlay.hidden) {
+        if (
+            event.key === "Escape" &&
+            confirmOverlay &&
+            !confirmOverlay.hidden
+        ) {
             closeConfirmation();
         }
     });
@@ -387,7 +414,10 @@ function setupInlinePrivacy(doc, win, onUnauthorized) {
             }
             saving = false;
             closeConfirmation();
-            win.showToast?.(error.message || "Could not update account privacy.", { type: "error" });
+            win.showToast?.(
+                error.message || "Could not update account privacy.",
+                { type: "error" }
+            );
         } finally {
             saving = false;
             confirmButton.disabled = false;
@@ -409,7 +439,9 @@ function setupInlinePrivacy(doc, win, onUnauthorized) {
 }
 
 function syncSettingsAuthVisibility(doc, win) {
-    const notificationsPrivacyGroup = doc.getElementById("notificationsPrivacyGroup");
+    const notificationsPrivacyGroup = doc.getElementById(
+        "notificationsPrivacyGroup"
+    );
     const dangerZone = doc.getElementById("dangerZone");
     const signedIn = Boolean(win.MUSTMAKE?.hasSignedInUser?.());
 
@@ -457,7 +489,9 @@ export function initSettingsPage(doc = document, win = window) {
     let unauthorizedLogoutPromise = null;
     function handleUnauthorized() {
         if (!unauthorizedLogoutPromise) {
-            unauthorizedLogoutPromise = Promise.resolve(win.MUSTMAKE?.logout?.());
+            unauthorizedLogoutPromise = Promise.resolve(
+                win.MUSTMAKE?.logout?.()
+            );
         }
         return unauthorizedLogoutPromise;
     }

@@ -1,6 +1,8 @@
 const User = require("../models/User");
 const connectDB = require("../config/database");
-const { parseEmailPreferences } = require("../schemas/email-preferences.schemas");
+const {
+    parseEmailPreferences
+} = require("../schemas/email-preferences.schemas");
 const {
     REMINDER_TIME,
     REMINDER_TIME_ZONE,
@@ -31,7 +33,9 @@ async function getPreferences(req, res) {
         });
     } catch (error) {
         logFailure("Load email preferences failed.", error);
-        return res.status(500).json({ message: "Could not load email preferences." });
+        return res
+            .status(500)
+            .json({ message: "Could not load email preferences." });
     }
 }
 
@@ -44,23 +48,23 @@ async function updatePreferences(req, res) {
 
     try {
         await connectDB();
-        const user = await User.findById(req.userId)
-            .select("emailVerifiedAt emailPreferences");
+        const user = await User.findById(req.userId).select(
+            "emailVerifiedAt emailPreferences"
+        );
         if (!user) return res.status(404).json({ message: "User not found." });
 
         const current = user.emailPreferences || {};
         const updated = {
             enabled: values.enabled ?? current.enabled ?? false,
-            dailyExerciseReminder: values.dailyExerciseReminder ??
-                current.dailyExerciseReminder ?? false
+            dailyExerciseReminder:
+                values.dailyExerciseReminder ??
+                current.dailyExerciseReminder ??
+                false
         };
-        const isReminderEnabled = updated.enabled && updated.dailyExerciseReminder;
+        const isReminderEnabled =
+            updated.enabled && updated.dailyExerciseReminder;
         const nextReminderAt = isReminderEnabled
-            ? getNextReminderAt(
-                new Date(),
-                REMINDER_TIME,
-                REMINDER_TIME_ZONE
-            )
+            ? getNextReminderAt(new Date(), REMINDER_TIME, REMINDER_TIME_ZONE)
             : null;
         const fieldsToSave = {};
         for (const [key, value] of Object.entries(values)) {
@@ -73,7 +77,8 @@ async function updatePreferences(req, res) {
             { $set: fieldsToSave },
             { returnDocument: "after", runValidators: true }
         ).select("emailVerifiedAt emailPreferences");
-        if (!savedUser) return res.status(404).json({ message: "User not found." });
+        if (!savedUser)
+            return res.status(404).json({ message: "User not found." });
 
         return res.json({
             success: true,
@@ -81,7 +86,9 @@ async function updatePreferences(req, res) {
         });
     } catch (error) {
         logFailure("Update email preferences failed.", error);
-        return res.status(500).json({ message: "Could not save email preferences." });
+        return res
+            .status(500)
+            .json({ message: "Could not save email preferences." });
     }
 }
 

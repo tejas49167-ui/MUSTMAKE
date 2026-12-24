@@ -9,7 +9,8 @@ process.env.GOOGLE_CLIENT_SECRET ||= "test-google-client-secret";
 const app = require("../app");
 if (originalGoogleClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
 else process.env.GOOGLE_CLIENT_ID = originalGoogleClientId;
-if (originalGoogleClientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+if (originalGoogleClientSecret === undefined)
+    delete process.env.GOOGLE_CLIENT_SECRET;
 else process.env.GOOGLE_CLIENT_SECRET = originalGoogleClientSecret;
 
 test("GET /health reports 200 when MongoDB is connected and 503 when degraded, keeping GET / intact", async t => {

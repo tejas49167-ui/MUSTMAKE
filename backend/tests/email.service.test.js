@@ -62,7 +62,10 @@ test("Resend is selected by default when configured and sends the OTP", async t 
 
     assert.equal(requests.length, 1);
     assert.equal(requests[0][0], "https://api.resend.com/emails");
-    assert.equal(requests[0][1].headers.Authorization, "Bearer test-resend-key");
+    assert.equal(
+        requests[0][1].headers.Authorization,
+        "Bearer test-resend-key"
+    );
     const sentMessage = JSON.parse(requests[0][1].body);
     assert.deepEqual(
         {
@@ -209,7 +212,10 @@ test("Gmail delivery failures are logged without exposing credentials", async t 
         sendOTPEmail("person@example.com", "123456", "login"),
         error => {
             assert.equal(error.message, "Gmail email delivery failed.");
-            assert.doesNotMatch(error.message, /secret-gmail-password|person@example\.com|123456/);
+            assert.doesNotMatch(
+                error.message,
+                /secret-gmail-password|person@example\.com|123456/
+            );
             return true;
         }
     );
@@ -231,7 +237,10 @@ test("invalid provider configuration is rejected", t => {
     setEmailEnvironment({ EMAIL_PROVIDER: "unknown" });
     t.after(() => restoreEmailEnvironment(originalEnvironment));
 
-    assert.throws(() => getEmailProvider(), /EMAIL_PROVIDER must be either resend or gmail/);
+    assert.throws(
+        () => getEmailProvider(),
+        /EMAIL_PROVIDER must be either resend or gmail/
+    );
 });
 
 test("Resend delivery errors do not include credentials or email content", async t => {
@@ -256,8 +265,14 @@ test("Resend delivery errors do not include credentials or email content", async
     await assert.rejects(
         sendOTPEmail("person@example.com", "123456", "login"),
         error => {
-            assert.equal(error.message, "Resend email delivery failed (HTTP 422).");
-            assert.doesNotMatch(error.message, /secret-test-key|person@example\.com|123456/);
+            assert.equal(
+                error.message,
+                "Resend email delivery failed (HTTP 422)."
+            );
+            assert.doesNotMatch(
+                error.message,
+                /secret-test-key|person@example\.com|123456/
+            );
             return true;
         }
     );
@@ -300,7 +315,10 @@ test("exercise reminder uses Resend and returns its message ID", async t => {
     assert.deepEqual(result, { messageId: "resend-message-1" });
     assert.equal(requests.length, 1);
     assert.equal(requests[0][0], "https://api.resend.com/emails");
-    assert.equal(requests[0][1].headers.Authorization, "Bearer test-resend-key");
+    assert.equal(
+        requests[0][1].headers.Authorization,
+        "Bearer test-resend-key"
+    );
     assert.equal(
         requests[0][1].headers["Idempotency-Key"],
         "daily-exercise-reminder:user:2026-03-08"

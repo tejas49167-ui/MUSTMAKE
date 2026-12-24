@@ -12,8 +12,10 @@ function feedbackTone(message) {
 }
 
 function isSharedExerciseFeedback(message) {
-    return message?.startsWith("Can't see ") ||
-        SHARED_EXERCISE_FEEDBACK.has(message);
+    return (
+        message?.startsWith("Can't see ") ||
+        SHARED_EXERCISE_FEEDBACK.has(message)
+    );
 }
 
 function formatTime(seconds) {
@@ -27,7 +29,12 @@ function roundedDuration(milliseconds) {
     return Math.max(0, Math.floor(milliseconds / 1000));
 }
 
-export function createMonitorFeedback({ feedback, timeOutput, detector, isPlank }) {
+export function createMonitorFeedback({
+    feedback,
+    timeOutput,
+    detector,
+    isPlank
+}) {
     let lastAnimationAt = -Infinity;
     let lastRenderedSecond = -1;
 

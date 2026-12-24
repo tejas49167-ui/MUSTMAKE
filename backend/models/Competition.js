@@ -32,8 +32,4 @@ competitionSchema.index(
 
 competitionSchema.index({ competitor: 1 });
 
-module.exports =
-    mongoose.model(
-        "Competition",
-        competitionSchema
-    );
+module.exports = mongoose.model("Competition", competitionSchema);

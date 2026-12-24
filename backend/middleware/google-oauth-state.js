@@ -28,8 +28,10 @@ function safeEqual(left, right) {
     if (typeof left !== "string" || typeof right !== "string") return false;
     const leftBytes = Buffer.from(left);
     const rightBytes = Buffer.from(right);
-    return leftBytes.length === rightBytes.length &&
-        crypto.timingSafeEqual(leftBytes, rightBytes);
+    return (
+        leftBytes.length === rightBytes.length &&
+        crypto.timingSafeEqual(leftBytes, rightBytes)
+    );
 }
 
 function hashState(state) {
@@ -64,7 +66,9 @@ async function limitGoogleOAuthStart(req, res, next) {
             OAUTH_START_WINDOW_MS
         );
         if (!allowed) {
-            return res.status(429).send("Too many Google sign-in attempts. Try again later.");
+            return res
+                .status(429)
+                .send("Too many Google sign-in attempts. Try again later.");
         }
         return next();
     } catch (error) {
@@ -74,7 +78,8 @@ async function limitGoogleOAuthStart(req, res, next) {
 
 async function validateGoogleOAuthState(req, res, next) {
     const cookieState = getStateCookie(req);
-    const queryState = typeof req.query.state === "string" ? req.query.state : "";
+    const queryState =
+        typeof req.query.state === "string" ? req.query.state : "";
     res.set("Cache-Control", "no-store");
     res.clearCookie(STATE_COOKIE_NAME, stateCookieOptions());
 
@@ -83,7 +88,9 @@ async function validateGoogleOAuthState(req, res, next) {
         !/^[A-Za-z0-9_-]{43}$/.test(queryState) ||
         !safeEqual(cookieState, queryState)
     ) {
-        return res.status(400).send("Google sign-in state is invalid or expired.");
+        return res
+            .status(400)
+            .send("Google sign-in state is invalid or expired.");
     }
 
     try {
@@ -93,7 +100,9 @@ async function validateGoogleOAuthState(req, res, next) {
             expiresAt: { $gt: new Date() }
         });
         if (!state) {
-            return res.status(400).send("Google sign-in state is invalid or expired.");
+            return res
+                .status(400)
+                .send("Google sign-in state is invalid or expired.");
         }
         return next();
     } catch (error) {

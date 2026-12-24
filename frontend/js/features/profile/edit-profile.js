@@ -13,10 +13,13 @@ const socialDialog = document.getElementById("socialDialog");
 const socialUrlInput = document.getElementById("socialUrlInput");
 const saveSocialLinkButton = document.getElementById("saveProfileSocial");
 const safeSocialUrl = window.MUSTMAKE?.safeSocialUrl;
+const profileDataHelpers = window.MUSTMAKE?.profileData;
 const profileForm = document.getElementById("profileForm");
 const submitButton = profileForm?.querySelector('button[type="submit"]');
 const accountCreationLoader = document.getElementById("accountCreationLoader");
-const accountCreationLoaderMessage = document.getElementById("accountCreationLoaderMessage");
+const accountCreationLoaderMessage = document.getElementById(
+    "accountCreationLoaderMessage"
+);
 const isFirstSetupPage =
     document.body.id === "firstSetupPage" || Boolean(consentInput);
 const maxSocialLinks = 10;
@@ -46,7 +49,9 @@ if (firstDetailsBackWarningActive) {
     window.addEventListener("popstate", () => {
         if (!firstDetailsBackWarningActive) return;
         firstDetailsBackWarningActive = false;
-        window.alert("Going back may interrupt sign-in and cancel account setup. Stay on this page to finish.");
+        window.alert(
+            "Going back may interrupt sign-in and cancel account setup. Stay on this page to finish."
+        );
         window.history.back();
     });
 }
@@ -91,14 +96,18 @@ consentInput?.addEventListener("change", updateSubmitButton);
 updateSubmitButton();
 
 function updateSocialLinksCount() {
-    if (!socialLinksContainer || !socialLinksCount || !addSocialLinkButton) return;
+    if (!socialLinksContainer || !socialLinksCount || !addSocialLinkButton)
+        return;
     const count = getSocialLinksCount();
     socialLinksCount.textContent = `${count} of ${maxSocialLinks} links`;
-    if (saveSocialLinkButton) saveSocialLinkButton.disabled = count >= maxSocialLinks;
+    if (saveSocialLinkButton)
+        saveSocialLinkButton.disabled = count >= maxSocialLinks;
 }
 
 function getSocialLinksCount() {
-    return socialLinksContainer?.querySelectorAll(".social-link-item").length || 0;
+    return (
+        socialLinksContainer?.querySelectorAll(".social-link-item").length || 0
+    );
 }
 
 function addSocialLink(url = "") {
@@ -126,7 +135,10 @@ function addSocialLink(url = "") {
     const removeButton = document.createElement("button");
     removeButton.type = "button";
     removeButton.className = "saved-social-remove";
-    removeButton.setAttribute("aria-label", `Remove social link ${getSocialLinksCount() + 1}`);
+    removeButton.setAttribute(
+        "aria-label",
+        `Remove social link ${getSocialLinksCount() + 1}`
+    );
     removeButton.textContent = "×";
     removeButton.addEventListener("click", () => {
         item.remove();
@@ -160,15 +172,18 @@ saveSocialLinkButton?.addEventListener("click", () => {
         return;
     }
 
-    const existingUrls = [...socialLinksContainer.querySelectorAll(".social-link-item")]
-        .map(item => item.querySelector('[name="socialUrl[]"]').value);
+    const existingUrls = [
+        ...socialLinksContainer.querySelectorAll(".social-link-item")
+    ].map(item => item.querySelector('[name="socialUrl[]"]').value);
     if (existingUrls.some(url => safeSocialUrl?.(url) === safeUrl)) {
         window.showToast("That link is already added.", { type: "warning" });
         return;
     }
 
     if (getSocialLinksCount() >= maxSocialLinks) {
-        window.showToast(`You can add up to ${maxSocialLinks} social links.`, { type: "warning" });
+        window.showToast(`You can add up to ${maxSocialLinks} social links.`, {
+            type: "warning"
+        });
         return;
     }
 
@@ -234,9 +249,10 @@ async function loadProfile() {
         }
 
         if (nameInput) {
-            nameInput.value = isFirstSetupPage && user.name === user.username
-                ? ""
-                : user.name || "";
+            nameInput.value =
+                isFirstSetupPage && user.name === user.username
+                    ? ""
+                    : user.name || "";
         }
 
         ageInput.value = user.age ?? "";
@@ -256,9 +272,8 @@ async function loadProfile() {
         }
 
         if (socialLinksContainer) {
-            const savedSocialLinks = (Array.isArray(user.socials)
-                ? user.socials
-                : Object.values(user.socials || {}))
+            const savedSocialLinks = profileDataHelpers
+                .getSocialLinks(user.socials)
                 .filter(url => typeof url === "string" && url.trim())
                 .slice(0, maxSocialLinks);
             socialLinksContainer.replaceChildren();
@@ -286,14 +301,18 @@ profileForm.addEventListener("submit", async event => {
         updateAccountCreationLoader("Creating your account…");
         setAccountCreationLoaderVisible(true);
     }
-    const saveToast = window.showToast("Saving your profile…", { type: "loading" });
+    const saveToast = window.showToast("Saving your profile…", {
+        type: "loading"
+    });
     let signupCreated = false;
 
     try {
         const name = nameInput?.value.trim();
         if (
             nameInput &&
-            (!name || name.length < PROFILE_LIMITS.nameMin || name.length > PROFILE_LIMITS.nameMax)
+            (!name ||
+                name.length < PROFILE_LIMITS.nameMin ||
+                name.length > PROFILE_LIMITS.nameMax)
         ) {
             throw new Error(
                 `Please enter a name between ${PROFILE_LIMITS.nameMin} and ${PROFILE_LIMITS.nameMax} characters.`
@@ -303,27 +322,43 @@ profileForm.addEventListener("submit", async event => {
         const rawAge = String(ageInput.value ?? "").trim();
         if (rawAge !== "") {
             const age = Number(rawAge);
-            if (!Number.isInteger(age) || age < PROFILE_LIMITS.ageMin || age > PROFILE_LIMITS.ageMax) {
+            if (
+                !Number.isInteger(age) ||
+                age < PROFILE_LIMITS.ageMin ||
+                age > PROFILE_LIMITS.ageMax
+            ) {
                 throw new Error(
                     `Age must be a whole number between ${PROFILE_LIMITS.ageMin} and ${PROFILE_LIMITS.ageMax}.`
                 );
             }
         }
 
-        const rawHeight = heightInput ? String(heightInput.value ?? "").trim() : "";
+        const rawHeight = heightInput
+            ? String(heightInput.value ?? "").trim()
+            : "";
         if (rawHeight !== "") {
             const height = Number(rawHeight);
-            if (!Number.isFinite(height) || height < PROFILE_LIMITS.heightMin || height > PROFILE_LIMITS.heightMax) {
+            if (
+                !Number.isFinite(height) ||
+                height < PROFILE_LIMITS.heightMin ||
+                height > PROFILE_LIMITS.heightMax
+            ) {
                 throw new Error(
                     `Height must be between ${PROFILE_LIMITS.heightMin} and ${PROFILE_LIMITS.heightMax} cm.`
                 );
             }
         }
 
-        const rawWeight = weightInput ? String(weightInput.value ?? "").trim() : "";
+        const rawWeight = weightInput
+            ? String(weightInput.value ?? "").trim()
+            : "";
         if (rawWeight !== "") {
             const weight = Number(rawWeight);
-            if (!Number.isFinite(weight) || weight < PROFILE_LIMITS.weightMin || weight > PROFILE_LIMITS.weightMax) {
+            if (
+                !Number.isFinite(weight) ||
+                weight < PROFILE_LIMITS.weightMin ||
+                weight > PROFILE_LIMITS.weightMax
+            ) {
                 throw new Error(
                     `Weight must be between ${PROFILE_LIMITS.weightMin} and ${PROFILE_LIMITS.weightMax} kg.`
                 );
@@ -346,12 +381,18 @@ profileForm.addEventListener("submit", async event => {
 
         if (socialLinksContainer) {
             const socialLinks = [];
-            for (const item of socialLinksContainer.querySelectorAll(".social-link-item")) {
-                const url = item.querySelector('[name="socialUrl[]"]').value.trim();
+            for (const item of socialLinksContainer.querySelectorAll(
+                ".social-link-item"
+            )) {
+                const url = item
+                    .querySelector('[name="socialUrl[]"]')
+                    .value.trim();
                 if (url) socialLinks.push(url);
             }
             if (socialLinks.length > maxSocialLinks) {
-                throw new Error(`You can add up to ${maxSocialLinks} social links.`);
+                throw new Error(
+                    `You can add up to ${maxSocialLinks} social links.`
+                );
             }
             payload.socials = socialLinks;
         }
@@ -360,7 +401,8 @@ profileForm.addEventListener("submit", async event => {
         if (selectedPhoto && !pendingSignup) {
             updateAccountCreationLoader("Uploading your profile photo…");
             saveToast?.update("Uploading profile photo…", { type: "loading" });
-            const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
+            const uploadResult =
+                await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
             payload.profilePicture = uploadResult.secure_url;
         }
 
@@ -372,15 +414,18 @@ profileForm.addEventListener("submit", async event => {
         const profileEndpoint = pendingSignup
             ? "/api/auth/complete-signup"
             : isFirstSetupPage
-                ? "/api/profile/first-details"
-                : "/api/profile";
-        const response = await fetch(`${window.backend_url}${profileEndpoint}`, {
-            method: "PUT",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(payload)
-        });
+              ? "/api/profile/first-details"
+              : "/api/profile";
+        const response = await fetch(
+            `${window.backend_url}${profileEndpoint}`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            }
+        );
 
         const data = await response.json();
 
@@ -417,17 +462,25 @@ profileForm.addEventListener("submit", async event => {
         if (signupCreated && selectedPhoto) {
             updateAccountCreationLoader("Uploading your profile photo…");
             saveToast?.update("Uploading profile photo…", { type: "loading" });
-            const uploadResult = await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
-            const photoResponse = await fetch(`${window.backend_url}/api/profile`, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ profilePicture: uploadResult.secure_url })
-            });
+            const uploadResult =
+                await window.MUSTMAKE.uploadCloudinaryImage(selectedPhoto);
+            const photoResponse = await fetch(
+                `${window.backend_url}/api/profile`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        profilePicture: uploadResult.secure_url
+                    })
+                }
+            );
             const photoData = await photoResponse.json();
             if (!photoResponse.ok) {
-                throw new Error(photoData.message || "Could not save profile photo.");
+                throw new Error(
+                    photoData.message || "Could not save profile photo."
+                );
             }
             window.saveAuthenticatedSession(photoData.user);
         }
@@ -437,7 +490,10 @@ profileForm.addEventListener("submit", async event => {
         saveToast?.dismiss();
         window.queueToast("Profile saved.", "success");
         setTimeout(() => {
-            if (isFirstSetupPage && typeof window.redirectAfterFirstDetails === "function") {
+            if (
+                isFirstSetupPage &&
+                typeof window.redirectAfterFirstDetails === "function"
+            ) {
                 window.redirectAfterFirstDetails();
                 return;
             }

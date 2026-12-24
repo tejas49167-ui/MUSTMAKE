@@ -1,8 +1,6 @@
 const MEDIAPIPE_VERSION = "1.1.1";
-const MEDIAPIPE_MODULE =
-    `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
-const MEDIAPIPE_WASM =
-    `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
+const MEDIAPIPE_MODULE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
+const MEDIAPIPE_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
 const POSE_MODEL =
     "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
@@ -55,10 +53,9 @@ export async function createPoseLandmarkerWithFallback() {
         }
     }
 
-    throw new Error(
-        "Pose detection could not initialize on this device.",
-        { cause: initializationError }
-    );
+    throw new Error("Pose detection could not initialize on this device.", {
+        cause: initializationError
+    });
 }
 
 export function detectPoseFrame(landmarker, video, timestamp) {

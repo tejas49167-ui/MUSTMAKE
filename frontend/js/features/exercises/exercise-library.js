@@ -33,17 +33,20 @@
             return;
         }
 
-        const observer = new IntersectionObserver(entries => {
-            entries.forEach(entry => {
-                const video = entry.target;
+        const observer = new IntersectionObserver(
+            entries => {
+                entries.forEach(entry => {
+                    const video = entry.target;
 
-                if (entry.isIntersecting) {
-                    video.play().catch(() => {});
-                } else {
-                    video.pause();
-                }
-            });
-        }, { threshold: 0.4 });
+                    if (entry.isIntersecting) {
+                        video.play().catch(() => {});
+                    } else {
+                        video.pause();
+                    }
+                });
+            },
+            { threshold: 0.4 }
+        );
 
         videos.forEach(video => observer.observe(video));
     }
@@ -77,7 +80,9 @@
         } catch (error) {
             console.error("Exercise library error:", error);
             grid.replaceChildren();
-            window.showToast("The exercise library could not be loaded.", { type: "error" });
+            window.showToast("The exercise library could not be loaded.", {
+                type: "error"
+            });
         }
     }
 

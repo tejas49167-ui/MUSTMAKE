@@ -8,10 +8,15 @@
 
     function readPendingWorkout() {
         try {
-            const pending = JSON.parse(sessionStorage.getItem(PENDING_WORKOUT_KEY) || "null");
-            if (pending?.slug !== slug ||
+            const pending = JSON.parse(
+                sessionStorage.getItem(PENDING_WORKOUT_KEY) || "null"
+            );
+            if (
+                pending?.slug !== slug ||
                 !["manual", "ai"].includes(pending.mode) ||
-                !pending.payload || typeof pending.payload !== "object") {
+                !pending.payload ||
+                typeof pending.payload !== "object"
+            ) {
                 return null;
             }
             return pending;
@@ -23,11 +28,14 @@
 
     function storePendingWorkout(mode, payload) {
         try {
-            sessionStorage.setItem(PENDING_WORKOUT_KEY, JSON.stringify({
-                slug,
-                mode,
-                payload
-            }));
+            sessionStorage.setItem(
+                PENDING_WORKOUT_KEY,
+                JSON.stringify({
+                    slug,
+                    mode,
+                    payload
+                })
+            );
             return true;
         } catch (error) {
             console.warn("Could not preserve the pending workout.", error);
@@ -47,6 +55,7 @@
     const pendingWorkout = readPendingWorkout();
 
     const escapeHTML = window.MUSTMAKE.presentation.escapeHTML;
+    const exerciseForm = window.MUSTMAKE.exerciseForm;
 
     function renderMedia(exercise) {
         const media = exercise.media;
@@ -103,7 +112,10 @@
     }
 
     function renderVariantField(exercise) {
-        if (!Array.isArray(exercise.variants) || exercise.variants.length === 0) {
+        if (
+            !Array.isArray(exercise.variants) ||
+            exercise.variants.length === 0
+        ) {
             return "";
         }
         const id = "workout-variant";
@@ -112,9 +124,13 @@
             <div class="exercise-form-field">
                 <label for="${escapeHTML(id)}">${escapeHTML(label)}</label>
                 <select id="${escapeHTML(id)}" name="variant" required>
-                    ${exercise.variants.map((variant, index) => `
+                    ${exercise.variants
+                        .map(
+                            (variant, index) => `
                         <option value="${escapeHTML(variant)}"${index === 0 ? " selected" : ""}>${escapeHTML(variant)}</option>
-                    `).join("")}
+                    `
+                        )
+                        .join("")}
                 </select>
             </div>
         `;
@@ -141,7 +157,9 @@
 
     function renderAiMode(exercise) {
         const isPlank = exercise.slug === "plank";
-        const weightField = exercise.fields.find(field => field.name === "weight");
+        const weightField = exercise.fields.find(
+            field => field.name === "weight"
+        );
         const maxReviewedValue = getMaxReviewedValue(exercise);
 
         const correctionField = getCorrectionField(exercise);
@@ -176,18 +194,26 @@
                 </div>
 
                 <div class="monitor-stats monitor-stats-single" aria-label="Live session statistics">
-                    ${isPlank ? "" : `
+                    ${
+                        isPlank
+                            ? ""
+                            : `
                         <div class="monitor-stat monitor-stat-repetitions">
                             <strong id="monitorRepCount" aria-live="polite">0</strong>
                         </div>
-                    `}
+                    `
+                    }
 
-                    ${isPlank ? `
+                    ${
+                        isPlank
+                            ? `
                         <div class="monitor-stat">
                             <span>Correct plank time</span>
                             <strong id="monitorSessionTime">00:00</strong>
                         </div>
-                    ` : ""}
+                    `
+                            : ""
+                    }
                 </div>
 
                 <dialog id="monitorSummary" class="monitor-summary" aria-labelledby="monitorSummaryTitle" aria-modal="true">
@@ -291,10 +317,13 @@
 
         const modeLabels = { ai: "AI Mode", manual: "Manual Entry" };
 
-        const modeButtons = availableModes.length > 1
-            ? `
+        const modeButtons =
+            availableModes.length > 1
+                ? `
                 <div class="exercise-mode-tabs" role="tablist" aria-label="Workout mode">
-                    ${availableModes.map(mode => `
+                    ${availableModes
+                        .map(
+                            mode => `
                         <button
                             type="button"
                             role="tab"
@@ -304,10 +333,12 @@
                             aria-controls="exerciseModeContent"
                             data-exercise-mode="${mode}"
                         >${modeLabels[mode]}</button>
-                    `).join("")}
+                    `
+                        )
+                        .join("")}
                 </div>
             `
-            : "";
+                : "";
 
         let monitorModulePromise = null;
         let currentMonitor = null;
@@ -322,7 +353,8 @@
             }
 
             modeContent.dataset.mode = "ai";
-            modeContent.querySelector("#monitorStatus").textContent = "Loading AI monitor…";
+            modeContent.querySelector("#monitorStatus").textContent =
+                "Loading AI monitor…";
             modeContent.querySelector("#monitorFeedback").textContent =
                 "Loading AI…";
 
@@ -339,7 +371,9 @@
                         modeContent,
                         exercise,
                         savedMonitorSnapshot,
-                        pendingWorkout?.mode === "ai" ? pendingWorkout.payload : null,
+                        pendingWorkout?.mode === "ai"
+                            ? pendingWorkout.payload
+                            : null,
                         payload => storePendingWorkout("ai", payload),
                         clearPendingWorkout
                     );
@@ -365,10 +399,7 @@
         }
 
         function renderMode(mode) {
-            if (
-                currentMonitor?.canSwitch &&
-                !currentMonitor.canSwitch()
-            ) {
+            if (currentMonitor?.canSwitch && !currentMonitor.canSwitch()) {
                 return false;
             }
 
@@ -385,9 +416,10 @@
                 mode === "ai" ? "aiModeTab" : "manualModeTab"
             );
 
-            modeContent.innerHTML = mode === "ai"
-                ? renderAiMode(exercise)
-                : renderManualMode(exercise);
+            modeContent.innerHTML =
+                mode === "ai"
+                    ? renderAiMode(exercise)
+                    : renderManualMode(exercise);
 
             if (mode === "ai") {
                 loadAiMonitor();
@@ -400,7 +432,10 @@
 
         const initialModeContent = renderModeContent(exercise, selectedMode);
 
-        const panelAttributes = getPanelAttributes(availableModes, selectedMode);
+        const panelAttributes = getPanelAttributes(
+            availableModes,
+            selectedMode
+        );
 
         const unsupportedAiMessage =
             supportedModes.includes("ai") && !detectorSupported
@@ -515,128 +550,9 @@
             return `role="tabpanel" aria-labelledby="${selectedMode}ModeTab" tabindex="0"`;
         }
 
-        const titleId = selectedMode === "ai" ? "aiModeTitle" : "exerciseModeTitle";
+        const titleId =
+            selectedMode === "ai" ? "aiModeTitle" : "exerciseModeTitle";
         return `aria-labelledby="${titleId}"`;
-    }
-
-    function isAlignedToStep(value, min, step) {
-        if (!Number.isFinite(step) || step <= 0) return true;
-        const steps = (value - min) / step;
-        return Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12;
-    }
-
-    function validateManualForm(exercise, form) {
-        const values = new FormData(form);
-
-        if (Array.isArray(exercise.variants) && exercise.variants.length > 0) {
-            const selectedVariant = String(values.get("variant") ?? "").trim();
-            if (!exercise.variants.includes(selectedVariant)) {
-                return {
-                    valid: false,
-                    message: `Select a valid ${(exercise.variantLabel || "type").toLowerCase()}.`,
-                    focusElement: form.elements.namedItem("variant")
-                };
-            }
-        }
-
-        for (const field of exercise.fields || []) {
-            const raw = String(values.get(field.name) ?? "").trim();
-            const number = raw === "" ? NaN : Number(raw);
-            const input = form.elements.namedItem(field.name);
-            const min = field.min ?? 0;
-            const max = field.max ?? Infinity;
-
-            if (!Number.isFinite(number) || number < min || number > max) {
-                return {
-                    valid: false,
-                    message: `${field.label} must be between ${min} and ${max}.`,
-                    focusElement: input
-                };
-            }
-
-            if (field.step === 1 && !Number.isSafeInteger(number)) {
-                return {
-                    valid: false,
-                    message: `${field.label} must be a whole number.`,
-                    focusElement: input
-                };
-            }
-
-            if (field.name === "weight" && !isAlignedToStep(number, min, field.step ?? 0.5)) {
-                return {
-                    valid: false,
-                    message: `Weight must be between ${min} and ${max} kg in ${field.step ?? 0.5} kg increments.`,
-                    focusElement: input
-                };
-            }
-        }
-
-        const payload = buildWorkoutPayload(exercise, form);
-
-        if (
-            exercise.manualType === "distance-duration" &&
-            Number.isFinite(exercise.maxSpeedKmh) &&
-            payload.duration > 0
-        ) {
-            const speedKmh = payload.amount / (payload.duration / 3600);
-            if (speedKmh > exercise.maxSpeedKmh) {
-                return {
-                    valid: false,
-                    message: `${exercise.name} speed cannot exceed ${exercise.maxSpeedKmh} km/h for the entered distance and duration.`,
-                    focusElement: form.elements.namedItem("durationMinutes")
-                };
-            }
-        }
-
-        if (
-            exercise.manualType === "jumps-duration" &&
-            Number.isFinite(exercise.maxRatePerSecond) &&
-            payload.duration > 0
-        ) {
-            const rate = payload.amount / payload.duration;
-            if (rate > exercise.maxRatePerSecond) {
-                return {
-                    valid: false,
-                    message: `${exercise.name} rate cannot exceed ${exercise.maxRatePerSecond} jumps per second.`,
-                    focusElement: form.elements.namedItem("durationMinutes")
-                };
-            }
-        }
-
-        return { valid: true, payload };
-    }
-
-    function buildWorkoutPayload(exercise, form) {
-        const values = new FormData(form);
-        const payload = { exercise: exercise.name };
-
-        if (Array.isArray(exercise.variants) && exercise.variants.length > 0) {
-            payload.variant = String(values.get("variant") ?? "").trim();
-        }
-
-        exercise.fields.forEach(field => {
-            const value = Number(values.get(field.name));
-
-            if (field.name === "durationMinutes") {
-                payload.duration = Math.round(value * 60);
-            } else {
-                payload[field.name] = value;
-            }
-        });
-
-        if (exercise.manualType === "distance-duration") {
-            payload.unit = "km";
-        }
-
-        if (exercise.manualType === "jumps-duration") {
-            payload.unit = "jumps";
-        }
-
-        return payload;
-    }
-
-    function getManualFormValues(form) {
-        return Object.fromEntries(new FormData(form).entries());
     }
 
     function bindManualForm(exercise) {
@@ -647,7 +563,10 @@
         const signInLink = signInPrompt?.querySelector("a");
 
         if (pendingWorkout?.mode === "manual") {
-            if (Array.isArray(exercise.variants) && exercise.variants.length > 0) {
+            if (
+                Array.isArray(exercise.variants) &&
+                exercise.variants.length > 0
+            ) {
                 const variantInput = form.elements.namedItem("variant");
                 if (
                     variantInput &&
@@ -663,11 +582,14 @@
                     input.value = pendingWorkout.payload[field.name];
                 }
             });
-            window.showToast("You're signed in. Your workout is ready to save again.", { type: "info" });
+            window.showToast(
+                "You're signed in. Your workout is ready to save again.",
+                { type: "info" }
+            );
         }
 
         signInLink?.addEventListener("click", event => {
-            const values = getManualFormValues(form);
+            const values = exerciseForm.getManualFormValues(form);
             if (!storePendingWorkout("manual", values)) {
                 event.preventDefault();
                 if (signInPromptMessage) {
@@ -680,7 +602,7 @@
         form.addEventListener("submit", async event => {
             event.preventDefault();
 
-            const validation = validateManualForm(exercise, form);
+            const validation = exerciseForm.validateManualForm(exercise, form);
             if (!validation.valid) {
                 window.showToast(validation.message, { type: "warning" });
                 validation.focusElement?.focus?.();
@@ -691,7 +613,7 @@
             const isSignedIn = Boolean(localStorage.getItem("user"));
 
             if (!isSignedIn) {
-                const values = getManualFormValues(form);
+                const values = exerciseForm.getManualFormValues(form);
                 if (!storePendingWorkout("manual", values)) {
                     if (signInPromptMessage) {
                         signInPromptMessage.textContent =
@@ -704,7 +626,9 @@
             }
 
             button.disabled = true;
-            const saveToast = window.showToast("Saving your workout…", { type: "loading" });
+            const saveToast = window.showToast("Saving your workout…", {
+                type: "loading"
+            });
 
             try {
                 const response = await fetch(
@@ -712,7 +636,7 @@
                     {
                         method: "POST",
                         headers: {
-                            "Content-Type": "application/json",
+                            "Content-Type": "application/json"
                         },
                         body: JSON.stringify(validation.payload)
                     }
@@ -724,20 +648,32 @@
                     window.clearPrivateCaches();
                     localStorage.removeItem("user");
 
-                    if (!storePendingWorkout("manual", getManualFormValues(form))) {
-                        saveToast?.update("Your sign-in expired, and your workout could not be preserved. Please retry before signing in.", { type: "error" });
+                    if (
+                        !storePendingWorkout(
+                            "manual",
+                            exerciseForm.getManualFormValues(form)
+                        )
+                    ) {
+                        saveToast?.update(
+                            "Your sign-in expired, and your workout could not be preserved. Please retry before signing in.",
+                            { type: "error" }
+                        );
                         return;
                     }
-                    saveToast?.update("Your session expired. Sign in again to save this workout.", {
-                        type: "warning",
-                        action: { label: "Sign in", href: "/login" }
-                    });
+                    saveToast?.update(
+                        "Your session expired. Sign in again to save this workout.",
+                        {
+                            type: "warning",
+                            action: { label: "Sign in", href: "/login" }
+                        }
+                    );
                     return;
                 }
 
                 if (!response.ok) {
                     saveToast?.update(
-                        data.message || "Could not save this workout. Check the values and try again.",
+                        data.message ||
+                            "Could not save this workout. Check the values and try again.",
                         { type: "error" }
                     );
                     return;
@@ -751,7 +687,10 @@
             } catch (error) {
                 console.error("Save workout error:", error);
 
-                saveToast?.update("Could not connect to the server. Please try again.", { type: "error" });
+                saveToast?.update(
+                    "Could not connect to the server. Please try again.",
+                    { type: "error" }
+                );
             } finally {
                 button.disabled = false;
             }
@@ -770,11 +709,15 @@
             render(exercise);
         } catch (error) {
             console.error("Exercise detail error:", error);
-            root.innerHTML = '<a class="exercise-back-link" href="/today">&larr; Back to exercises</a>';
-            window.showToast(error.message || "This exercise could not be loaded.", {
-                type: "error",
-                action: { label: "Back to exercises", href: "/today" }
-            });
+            root.innerHTML =
+                '<a class="exercise-back-link" href="/today">&larr; Back to exercises</a>';
+            window.showToast(
+                error.message || "This exercise could not be loaded.",
+                {
+                    type: "error",
+                    action: { label: "Back to exercises", href: "/today" }
+                }
+            );
         }
     }
 

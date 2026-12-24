@@ -32,13 +32,16 @@ function responseStub() {
     };
 }
 
-function stubAccountDeletion(t, {
-    failAt = null,
-    accountExists = true,
-    profilePicture = null,
-    ownedAssets = [],
-    failDestroy = false
-} = {}) {
+function stubAccountDeletion(
+    t,
+    {
+        failAt = null,
+        accountExists = true,
+        profilePicture = null,
+        ownedAssets = [],
+        failDestroy = false
+    } = {}
+) {
     const models = [
         User,
         Workout,
@@ -93,7 +96,8 @@ function stubAccountDeletion(t, {
     };
     const deleteMany = modelName => async (filter, options) => {
         calls.push({ modelName, filter, options });
-        if (failAt === modelName) throw new Error(`delete failure: ${modelName}`);
+        if (failAt === modelName)
+            throw new Error(`delete failure: ${modelName}`);
         return { deletedCount: 1 };
     };
 
@@ -144,19 +148,27 @@ function stubAccountDeletion(t, {
         sort() {
             return this;
         },
-        limit: async () => cleanupRecords.filter(record =>
-            record.status === filter.status &&
-            (!filter.userId || record.userId === filter.userId)
-        )
+        limit: async () =>
+            cleanupRecords.filter(
+                record =>
+                    record.status === filter.status &&
+                    (!filter.userId || record.userId === filter.userId)
+            )
     });
     ProfilePhotoCleanup.deleteOne = async filter => {
         calls.push({ modelName: "ProfilePhotoCleanup.deleteOne", filter });
-        const index = cleanupRecords.findIndex(record => record._id === filter._id);
+        const index = cleanupRecords.findIndex(
+            record => record._id === filter._id
+        );
         if (index >= 0) cleanupRecords.splice(index, 1);
         return { deletedCount: index >= 0 ? 1 : 0 };
     };
     ProfilePhotoCleanup.updateOne = async (filter, update) => {
-        calls.push({ modelName: "ProfilePhotoCleanup.updateOne", filter, update });
+        calls.push({
+            modelName: "ProfilePhotoCleanup.updateOne",
+            filter,
+            update
+        });
         const record = cleanupRecords.find(item => item._id === filter._id);
         if (record) Object.assign(record, update.$set);
         return { modifiedCount: record ? 1 : 0 };
@@ -190,18 +202,23 @@ test("account deletion transaction removes owned records, relationships and OTP 
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, { success: true });
-    assert.ok(res.clearedCookies.some(cookie => cookie.name === "mustmake_session"));
+    assert.ok(
+        res.clearedCookies.some(cookie => cookie.name === "mustmake_session")
+    );
     assert.equal(session.committed, true);
     assert.equal(session.ended, true);
-    assert.deepEqual(calls.map(call => call.modelName), [
-        "Workout",
-        "Competition",
-        "OTP",
-        "OTPGuard",
-        "EmailNotificationLog",
-        "ProfilePhotoAsset",
-        "User"
-    ]);
+    assert.deepEqual(
+        calls.map(call => call.modelName),
+        [
+            "Workout",
+            "Competition",
+            "OTP",
+            "OTPGuard",
+            "EmailNotificationLog",
+            "ProfilePhotoAsset",
+            "User"
+        ]
+    );
     assert.ok(calls.every(call => call.options.session === session));
     assert.deepEqual(calls[0].filter, { user: "user-1" });
     assert.deepEqual(calls[2].filter, { email: "athlete@example.test" });
@@ -222,7 +239,10 @@ test("account deletion aborts on dependent-data failure and leaves the account r
     assert.equal(session.committed, undefined);
     assert.equal(session.aborted, true);
     assert.equal(session.ended, true);
-    assert.equal(calls.some(call => call.modelName === "User"), false);
+    assert.equal(
+        calls.some(call => call.modelName === "User"),
+        false
+    );
 });
 
 test("account deletion returns 404 without deleting records for an unknown account", async t => {
@@ -240,7 +260,8 @@ test("account deletion returns 404 without deleting records for an unknown accou
 
 test("account deletion does not destroy an unowned Cloudinary asset from the stored URL", async t => {
     const { session, destroyedPublicIds } = stubAccountDeletion(t, {
-        profilePicture: "https://res.cloudinary.com/demo/image/upload/v12345/just-do-it/profile-pictures/another-users-photo.png"
+        profilePicture:
+            "https://res.cloudinary.com/demo/image/upload/v12345/just-do-it/profile-pictures/another-users-photo.png"
     });
     const res = responseStub();
 
@@ -253,19 +274,24 @@ test("account deletion does not destroy an unowned Cloudinary asset from the sto
 
 test("account deletion destroys only explicitly owned profile photo IDs", async t => {
     const publicId = "just-do-it/profile-pictures/user_user-1";
-    const { session, destroyedPublicIds, cleanupRecords } = stubAccountDeletion(t, {
-        ownedAssets: [{ publicId, userId: "user-1" }]
-    });
+    const { session, destroyedPublicIds, cleanupRecords } = stubAccountDeletion(
+        t,
+        {
+            ownedAssets: [{ publicId, userId: "user-1" }]
+        }
+    );
     const res = responseStub();
 
     await deleteAccount({ userId: "user-1" }, res);
 
     assert.equal(res.statusCode, 200);
     assert.equal(session.committed, true);
-    assert.deepEqual(destroyedPublicIds, [{
-        publicId,
-        options: { resource_type: "image" }
-    }]);
+    assert.deepEqual(destroyedPublicIds, [
+        {
+            publicId,
+            options: { resource_type: "image" }
+        }
+    ]);
     assert.deepEqual(cleanupRecords, []);
 });
 
@@ -280,28 +306,37 @@ test("account deletion cleans up a legacy random public ID only when ownership i
     await deleteAccount({ userId: "user-1" }, res);
 
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(destroyedPublicIds.map(item => item.publicId), [publicId]);
+    assert.deepEqual(
+        destroyedPublicIds.map(item => item.publicId),
+        [publicId]
+    );
 });
 
 test("account deletion keeps a durable retry record when Cloudinary destroy fails", async t => {
     const publicId = "just-do-it/profile-pictures/user_user-1";
-    const { calls, cleanupRecords, destroyedPublicIds } = stubAccountDeletion(t, {
-        ownedAssets: [{ publicId, userId: "user-1" }],
-        failDestroy: true
-    });
+    const { calls, cleanupRecords, destroyedPublicIds } = stubAccountDeletion(
+        t,
+        {
+            ownedAssets: [{ publicId, userId: "user-1" }],
+            failDestroy: true
+        }
+    );
     const res = responseStub();
 
     await deleteAccount({ userId: "user-1" }, res);
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, { success: true });
-    assert.deepEqual(destroyedPublicIds.map(item => item.publicId), [publicId]);
+    assert.deepEqual(
+        destroyedPublicIds.map(item => item.publicId),
+        [publicId]
+    );
     assert.equal(cleanupRecords.length, 1);
     assert.equal(cleanupRecords[0].status, "pending");
     assert.equal(cleanupRecords[0].attempts, 1);
     assert.equal(cleanupRecords[0].lastError, "Cloudinary unavailable");
     assert.ok(
         calls.findIndex(call => call.modelName === "ProfilePhotoCleanup") <
-        calls.findIndex(call => call.modelName === "User")
+            calls.findIndex(call => call.modelName === "User")
     );
 });

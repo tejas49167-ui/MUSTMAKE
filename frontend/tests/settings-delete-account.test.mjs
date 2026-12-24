@@ -38,7 +38,8 @@ function createFakeElement(attrs = {}) {
 function createFakeDoc(elementsById) {
     const container = createFakeElement();
     return {
-        querySelector: selector => (selector === "[data-delete-account-flow]" ? container : null),
+        querySelector: selector =>
+            selector === "[data-delete-account-flow]" ? container : null,
         getElementById: id => elementsById[id] || null
     };
 }
@@ -55,17 +56,38 @@ function createStepElements() {
         deleteFarewellMessage: createFakeElement(),
         deleteAccountError: createFakeElement({ hidden: true }),
         stayMustmakeButton: createFakeElement(),
-        leaveMustmakeButton: createFakeElement({ textContent: "Leave MUSTMAKE" })
+        leaveMustmakeButton: createFakeElement({
+            textContent: "Leave MUSTMAKE"
+        })
     };
 }
 
 test("settings page links Delete account to /settings/delete-account without inline deletion handlers", async () => {
-    const [settingsHtml, settingsJs, deleteAccountHtml, settingsCss] = await Promise.all([
-        readFile(new URL("../pages/settings.html", import.meta.url), "utf8"),
-        readFile(new URL("../js/features/exercises/settings.js", import.meta.url), "utf8"),
-        readFile(new URL("../pages/settings-delete-account.html", import.meta.url), "utf8"),
-        readFile(new URL("../assets/css/settings.css", import.meta.url), "utf8")
-    ]);
+    const [settingsHtml, settingsJs, deleteAccountHtml, settingsCss] =
+        await Promise.all([
+            readFile(
+                new URL("../pages/settings.html", import.meta.url),
+                "utf8"
+            ),
+            readFile(
+                new URL(
+                    "../js/features/exercises/settings.js",
+                    import.meta.url
+                ),
+                "utf8"
+            ),
+            readFile(
+                new URL(
+                    "../pages/settings-delete-account.html",
+                    import.meta.url
+                ),
+                "utf8"
+            ),
+            readFile(
+                new URL("../assets/css/settings.css", import.meta.url),
+                "utf8"
+            )
+        ]);
 
     assert.match(
         settingsHtml,
@@ -75,31 +97,73 @@ test("settings page links Delete account to /settings/delete-account without inl
     assert.doesNotMatch(settingsJs, /window\.confirm/);
     assert.match(deleteAccountHtml, /Why you did not like MUSTMAKE\?/);
     assert.match(deleteAccountHtml, /id="deleteFeedbackInput"/);
-    assert.match(deleteAccountHtml, /id="deleteSorryHeading"[^>]*settings-delete-lead/);
+    assert.match(
+        deleteAccountHtml,
+        /id="deleteSorryHeading"[^>]*settings-delete-lead/
+    );
     assert.match(deleteAccountHtml, /We are sorry that you felt that way\./);
     assert.match(deleteAccountHtml, /We will try to improve MUSTMAKE\./);
-    assert.match(deleteAccountHtml, /id="deleteFarewellMessage"[^>]*settings-delete-lead/);
-    assert.match(deleteAccountHtml, /Don't stop your growth, discipline is (?:the )?key\./);
+    assert.match(
+        deleteAccountHtml,
+        /id="deleteFarewellMessage"[^>]*settings-delete-lead/
+    );
+    assert.match(
+        deleteAccountHtml,
+        /Don't stop your growth, discipline is (?:the )?key\./
+    );
     assert.match(deleteAccountHtml, /All the best for your life!/);
-    const stayMatches = deleteAccountHtml.match(/class="settings-flow-button settings-stay-button"[^>]*href="\/index\.html"[^>]*>\s*Stay\s*<\/a>/g) || [];
+    const stayMatches =
+        deleteAccountHtml.match(
+            /class="settings-flow-button settings-stay-button"[^>]*href="\/index\.html"[^>]*>\s*Stay\s*<\/a>/g
+        ) || [];
     assert.equal(stayMatches.length, 3);
     assert.match(
         deleteAccountHtml,
         /<a[^>]*id="stayMustmakeButton"[^>]*href="\/index\.html"[^>]*>\s*Stay\s*<\/a>/
     );
-    assert.match(deleteAccountHtml, /id="leaveMustmakeButton"[^>]*class="settings-leave-button"[^>]*>\s*[^<\s][^<]*</);
-    assert.doesNotMatch(deleteAccountHtml, /id="leaveMustmakeButton"[^>]*settings-delete-button/);
+    assert.match(
+        deleteAccountHtml,
+        /id="leaveMustmakeButton"[^>]*class="settings-leave-button"[^>]*>\s*[^<\s][^<]*</
+    );
+    assert.doesNotMatch(
+        deleteAccountHtml,
+        /id="leaveMustmakeButton"[^>]*settings-delete-button/
+    );
     assert.doesNotMatch(deleteAccountHtml, /\son[a-z]+\s*=/i);
-    assert.match(settingsCss, /\.settings-delete-actions\s*\{[^}]*justify-content:\s*center;/s);
-    assert.match(settingsCss, /\.settings-delete-lead\s*\{[^}]*margin-bottom:\s*1\.5rem;/s);
-    assert.match(settingsCss, /\.settings-delete-form\s*\{[^}]*margin-top:\s*clamp\(4\.5rem,\s*15vh,\s*8\.5rem\);/s);
+    assert.match(
+        settingsCss,
+        /\.settings-delete-actions\s*\{[^}]*justify-content:\s*center;/s
+    );
+    assert.match(
+        settingsCss,
+        /\.settings-delete-lead\s*\{[^}]*margin-bottom:\s*1\.5rem;/s
+    );
+    assert.match(
+        settingsCss,
+        /\.settings-delete-form\s*\{[^}]*margin-top:\s*clamp\(4\.5rem,\s*15vh,\s*8\.5rem\);/s
+    );
     assert.doesNotMatch(settingsCss, /settings-delete-followup/);
     assert.doesNotMatch(deleteAccountHtml, /settings-delete-followup/);
-    assert.match(settingsCss, /textarea#deleteFeedbackInput[^}]*border:\s*0;[^}]*border-bottom:\s*1px solid var\(--glass-border\);[^}]*background:\s*transparent;/s);
-    assert.match(settingsCss, /textarea#deleteFeedbackInput[^}]*resize:\s*none;/s);
-    assert.match(settingsCss, /\.settings-delete-flow \.settings-flow-button:not\(\.settings-stay-button\)[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
-    assert.match(settingsCss, /\.settings-delete-flow a\.settings-flow-button\.settings-stay-button[^}]*display:\s*inline-block;[^}]*border:\s*0;[^}]*background:\s*linear-gradient\(135deg,\s*#ffe066 0%,\s*#d4af37 50%,\s*#aa771c 100%\);[^}]*background-clip:\s*text;/s);
-    assert.match(settingsCss, /\.settings-leave-button[^}]*border:\s*0;[^}]*color:\s*#ef4444 !important;[^}]*background:\s*transparent;/s);
+    assert.match(
+        settingsCss,
+        /textarea#deleteFeedbackInput[^}]*border:\s*0;[^}]*border-bottom:\s*1px solid var\(--glass-border\);[^}]*background:\s*transparent;/s
+    );
+    assert.match(
+        settingsCss,
+        /textarea#deleteFeedbackInput[^}]*resize:\s*none;/s
+    );
+    assert.match(
+        settingsCss,
+        /\.settings-delete-flow \.settings-flow-button:not\(\.settings-stay-button\)[^}]*border:\s*0;[^}]*background:\s*transparent;/s
+    );
+    assert.match(
+        settingsCss,
+        /\.settings-delete-flow a\.settings-flow-button\.settings-stay-button[^}]*display:\s*inline-block;[^}]*border:\s*0;[^}]*background:\s*linear-gradient\(135deg,\s*#ffe066 0%,\s*#d4af37 50%,\s*#aa771c 100%\);[^}]*background-clip:\s*text;/s
+    );
+    assert.match(
+        settingsCss,
+        /\.settings-leave-button[^}]*border:\s*0;[^}]*color:\s*#ef4444 !important;[^}]*background:\s*transparent;/s
+    );
 });
 
 test("delete-account page redirects unauthenticated users to /login", () => {
@@ -140,7 +204,9 @@ test("delete-account flow completes feedback -> apology -> farewell before delet
         localStorage: { removeItem: key => removedKeys.push(key) },
         queueToast: (message, type) => queuedToasts.push({ message, type }),
         showToast: () => ({
-            dismiss: () => { dismissed += 1; },
+            dismiss: () => {
+                dismissed += 1;
+            },
             update: () => {}
         }),
         fetch: async (url, init = {}) => {
@@ -165,11 +231,17 @@ test("delete-account flow completes feedback -> apology -> farewell before delet
 
     // Shift+Enter keeps the user on Step 1.
     elements.deleteFeedbackInput.value = "Too busy lately";
-    await elements.deleteFeedbackInput.emit("keydown", { key: "Enter", shiftKey: true });
+    await elements.deleteFeedbackInput.emit("keydown", {
+        key: "Enter",
+        shiftKey: true
+    });
     assert.equal(elements.deleteSorryStep.hidden, true);
 
     // Plain Enter advances to Step 2 (apology).
-    await elements.deleteFeedbackInput.emit("keydown", { key: "Enter", shiftKey: false });
+    await elements.deleteFeedbackInput.emit("keydown", {
+        key: "Enter",
+        shiftKey: false
+    });
     assert.equal(elements.deleteFeedbackStep.hidden, true);
     assert.equal(elements.deleteSorryStep.hidden, false);
     assert.equal(elements.deleteFarewellStep.hidden, true);
@@ -229,7 +301,10 @@ test("delete-account step surfaces errors cleanly and restores Leave MUSTMAKE bu
 
     await controller.performDeleteAccount();
     assert.equal(elements.deleteAccountError.hidden, false);
-    assert.equal(elements.deleteAccountError.textContent, "Database temporarily unavailable.");
+    assert.equal(
+        elements.deleteAccountError.textContent,
+        "Database temporarily unavailable."
+    );
     assert.equal(elements.leaveMustmakeButton.disabled, false);
     assert.equal(elements.leaveMustmakeButton.textContent, "Leave MUSTMAKE");
     assert.deepEqual(removedKeys, []);
@@ -256,7 +331,9 @@ test("delete-account clears session and redirects on 401 from DELETE /api/accoun
         clearPrivateCaches: () => cleared.push(true),
         localStorage: { removeItem: key => removedKeys.push(key) },
         showToast: () => ({
-            dismiss: () => { dismissed += 1; },
+            dismiss: () => {
+                dismissed += 1;
+            },
             update: () => {}
         }),
         fetch: async () => ({
@@ -279,10 +356,10 @@ test("delete-account clears session and redirects on 401 from DELETE /api/accoun
 });
 
 test("post-delete account guard marks session, blocks pageshow BFCache, and holds home on back", async () => {
-    const [sessionSource, guardSource] = await Promise.all([
-        readFile(new URL("../js/shared/session.js", import.meta.url), "utf8"),
-        readFile(new URL("../js/core/guard-deleted-account.js", import.meta.url), "utf8")
-    ]);
+    const sessionSource = await readFile(
+        new URL("../js/shared/session.js", import.meta.url),
+        "utf8"
+    );
 
     const makeStorage = (initial = {}) => {
         const map = new Map(Object.entries(initial));
@@ -295,7 +372,10 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
 
     // 1. Delete flow marks account deleted and pageshow after deletion redirects to /
     const elements = createStepElements();
-    const doc = { ...createFakeDoc(elements), documentElement: { hidden: false } };
+    const doc = {
+        ...createFakeDoc(elements),
+        documentElement: { hidden: false }
+    };
     const stepSessionStorage = makeStorage();
     let signedIn = true;
     const stepListeners = new Map();
@@ -308,7 +388,9 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
         MUSTMAKE: {
             hasSignedInUser: () => signedIn,
             readCachedUser: () => ({ username: "tejas" }),
-            isAccountDeleted: () => stepSessionStorage.getItem("mustmake_account_deleted") === "true"
+            isAccountDeleted: () =>
+                stepSessionStorage.getItem("mustmake_account_deleted") ===
+                "true"
         },
         clearPrivateCaches: () => {},
         queueToast: () => {},
@@ -317,12 +399,19 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
             if (!stepListeners.has(type)) stepListeners.set(type, []);
             stepListeners.get(type).push(fn);
         },
-        fetch: async () => ({ ok: true, status: 200, json: async () => ({ success: true }) })
+        fetch: async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({ success: true })
+        })
     };
 
     const controller = initDeleteAccountFlow(doc, stepWin);
     await controller.performDeleteAccount();
-    assert.equal(stepSessionStorage.getItem("mustmake_account_deleted"), "true");
+    assert.equal(
+        stepSessionStorage.getItem("mustmake_account_deleted"),
+        "true"
+    );
     assert.deepEqual(stepReplacements, ["/"]);
 
     // Simulating BFCache pageshow on /settings/delete-account bounces cleanly to /
@@ -334,12 +423,18 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
     assert.deepEqual(stepReplacements, ["/", "/"]);
 
     // 2. session.js on / pushes guard state and re-pushes on popstate when post-delete flag is set
-    const homeSessionStorage = makeStorage({ mustmake_account_deleted: "true" });
+    const homeSessionStorage = makeStorage({
+        mustmake_account_deleted: "true"
+    });
     const homeLocalStorage = makeStorage();
     const pushCalls = [];
     const homeListeners = new Map();
     const homeWindow = {
-        location: { pathname: "/", href: "https://mustmake.site/", replace: () => {} },
+        location: {
+            pathname: "/",
+            href: "https://mustmake.site/",
+            replace: () => {}
+        },
         sessionStorage: homeSessionStorage,
         history: {
             state: null,
@@ -368,17 +463,26 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
     assert.equal(pushCalls.length, 2);
     assert.equal(pushCalls[1].state.mustmakePostDeleteGuard, true);
 
-    // 3. guard-deleted-account.js blocks /settings back navigation and allows signup /first-details
+    // 3. shared/session.js blocks protected pages and allows pending signup
     const protectedDoc = { documentElement: { hidden: false } };
     const protectedReplacements = [];
-    vm.runInNewContext(guardSource, {
+    const protectedStorage = makeStorage({
+        mustmake_account_deleted: "true"
+    });
+    vm.runInNewContext(sessionSource, {
         window: {
-            location: { replace: url => protectedReplacements.push(url) },
+            location: {
+                pathname: "/settings",
+                replace: url => protectedReplacements.push(url)
+            },
+            sessionStorage: protectedStorage,
+            history: { state: null },
             addEventListener: () => {}
         },
         document: protectedDoc,
         localStorage: makeStorage(),
-        sessionStorage: makeStorage({ mustmake_account_deleted: "true" })
+        sessionStorage: protectedStorage,
+        console
     });
     assert.equal(protectedDoc.documentElement.hidden, true);
     assert.deepEqual(protectedReplacements, ["/"]);
@@ -388,14 +492,20 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
         pendingSignup: "true"
     });
     const signupReplacements = [];
-    vm.runInNewContext(guardSource, {
+    vm.runInNewContext(sessionSource, {
         window: {
-            location: { replace: url => signupReplacements.push(url) },
+            location: {
+                pathname: "/first-details",
+                replace: url => signupReplacements.push(url)
+            },
+            sessionStorage: signupStorage,
+            history: { state: null },
             addEventListener: () => {}
         },
         document: { documentElement: { hidden: false } },
         localStorage: makeStorage(),
-        sessionStorage: signupStorage
+        sessionStorage: signupStorage,
+        console
     });
     assert.deepEqual(signupReplacements, []);
     assert.equal(signupStorage.getItem("mustmake_account_deleted"), null);

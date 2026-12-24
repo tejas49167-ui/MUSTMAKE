@@ -56,7 +56,9 @@ async function getActiveRestriction(scope, keyHash, now = new Date()) {
         scope,
         keyHash,
         restrictedUntil: { $gt: now }
-    }).select("restrictedUntil").lean();
+    })
+        .select("restrictedUntil")
+        .lean();
 }
 
 async function getRestriction(keys, now = new Date()) {
@@ -70,13 +72,16 @@ async function getRestriction(keys, now = new Date()) {
         ipRestriction?.restrictedUntil
     ]
         .filter(Boolean)
-        .reduce((latest, value) => value > latest ? value : latest, null);
+        .reduce((latest, value) => (value > latest ? value : latest), null);
 
     return restrictedUntil
         ? {
-            restricted: true,
-            retryAfterMs: Math.max(0, restrictedUntil.getTime() - now.getTime())
-        }
+              restricted: true,
+              retryAfterMs: Math.max(
+                  0,
+                  restrictedUntil.getTime() - now.getTime()
+              )
+          }
         : { restricted: false, retryAfterMs: 0 };
 }
 
@@ -106,15 +111,32 @@ function incrementPipeline(now, windowMs, lockAttempt) {
                 $and: [
                     {
                         $or: [
-                            { $eq: [{ $ifNull: ["$restrictedUntil", null] }, null] },
+                            {
+                                $eq: [
+                                    { $ifNull: ["$restrictedUntil", null] },
+                                    null
+                                ]
+                            },
                             { $lte: ["$restrictedUntil", now] }
                         ]
                     },
                     {
                         $or: [
-                            { $eq: [{ $ifNull: ["$windowStartedAt", null] }, null] },
+                            {
+                                $eq: [
+                                    { $ifNull: ["$windowStartedAt", null] },
+                                    null
+                                ]
+                            },
                             ...(windowMs
-                                ? [{ $lte: ["$windowStartedAt", new Date(now.getTime() - windowMs)] }]
+                                ? [
+                                      {
+                                          $lte: [
+                                              "$windowStartedAt",
+                                              new Date(now.getTime() - windowMs)
+                                          ]
+                                      }
+                                  ]
                                 : [])
                         ]
                     }

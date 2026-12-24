@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createWorkoutReview } from "../js/features/exercises/workout-review.js";
-import { getMaxReviewedValue, isAlignedToStep } from "../js/features/exercises/exercise-limits.mjs";
+import {
+    getMaxReviewedValue,
+    isAlignedToStep
+} from "../js/features/exercises/exercise-limits.mjs";
 import { isValidWorkoutWeight } from "../js/features/exercises/workout-save-flow.js";
 
 function createElement() {
@@ -191,10 +194,17 @@ test("workout review rejects empty weight input instead of treating blank as zer
     const lifecycle = "finished";
     const summary = Object.assign(createElement(), {
         open: true,
-        showModal() { this.open = true; },
-        close() { this.open = false; }
+        showModal() {
+            this.open = true;
+        },
+        close() {
+            this.open = false;
+        }
     });
-    const correction = Object.assign(createElement(), { value: "", disabled: false });
+    const correction = Object.assign(createElement(), {
+        value: "",
+        disabled: false
+    });
     const correctionError = { textContent: "" };
     const weightInput = Object.assign(createElement(), {
         value: "   ",

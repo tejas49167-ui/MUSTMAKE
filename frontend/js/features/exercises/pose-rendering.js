@@ -1,7 +1,20 @@
 const CONNECTIONS = [
-    [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
-    [11, 23], [12, 24], [23, 24], [23, 25], [25, 27],
-    [27, 29], [29, 31], [24, 26], [26, 28], [28, 30], [30, 32]
+    [11, 12],
+    [11, 13],
+    [13, 15],
+    [12, 14],
+    [14, 16],
+    [11, 23],
+    [12, 24],
+    [23, 24],
+    [23, 25],
+    [25, 27],
+    [27, 29],
+    [29, 31],
+    [24, 26],
+    [26, 28],
+    [28, 30],
+    [30, 32]
 ];
 
 export function createPoseRenderer({
@@ -42,7 +55,8 @@ export function createPoseRenderer({
         const ratio = Math.max(1, window.devicePixelRatio || 1);
         const pixelWidth = Math.max(1, Math.round(bounds.width * ratio));
         const pixelHeight = Math.max(1, Math.round(bounds.height * ratio));
-        const sizeChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight;
+        const sizeChanged =
+            canvas.width !== pixelWidth || canvas.height !== pixelHeight;
 
         if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
         if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
@@ -75,12 +89,16 @@ export function createPoseRenderer({
         resize();
         clear();
 
-        if (!landmarks?.length || !video.videoWidth || !video.videoHeight) return;
+        if (!landmarks?.length || !video.videoWidth || !video.videoHeight)
+            return;
 
         const bounds = cachedBounds;
-        if (!bounds.width || !bounds.height || !canvas.width || !canvas.height) return;
+        if (!bounds.width || !bounds.height || !canvas.width || !canvas.height)
+            return;
 
-        const fitScale = preview.classList.contains("is-fullscreen") ? Math.max : Math.min;
+        const fitScale = preview.classList.contains("is-fullscreen")
+            ? Math.max
+            : Math.min;
         const scale = fitScale(
             bounds.width / video.videoWidth,
             bounds.height / video.videoHeight
@@ -100,7 +118,8 @@ export function createPoseRenderer({
         context.strokeStyle = "rgba(74, 222, 128, 0.95)";
         context.fillStyle = "#f8fafc";
 
-        const visibilityOf = landmark => landmark?.visibility ?? landmark?.presence ?? 1;
+        const visibilityOf = landmark =>
+            landmark?.visibility ?? landmark?.presence ?? 1;
         const point = index => {
             const landmark = landmarks[index];
             if (!landmark || visibilityOf(landmark) < 0.35) return null;

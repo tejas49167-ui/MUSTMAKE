@@ -35,7 +35,8 @@ async function ensureUserIndexes() {
     }
 
     const googleIdIndex = indexes.find(
-        index => index.key?.googleId === 1 && Object.keys(index.key).length === 1
+        index =>
+            index.key?.googleId === 1 && Object.keys(index.key).length === 1
     );
     const hasExpectedIndex =
         googleIdIndex?.unique === true &&

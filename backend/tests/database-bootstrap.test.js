@@ -83,14 +83,22 @@ test("connectDB.ensureIndexes initializes all models idempotently and drops lega
 
     assert.deepEqual(droppedIndexes, ["googleId_1"]);
     for (const [modelName, callCount] of counts.entries()) {
-        assert.equal(callCount, 1, `${modelName}.init() should run once when cached`);
+        assert.equal(
+            callCount,
+            1,
+            `${modelName}.init() should run once when cached`
+        );
     }
 
     // Disconnecting resets the cached index promise so reconnecting re-initializes cleanly.
     mongoose.connection.emit("disconnected");
     await connectDB.ensureIndexes();
     for (const [modelName, callCount] of counts.entries()) {
-        assert.equal(callCount, 2, `${modelName}.init() should re-run after disconnect`);
+        assert.equal(
+            callCount,
+            2,
+            `${modelName}.init() should re-run after disconnect`
+        );
     }
 });
 

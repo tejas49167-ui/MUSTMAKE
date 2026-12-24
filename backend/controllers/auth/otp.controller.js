@@ -21,7 +21,10 @@ const {
     clearPendingSignupCookie,
     setSessionCookie
 } = require("../../utils/auth-cookie");
-const { parseOtpIdentity, parseSignupCredentials } = require("../../schemas/auth.schemas");
+const {
+    parseOtpIdentity,
+    parseSignupCredentials
+} = require("../../schemas/auth.schemas");
 const { logFailure } = require("../../utils/safe-log");
 
 /* ==========================================================================
@@ -40,7 +43,10 @@ function verifyHashesTimingSafe(cleanOTP, challengeToken, otpRecord) {
     const submittedOtpHash = Buffer.from(hashOTP(cleanOTP), "hex");
     const storedOtpHash = Buffer.from(otpRecord.otpHash, "hex");
     const submittedChallengeHash = Buffer.from(hashOTP(challengeToken), "hex");
-    const storedChallengeHash = Buffer.from(otpRecord.challengeHash || "", "hex");
+    const storedChallengeHash = Buffer.from(
+        otpRecord.challengeHash || "",
+        "hex"
+    );
 
     const otpMatches =
         submittedOtpHash.length === storedOtpHash.length &&
@@ -61,7 +67,12 @@ async function resolveSignupData(body, previousOTP, now) {
     if (hasSignupFields) {
         const credentials = parseSignupCredentials(body);
         if (!credentials.valid) {
-            return { error: { status: credentials.status, message: credentials.message } };
+            return {
+                error: {
+                    status: credentials.status,
+                    message: credentials.message
+                }
+            };
         }
         return {
             signupData: {
@@ -95,7 +106,8 @@ function isOtpLocked(guard, now = new Date()) {
         guard &&
         guard.failedAttempts >= OTP_MAX_ATTEMPTS &&
         guard.attemptWindowStartedAt &&
-        guard.attemptWindowStartedAt.getTime() > now.getTime() - OTP_ATTEMPT_WINDOW_MS
+        guard.attemptWindowStartedAt.getTime() >
+            now.getTime() - OTP_ATTEMPT_WINDOW_MS
     );
 }
 
@@ -204,7 +216,11 @@ function buildExpiredAttemptWindowFilter(email, purpose, now) {
         purpose,
         $or: [
             { attemptWindowStartedAt: { $exists: false } },
-            { attemptWindowStartedAt: { $lte: new Date(now.getTime() - OTP_ATTEMPT_WINDOW_MS) } }
+            {
+                attemptWindowStartedAt: {
+                    $lte: new Date(now.getTime() - OTP_ATTEMPT_WINDOW_MS)
+                }
+            }
         ]
     };
 }
@@ -256,7 +272,12 @@ async function createAndDispatchOtp({ email, purpose, signupData, now }) {
     return challengeToken;
 }
 
-async function recordFailedVerification(otpRecord, email, purpose, now = new Date()) {
+async function recordFailedVerification(
+    otpRecord,
+    email,
+    purpose,
+    now = new Date()
+) {
     const updatedRecord = await OTP.findOneAndUpdate(
         {
             _id: otpRecord._id,
@@ -279,7 +300,9 @@ async function recordFailedVerification(otpRecord, email, purpose, now = new Dat
 }
 
 async function finalizeLoginSession(email, res) {
-    const user = await User.findOne({ email }).select("+ageReferenceYear +sessionVersion");
+    const user = await User.findOne({ email }).select(
+        "+ageReferenceYear +sessionVersion"
+    );
     if (!user) return null;
 
     if (!user.emailVerifiedAt) {
@@ -304,17 +327,30 @@ const sendOtp = async (req, res) => {
     try {
         await connectDB();
 
-        const identity = parseOtpIdentity(req.body, "Email and OTP purpose are required.");
+        const identity = parseOtpIdentity(
+            req.body,
+            "Email and OTP purpose are required."
+        );
         if (!identity.valid) {
             return sendIdentityError(res, identity);
         }
         const { body, email: cleanEmail, purpose } = identity;
 
-        if (purpose === "signup" && await User.findOne({ email: cleanEmail })) {
-            return res.status(409).json({ message: "User already exists. Please log in." });
+        if (
+            purpose === "signup" &&
+            (await User.findOne({ email: cleanEmail }))
+        ) {
+            return res
+                .status(409)
+                .json({ message: "User already exists. Please log in." });
         }
-        if (purpose === "login" && !(await User.findOne({ email: cleanEmail }))) {
-            return res.status(404).json({ message: "User does not exist. Please sign up." });
+        if (
+            purpose === "login" &&
+            !(await User.findOne({ email: cleanEmail }))
+        ) {
+            return res
+                .status(404)
+                .json({ message: "User does not exist. Please sign up." });
         }
 
         const now = new Date();
@@ -324,7 +360,8 @@ const sendOtp = async (req, res) => {
 
         if (isOtpLocked(guard, now)) {
             return res.status(429).json({
-                message: "Too many incorrect code attempts. Please try again later."
+                message:
+                    "Too many incorrect code attempts. Please try again later."
             });
         }
 
@@ -342,13 +379,16 @@ const sendOtp = async (req, res) => {
         if (purpose === "signup") {
             const resolved = await resolveSignupData(body, previousOTP, now);
             if (resolved.error) {
-                return res.status(resolved.error.status).json({ message: resolved.error.message });
+                return res
+                    .status(resolved.error.status)
+                    .json({ message: resolved.error.message });
             }
             signupData = resolved.signupData;
 
             if (await User.findOne({ username: signupData.username })) {
                 return res.status(409).json({
-                    message: "That username is already taken. Please choose another one."
+                    message:
+                        "That username is already taken. Please choose another one."
                 });
             }
         }
@@ -361,7 +401,8 @@ const sendOtp = async (req, res) => {
 
         if (!(await claimOtpSend(cleanEmail, purpose, now))) {
             return res.status(429).json({
-                message: "Too many code requests. Please wait before trying again."
+                message:
+                    "Too many code requests. Please wait before trying again."
             });
         }
 
@@ -387,18 +428,24 @@ const sendOtp = async (req, res) => {
         });
     } catch (error) {
         logFailure("Send OTP failed.", error);
-        return res.status(500).json({ message: "Could not process the code request." });
+        return res
+            .status(500)
+            .json({ message: "Could not process the code request." });
     }
 };
 
 const verifyOtp = async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const invalidResponse = () => res.status(401).json({ message: "Invalid or expired code." });
+    const invalidResponse = () =>
+        res.status(401).json({ message: "Invalid or expired code." });
 
     try {
         await connectDB();
 
-        const identity = parseOtpIdentity(req.body, "Email, OTP and purpose are required.");
+        const identity = parseOtpIdentity(
+            req.body,
+            "Email, OTP and purpose are required."
+        );
         if (!identity.valid) {
             return sendIdentityError(res, identity);
         }
@@ -408,15 +455,18 @@ const verifyOtp = async (req, res) => {
         const ip = getClientIp(req);
         const clientId = otpAbuseService.getVerificationClientId(req);
         const cleanOTP = typeof body.otp === "string" ? body.otp.trim() : "";
-        const challengeToken = typeof body.challengeToken === "string" ? body.challengeToken : "";
+        const challengeToken =
+            typeof body.challengeToken === "string" ? body.challengeToken : "";
 
-        const verificationAccess = await otpAbuseService.reserveOtpVerification({
-            email: cleanEmail,
-            ip,
-            clientId,
-            challengeToken,
-            now
-        });
+        const verificationAccess = await otpAbuseService.reserveOtpVerification(
+            {
+                email: cleanEmail,
+                ip,
+                clientId,
+                challengeToken,
+                now
+            }
+        );
         if (!verificationAccess.allowed) {
             if (
                 Number.isFinite(verificationAccess.retryAfterMs) &&
@@ -424,24 +474,34 @@ const verifyOtp = async (req, res) => {
             ) {
                 res.set(
                     "Retry-After",
-                    String(Math.max(1, Math.ceil(verificationAccess.retryAfterMs / 1000)))
+                    String(
+                        Math.max(
+                            1,
+                            Math.ceil(verificationAccess.retryAfterMs / 1000)
+                        )
+                    )
                 );
             }
             return res.status(429).json({
-                message: "Too many code attempts. Request a new code or try again later.",
+                message:
+                    "Too many code attempts. Request a new code or try again later.",
                 retryAfterMs: verificationAccess.retryAfterMs ?? 0,
-                canRequestNewCode: verificationAccess.canRequestNewCode !== false
+                canRequestNewCode:
+                    verificationAccess.canRequestNewCode !== false
             });
         }
 
         if (verificationAccess.frictionDelayMs > 0) {
-            await otpAbuseService.applyVerificationFriction(verificationAccess.frictionDelayMs);
+            await otpAbuseService.applyVerificationFriction(
+                verificationAccess.frictionDelayMs
+            );
         }
 
-        const recordFailure = () => otpAbuseService.recordOtpVerificationFailure({
-            email: cleanEmail,
-            now
-        });
+        const recordFailure = () =>
+            otpAbuseService.recordOtpVerificationFailure({
+                email: cleanEmail,
+                now
+            });
 
         if (!/^\d{6}$/.test(cleanOTP)) {
             await recordFailure();
@@ -457,7 +517,11 @@ const verifyOtp = async (req, res) => {
         const otpRecord = await OTP.findOne({ email: cleanEmail, purpose });
 
         if (!otpRecord || otpRecord.expiresAt <= now) {
-            if (otpRecord) await OTP.deleteOne({ _id: otpRecord._id, expiresAt: { $lte: now } });
+            if (otpRecord)
+                await OTP.deleteOne({
+                    _id: otpRecord._id,
+                    expiresAt: { $lte: now }
+                });
             await recordFailure();
             return invalidResponse();
         }
@@ -480,16 +544,24 @@ const verifyOtp = async (req, res) => {
         if (otpMatches && challengeMatches && purpose === "signup") {
             if (await User.findOne({ email: cleanEmail })) {
                 await OTP.deleteOne({ _id: otpRecord._id });
-                await otpAbuseService.clearOtpVerificationSuccess(verificationAccess);
+                await otpAbuseService.clearOtpVerificationSuccess(
+                    verificationAccess
+                );
                 return res.status(409).json({
-                    message: "An account with this email already exists. Please log in."
+                    message:
+                        "An account with this email already exists. Please log in."
                 });
             }
         }
 
         if (!otpMatches || !challengeMatches) {
             if (challengeMatches) {
-                await recordFailedVerification(otpRecord, cleanEmail, purpose, new Date());
+                await recordFailedVerification(
+                    otpRecord,
+                    cleanEmail,
+                    purpose,
+                    new Date()
+                );
             }
             await recordFailure();
             return invalidResponse();
@@ -514,21 +586,26 @@ const verifyOtp = async (req, res) => {
 
         if (purpose === "signup") {
             try {
-                await savePendingSignup({
-                    email: cleanEmail,
-                    username: consumedOTP.signupData.username,
-                    passwordHash: consumedOTP.signupData.passwordHash,
-                    authProvider: "password"
-                }, res);
+                await savePendingSignup(
+                    {
+                        email: cleanEmail,
+                        username: consumedOTP.signupData.username,
+                        passwordHash: consumedOTP.signupData.passwordHash,
+                        authProvider: "password"
+                    },
+                    res
+                );
                 return res.json({
                     success: true,
                     pendingSignup: true,
-                    message: "Email verified. Complete your details to create your account."
+                    message:
+                        "Email verified. Complete your details to create your account."
                 });
             } catch (error) {
                 if (error.code === 11000) {
                     return res.status(409).json({
-                        message: "Signup could not be completed. Please restart signup."
+                        message:
+                            "Signup could not be completed. Please restart signup."
                     });
                 }
                 throw error;

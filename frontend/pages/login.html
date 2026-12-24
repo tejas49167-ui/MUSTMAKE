@@ -1,60 +1,81 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <script src="/js/shared/session.js"></script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+            rel="stylesheet"
+        />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<head>
-    <meta charset="UTF-8">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <script src="/js/core/change-backend-url.js"></script>
+        <link rel="icon" type="image/png" href="/assets/images/favicon.png" />
 
-    <script src="/js/core/change-backend-url.js"></script>
-    <link rel="icon" type="image/png" href="/assets/images/favicon.png">
+        <title>Login | MUSTMAKE</title>
+        <link rel="stylesheet" href="/assets/css/style.css" />
+        <link rel="stylesheet" href="/assets/css/style-after.css" />
+        <link rel="stylesheet" href="/assets/css/toast.css" />
+    </head>
 
-    <title>Login | MUSTMAKE</title>
-    <link rel="stylesheet" href="/assets/css/style.css">
-    <link rel="stylesheet" href="/assets/css/style-after.css">
-    <link rel="stylesheet" href="/assets/css/toast.css">
-</head>
+    <body>
+        <script src="/js/shared/auth-page-session-prompt.js"></script>
+        <div id="navbar"></div>
 
-<body>
-    <script src="/js/shared/auth-page-session-prompt.js"></script>
-    <div id="navbar"></div>
-  
-    <main class="auth-container">
-        <h1 class="visually-hidden">Login</h1>
+        <main class="auth-container">
+            <h1 class="visually-hidden">Login</h1>
 
-        <div class="auth-content">
-            <form id="loginForm">
-
-                <div class="form-group">
-                    <label id="loginLabel" for="login">Username or Email</label>
-                    <input
-                        type="text"
-                        id="login"
-                        maxlength="254"
-                        placeholder="Enter username or email"
-                        autocomplete="username"
-                        required
-                    >
-                </div>
-
-                <div class="form-group login-method-group" id="loginPasswordGroup">
-                  
-                    <label id="passwordLabel" for="password">Password</label>
-                    <div class="password-input-wrap">
-                        <input
-                            type="password"
-                            id="password"
-                            maxlength="72"
-                            placeholder="Enter password"
-                            autocomplete="current-password"
-                            required
+            <div class="auth-content">
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label id="loginLabel" for="login"
+                            >Username or Email</label
                         >
-                        <button type="button" class="password-visibility-toggle" data-password-toggle="password" aria-controls="password" aria-label="Show password" aria-pressed="false">Show</button>
+                        <input
+                            type="text"
+                            id="login"
+                            maxlength="254"
+                            placeholder="Enter username or email"
+                            autocomplete="username"
+                            required
+                        />
                     </div>
-                </div>
-                  <div class="login-method-toggle" role="group" aria-label="Sign-in method">
+
+                    <div
+                        class="form-group login-method-group"
+                        id="loginPasswordGroup"
+                    >
+                        <label id="passwordLabel" for="password"
+                            >Password</label
+                        >
+                        <div class="password-input-wrap">
+                            <input
+                                type="password"
+                                id="password"
+                                maxlength="72"
+                                placeholder="Enter password"
+                                autocomplete="current-password"
+                                required
+                            />
+                            <button
+                                type="button"
+                                class="password-visibility-toggle"
+                                data-password-toggle="password"
+                                aria-controls="password"
+                                aria-label="Show password"
+                                aria-pressed="false"
+                            >
+                                Show
+                            </button>
+                        </div>
+                    </div>
+                    <div
+                        class="login-method-toggle"
+                        role="group"
+                        aria-label="Sign-in method"
+                    >
                         <button
                             type="button"
                             class="is-active"
@@ -72,101 +93,121 @@
                         </button>
                     </div>
 
-
-                <button type="submit" id="loginSubmitButton" class="main-button">Login</button>
-                <p id="loginRestrictionStatus" class="auth-message" aria-live="polite" hidden></p>
-
-            </form>
-
-            <form id="otpLoginVerifyForm" class="otp-login-form" hidden>
-
-                <h2>Enter the code</h2>
-
-                <p class="auth-subtitle otp-login-subtitle">
-                    We sent a 6-digit verification code to
-                    <strong id="otpLoginEmailLabel"></strong>
-                </p>
-
-                <div class="form-group">
-                    <label for="loginOtp">Verification code</label>
-
-                    <input
-                        type="text"
-                        id="loginOtp"
-                        inputmode="numeric"
-                        autocomplete="one-time-code"
-                        pattern="[0-9]{6}"
-                        maxlength="6"
-                        
-                        required
+                    <button
+                        type="submit"
+                        id="loginSubmitButton"
+                        class="main-button"
                     >
+                        Login
+                    </button>
+                    <p
+                        id="loginRestrictionStatus"
+                        class="auth-message"
+                        aria-live="polite"
+                        hidden
+                    ></p>
+                </form>
 
-                </div>
+                <form id="otpLoginVerifyForm" class="otp-login-form" hidden>
+                    <h2>Enter the code</h2>
 
-                <button type="submit" class="main-button">
-                    Verify and sign in
-                </button>
+                    <p class="auth-subtitle otp-login-subtitle">
+                        We sent a 6-digit verification code to
+                        <strong id="otpLoginEmailLabel"></strong>
+                    </p>
 
-                <div class="otp-resend-block">
-                    <p id="loginOtpResendStatus" class="auth-subtitle otp-resend-prompt" aria-live="polite" hidden></p>
-                    <div class="otp-resend-actions">
-                        <button
-                            type="button"
-                            id="loginOtpResend"
-                            class="otp-inline-link"
-                        >
-                            Resend code
-                        </button>
-                        <span aria-hidden="true">•</span>
-                        <button
-                            type="button"
-                            id="changeOtpLoginEmail"
-                            class="otp-inline-link"
-                        >
-                            Change email
-                        </button>
+                    <div class="form-group">
+                        <label for="loginOtp">Verification code</label>
+
+                        <input
+                            type="text"
+                            id="loginOtp"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            pattern="[0-9]{6}"
+                            maxlength="6"
+                            required
+                        />
                     </div>
+
+                    <button type="submit" class="main-button">
+                        Verify and sign in
+                    </button>
+
+                    <div class="otp-resend-block">
+                        <p
+                            id="loginOtpResendStatus"
+                            class="auth-subtitle otp-resend-prompt"
+                            aria-live="polite"
+                            hidden
+                        ></p>
+                        <div class="otp-resend-actions">
+                            <button
+                                type="button"
+                                id="loginOtpResend"
+                                class="otp-inline-link"
+                            >
+                                Resend code
+                            </button>
+                            <span aria-hidden="true">•</span>
+                            <button
+                                type="button"
+                                id="changeOtpLoginEmail"
+                                class="otp-inline-link"
+                            >
+                                Change email
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="auth-divider">
+                    <span>OR</span>
                 </div>
 
-            </form>
-
-            <div class="auth-divider">
-                <span>OR</span>
-            </div>
-
-            <a
-                id="googleLoginLink"
-                href="/api/auth/google"
-                class="google-button google-oauth-button"
-            >
-                <svg class="google-oauth-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                    <path fill="#4285F4" d="M43.611 20.083H42V20H24v8h11.303C33.651 32.657 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
-                    <path fill="#EA4335" d="M6.306 14.691l6.571 4.819C14.459 15.108 18.89 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
-                    <path fill="#FBBC05" d="M4 24c0 4.044 1.055 7.753 2.867 10.97l6.571-5.204C12.522 28.055 12 26.088 12 24s.522-4.055 1.438-5.766L6.867 13.03C5.055 16.247 4 19.956 4 24z"/>
-                    <path fill="#34A853" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.553 35.091 26.877 36 24 36c-5.222 0-9.655-3.334-11.276-7.987l-6.571 5.091C9.656 39.663 16.318 44 24 44z"/>
-                </svg>
-                Continue with Google
-            </a>
-
-            <p class="auth-footer">
-                New to MUSTMAKE?
-                <a id="signupLink" href="/signup">
-                    Create account
+                <a
+                    id="googleLoginLink"
+                    href="/api/auth/google"
+                    class="google-button google-oauth-button"
+                >
+                    <svg
+                        class="google-oauth-mark"
+                        viewBox="0 0 48 48"
+                        aria-hidden="true"
+                        focusable="false"
+                    >
+                        <path
+                            fill="#4285F4"
+                            d="M43.611 20.083H42V20H24v8h11.303C33.651 32.657 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"
+                        />
+                        <path
+                            fill="#EA4335"
+                            d="M6.306 14.691l6.571 4.819C14.459 15.108 18.89 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"
+                        />
+                        <path
+                            fill="#FBBC05"
+                            d="M4 24c0 4.044 1.055 7.753 2.867 10.97l6.571-5.204C12.522 28.055 12 26.088 12 24s.522-4.055 1.438-5.766L6.867 13.03C5.055 16.247 4 19.956 4 24z"
+                        />
+                        <path
+                            fill="#34A853"
+                            d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.553 35.091 26.877 36 24 36c-5.222 0-9.655-3.334-11.276-7.987l-6.571 5.091C9.656 39.663 16.318 44 24 44z"
+                        />
+                    </svg>
+                    Continue with Google
                 </a>
-            </p>
 
-        </div>
+                <p class="auth-footer">
+                    New to MUSTMAKE?
+                    <a id="signupLink" href="/signup"> Create account </a>
+                </p>
+            </div>
+        </main>
 
-    </main>
-
-    <script src="/js/shared/toast.js"></script>
-    <script src="/js/shared/session.js"></script>
-    <script src="/js/shared/navbar.js"></script>
-    <script src="/js/shared/auth-redirect.js"></script>
-    <script src="/js/shared/password-visibility.js"></script>
-    <script src="/js/shared/auth-mechanics.js"></script>
-    <script src="/js/features/auth/auth.js"></script>
-
-</body>
-
+        <script src="/js/shared/toast.js"></script>
+        <script src="/js/shared/navbar.js"></script>
+        <script src="/js/shared/auth-redirect.js"></script>
+        <script src="/js/shared/password-visibility.js"></script>
+        <script src="/js/shared/auth-mechanics.js"></script>
+        <script src="/js/features/auth/auth.js"></script>
+    </body>
 </html>

@@ -13,7 +13,9 @@ async function backfillUserStreaks(dependencies = {}) {
         await connectDB();
     }
 
-    const userCollection = dependencies.userCollection || (dependencies.userModel || User).collection;
+    const userCollection =
+        dependencies.userCollection ||
+        (dependencies.userModel || User).collection;
     const workoutModel = dependencies.workoutModel || Workout;
     const today = dependencies.today || getDateString();
 
@@ -35,7 +37,8 @@ async function backfillUserStreaks(dependencies = {}) {
             .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
             .sort();
 
-        const lastWorkoutDate = validDates.length > 0 ? validDates[validDates.length - 1] : null;
+        const lastWorkoutDate =
+            validDates.length > 0 ? validDates[validDates.length - 1] : null;
         const streak = calculateStreak(validDates, today);
 
         operations.push({
@@ -62,7 +65,9 @@ async function backfillUserStreaks(dependencies = {}) {
         updatedCount += operations.length;
     }
 
-    console.log(`Backfilled streaks and lastWorkoutDate for ${updatedCount} users.`);
+    console.log(
+        `Backfilled streaks and lastWorkoutDate for ${updatedCount} users.`
+    );
     return { updatedCount };
 }
 

@@ -32,9 +32,7 @@ function getCompetitorId(competitor) {
 }
 
 const addedCompetitorIds = new Set(
-    (readCompetitionCache() || [])
-        .map(getCompetitorId)
-        .filter(Boolean)
+    (readCompetitionCache() || []).map(getCompetitorId).filter(Boolean)
 );
 
 let searchTimer = null;
@@ -103,7 +101,8 @@ async function searchUsers(username, { showLoadingToast = true } = {}) {
         const users = await response.json();
         const currentSearch = usernameSearch.value.trim();
 
-        if (generation !== searchGeneration || currentSearch !== username) return;
+        if (generation !== searchGeneration || currentSearch !== username)
+            return;
 
         if (showLoadingToast) {
             searchToast?.dismiss();
@@ -113,7 +112,11 @@ async function searchUsers(username, { showLoadingToast = true } = {}) {
     } catch (error) {
         if (error.name === "AbortError") return;
         console.error("Competition search error:", error);
-        if (generation !== searchGeneration || usernameSearch.value.trim() !== username) return;
+        if (
+            generation !== searchGeneration ||
+            usernameSearch.value.trim() !== username
+        )
+            return;
         searchResults.replaceChildren();
         if (showLoadingToast) {
             searchToast?.update("Could not search users.", { type: "error" });
@@ -129,8 +132,8 @@ async function searchUsers(username, { showLoadingToast = true } = {}) {
 }
 
 function displaySearchResults(users) {
-    const availableUsers = (users || []).filter(user =>
-        !addedCompetitorIds.has(String(user._id))
+    const availableUsers = (users || []).filter(
+        user => !addedCompetitorIds.has(String(user._id))
     );
 
     if (availableUsers.length === 0) {
@@ -138,11 +141,12 @@ function displaySearchResults(users) {
         return;
     }
 
-    searchResults.innerHTML = availableUsers.map(user => {
-        const name = escapeHTML(user.name);
-        const username = escapeHTML(user.username);
+    searchResults.innerHTML = availableUsers
+        .map(user => {
+            const name = escapeHTML(user.name);
+            const username = escapeHTML(user.username);
 
-        return `
+            return `
             <div class="competition-result">
                 <a class="competition-user competition-user-link" href="/user-profile?id=${encodeURIComponent(user._id)}">
                     ${
@@ -158,7 +162,8 @@ function displaySearchResults(users) {
                 <button class="main-button add-competitor-button" data-user-id="${user._id}">+</button>
             </div>
         `;
-    }).join("");
+        })
+        .join("");
 
     searchResults.querySelectorAll(".add-competitor-button").forEach(button => {
         button.addEventListener("click", () => {
@@ -172,11 +177,14 @@ async function addCompetitor(competitorId, button) {
     button.textContent = "...";
 
     try {
-        const response = await fetch(`${window.backend_url}/api/competition/add`, {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({ competitorId })
-        });
+        const response = await fetch(
+            `${window.backend_url}/api/competition/add`,
+            {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify({ competitorId })
+            }
+        );
 
         if (response.status === 401) {
             await window.MUSTMAKE.logout();
@@ -188,14 +196,18 @@ async function addCompetitor(competitorId, button) {
         if (!response.ok) {
             button.disabled = false;
             button.textContent = "Add";
-            window.showToast(data.message || "Could not add competitor.", { type: "error" });
+            window.showToast(data.message || "Could not add competitor.", {
+                type: "error"
+            });
             return;
         }
 
         addedCompetitorIds.add(String(competitorId));
         await loadCompetition({ renderCache: false });
         if (usernameSearch.value.trim()) {
-            searchUsers(usernameSearch.value.trim(), { showLoadingToast: false });
+            searchUsers(usernameSearch.value.trim(), {
+                showLoadingToast: false
+            });
         }
     } catch (error) {
         console.error("Add competitor error:", error);
@@ -210,10 +222,13 @@ async function removeCompetitor(competitorId, button) {
     button.textContent = "...";
 
     try {
-        const response = await fetch(`${window.backend_url}/api/competition/${encodeURIComponent(competitorId)}`, {
-            method: "DELETE",
-            headers: authHeaders()
-        });
+        const response = await fetch(
+            `${window.backend_url}/api/competition/${encodeURIComponent(competitorId)}`,
+            {
+                method: "DELETE",
+                headers: authHeaders()
+            }
+        );
 
         if (response.status === 401) {
             await window.MUSTMAKE.logout();
@@ -225,20 +240,26 @@ async function removeCompetitor(competitorId, button) {
         if (!response.ok) {
             button.disabled = false;
             button.textContent = "−";
-            window.showToast(data.message || "Could not remove competitor.", { type: "error" });
+            window.showToast(data.message || "Could not remove competitor.", {
+                type: "error"
+            });
             return;
         }
 
         addedCompetitorIds.delete(String(competitorId));
-        searchResults.querySelectorAll(".add-competitor-button").forEach(addButton => {
-            if (addButton.dataset.userId === competitorId) {
-                addButton.textContent = "+";
-            }
-        });
+        searchResults
+            .querySelectorAll(".add-competitor-button")
+            .forEach(addButton => {
+                if (addButton.dataset.userId === competitorId) {
+                    addButton.textContent = "+";
+                }
+            });
 
         await loadCompetition({ renderCache: false });
         if (usernameSearch.value.trim()) {
-            searchUsers(usernameSearch.value.trim(), { showLoadingToast: false });
+            searchUsers(usernameSearch.value.trim(), {
+                showLoadingToast: false
+            });
         }
     } catch (error) {
         console.error("Remove competitor error:", error);
@@ -278,9 +299,14 @@ async function loadCompetition({ renderCache = true } = {}) {
         console.error("Load competition error:", error);
         if (!cachedCompetition) {
             competitionList.replaceChildren();
-            window.showToast(error.message || "Could not load competition.", { type: "error" });
+            window.showToast(error.message || "Could not load competition.", {
+                type: "error"
+            });
         } else {
-            window.showToast("Could not refresh the competition list. Showing saved data.", { type: "warning" });
+            window.showToast(
+                "Could not refresh the competition list. Showing saved data.",
+                { type: "warning" }
+            );
         }
     }
 }
@@ -294,7 +320,6 @@ function renderCompetition(competitions) {
     competitionList.innerHTML = "";
 
     for (const competitor of competitions) {
-
         const card = document.createElement("div");
         card.className = "competition-card";
 
@@ -304,10 +329,12 @@ function renderCompetition(competitions) {
             : `<div class="competition-avatar placeholder">${safeName.charAt(0).toUpperCase()}</div>`;
         const todayWorkouts = competitor.todayWorkouts || [];
         const workoutsMarkup = todayWorkouts.length
-            ? todayWorkouts.map(workout => {
-                const details = formatWorkoutDetails(workout);
-                return `<p class="recent-workouts"><strong>${escapeHTML(workout.exercise)}</strong>${details ? ` · ${escapeHTML(details)}` : ""}</p>`;
-            }).join("")
+            ? todayWorkouts
+                  .map(workout => {
+                      const details = formatWorkoutDetails(workout);
+                      return `<p class="recent-workouts"><strong>${escapeHTML(workout.exercise)}</strong>${details ? ` · ${escapeHTML(details)}` : ""}</p>`;
+                  })
+                  .join("")
             : '<p class="recent-workouts">No workouts recorded today.</p>';
 
         card.innerHTML = `
@@ -323,9 +350,15 @@ function renderCompetition(competitions) {
             <div class="today-workouts">${workoutsMarkup}</div>
         `;
 
-        card.querySelector(".remove-competitor-button").addEventListener("click", event => {
-            removeCompetitor(event.currentTarget.dataset.userId, event.currentTarget);
-        });
+        card.querySelector(".remove-competitor-button").addEventListener(
+            "click",
+            event => {
+                removeCompetitor(
+                    event.currentTarget.dataset.userId,
+                    event.currentTarget
+                );
+            }
+        );
 
         competitionList.appendChild(card);
     }

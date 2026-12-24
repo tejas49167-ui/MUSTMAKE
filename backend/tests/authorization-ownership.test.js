@@ -29,12 +29,16 @@ function installStubs(t, methods) {
     const originals = Object.entries(methods).map(([name, modelMethods]) => ({
         model: models[name],
         methods: Object.fromEntries(
-            Object.keys(modelMethods).map(method => [method, models[name][method]])
+            Object.keys(modelMethods).map(method => [
+                method,
+                models[name][method]
+            ])
         )
     }));
     const originalReadyState = mongoose.connection.readyState;
     const originalMongoUri = process.env.MONGO_URI;
-    process.env.MONGO_URI = "mongodb://127.0.0.1:27017/mustmake-authorization-test";
+    process.env.MONGO_URI =
+        "mongodb://127.0.0.1:27017/mustmake-authorization-test";
     mongoose.connection.readyState = 1;
     for (const [name, modelMethods] of Object.entries(methods)) {
         Object.assign(models[name], modelMethods);
@@ -71,10 +75,13 @@ test("workout deletion is scoped to the authenticated owner", async t => {
     });
     const response = responseStub();
 
-    await workoutController.deleteWorkout({
-        userId: "owner-id",
-        params: { id: workoutId }
-    }, response);
+    await workoutController.deleteWorkout(
+        {
+            userId: "owner-id",
+            params: { id: workoutId }
+        },
+        response
+    );
 
     assert.deepEqual(lookupFilter, {
         _id: workoutId,
@@ -84,12 +91,19 @@ test("workout deletion is scoped to the authenticated owner", async t => {
     assert.equal(response.statusCode, 404);
 
     // Also verify findOneAndDelete is scoped to owner and today when lookup succeeds
-    Workout.findOne = async filter => ({ _id: filter._id, user: filter.user, date: today });
+    Workout.findOne = async filter => ({
+        _id: filter._id,
+        user: filter.user,
+        date: today
+    });
     const raceResponse = responseStub();
-    await workoutController.deleteWorkout({
-        userId: "owner-id",
-        params: { id: workoutId }
-    }, raceResponse);
+    await workoutController.deleteWorkout(
+        {
+            userId: "owner-id",
+            params: { id: workoutId }
+        },
+        raceResponse
+    );
 
     assert.deepEqual(deleteFilter, {
         _id: workoutId,
@@ -112,11 +126,14 @@ test("workout updates are scoped to the authenticated owner and validate workout
     });
 
     const notFoundResponse = responseStub();
-    await workoutController.updateWorkout({
-        userId: "owner-id",
-        params: { id: workoutId },
-        body: { reps: 12, sets: 2 }
-    }, notFoundResponse);
+    await workoutController.updateWorkout(
+        {
+            userId: "owner-id",
+            params: { id: workoutId },
+            body: { reps: 12, sets: 2 }
+        },
+        notFoundResponse
+    );
 
     assert.deepEqual(lookupFilter, {
         _id: workoutId,
@@ -125,11 +142,14 @@ test("workout updates are scoped to the authenticated owner and validate workout
     assert.equal(notFoundResponse.statusCode, 404);
 
     const badIdResponse = responseStub();
-    await workoutController.updateWorkout({
-        userId: "owner-id",
-        params: { id: "not-a-valid-id" },
-        body: { reps: 12, sets: 2 }
-    }, badIdResponse);
+    await workoutController.updateWorkout(
+        {
+            userId: "owner-id",
+            params: { id: "not-a-valid-id" },
+            body: { reps: 12, sets: 2 }
+        },
+        badIdResponse
+    );
     assert.equal(badIdResponse.statusCode, 400);
 });
 
@@ -156,16 +176,19 @@ test("profile updates ignore body-supplied identity and sensitive fields", async
     });
     const response = responseStub();
 
-    await profileController.updateProfile({
-        userId: "authenticated-user",
-        body: {
-            name: "Updated",
-            user: "attacker-user",
-            email: "attacker@example.test",
-            passwordHash: "attacker-hash",
-            googleId: "attacker-google-id"
-        }
-    }, response);
+    await profileController.updateProfile(
+        {
+            userId: "authenticated-user",
+            body: {
+                name: "Updated",
+                user: "attacker-user",
+                email: "attacker@example.test",
+                passwordHash: "attacker-hash",
+                googleId: "attacker-google-id"
+            }
+        },
+        response
+    );
 
     assert.equal(response.statusCode, 200);
     assert.deepEqual(queriedIds, ["authenticated-user", "authenticated-user"]);
@@ -180,7 +203,8 @@ test("competition creation and removal are scoped to the authenticated owner", a
     let removalFilter;
     installStubs(t, {
         User: {
-            findById: async id => id === competitorId ? { _id: competitorId } : null
+            findById: async id =>
+                id === competitorId ? { _id: competitorId } : null
         },
         Competition: {
             findOne: async () => null,
@@ -196,10 +220,13 @@ test("competition creation and removal are scoped to the authenticated owner", a
     });
 
     const addResponse = responseStub();
-    await competitionController.addCompetitor({
-        userId: "authenticated-owner",
-        body: { competitorId }
-    }, addResponse);
+    await competitionController.addCompetitor(
+        {
+            userId: "authenticated-owner",
+            body: { competitorId }
+        },
+        addResponse
+    );
     assert.equal(addResponse.statusCode, 201);
     assert.deepEqual(createdRecord, {
         owner: "authenticated-owner",
@@ -207,10 +234,13 @@ test("competition creation and removal are scoped to the authenticated owner", a
     });
 
     const removeResponse = responseStub();
-    await competitionController.removeCompetitor({
-        userId: "authenticated-owner",
-        params: { userId: competitorId }
-    }, removeResponse);
+    await competitionController.removeCompetitor(
+        {
+            userId: "authenticated-owner",
+            params: { userId: competitorId }
+        },
+        removeResponse
+    );
     assert.equal(removeResponse.statusCode, 404);
     assert.deepEqual(removalFilter, {
         owner: "authenticated-owner",
@@ -221,7 +251,8 @@ test("competition creation and removal are scoped to the authenticated owner", a
 test("Competition model defines secondary index on competitor", () => {
     const indexes = Competition.schema.indexes();
     const competitorIndex = indexes.find(
-        ([fields]) => fields.competitor === 1 && Object.keys(fields).length === 1
+        ([fields]) =>
+            fields.competitor === 1 && Object.keys(fields).length === 1
     );
     assert.ok(competitorIndex, "Index on competitor: 1 should exist");
 });
@@ -257,55 +288,78 @@ test("private profiles enforce 401 for anonymous requests and 403 for non-owners
         },
         Workout: {
             find: () => ({
-                select() { return this; },
-                sort() { return this; },
-                limit() { return this; },
+                select() {
+                    return this;
+                },
+                sort() {
+                    return this;
+                },
+                limit() {
+                    return this;
+                },
                 lean: async () => []
             })
         },
         Competition: {
             exists: async filter => {
                 competitionFilter = filter;
-                return String(filter.owner) === String(viewerId) &&
-                    String(filter.competitor) === String(otherUserId);
+                return (
+                    String(filter.owner) === String(viewerId) &&
+                    String(filter.competitor) === String(otherUserId)
+                );
             }
         }
     });
 
     const unauthProfileRes = responseStub();
-    await usersController.getPublicProfile({ params: { id: ownerId.toString() }, query: {} }, unauthProfileRes);
+    await usersController.getPublicProfile(
+        { params: { id: ownerId.toString() }, query: {} },
+        unauthProfileRes
+    );
     assert.equal(unauthProfileRes.statusCode, 401);
 
     const unauthSearchRes = responseStub();
-    await usersController.searchUsers({ query: { q: "athlete" } }, unauthSearchRes);
+    await usersController.searchUsers(
+        { query: { q: "athlete" } },
+        unauthSearchRes
+    );
     assert.equal(unauthSearchRes.statusCode, 401);
 
     const forbiddenRes = responseStub();
-    await usersController.getPublicProfile({
-        userId: otherUserId.toString(),
-        params: { id: ownerId.toString() },
-        query: {}
-    }, forbiddenRes);
+    await usersController.getPublicProfile(
+        {
+            userId: otherUserId.toString(),
+            params: { id: ownerId.toString() },
+            query: {}
+        },
+        forbiddenRes
+    );
     assert.equal(forbiddenRes.statusCode, 403);
     assert.equal(forbiddenRes.body.message, "This account is private.");
     assert.equal(forbiddenRes.body.user, undefined);
 
     const ownerRes = responseStub();
-    await usersController.getPublicProfile({
-        userId: ownerId.toString(),
-        params: { id: ownerId.toString() },
-        query: {}
-    }, ownerRes);
+    await usersController.getPublicProfile(
+        {
+            userId: ownerId.toString(),
+            params: { id: ownerId.toString() },
+            query: {}
+        },
+        ownerRes
+    );
     assert.equal(ownerRes.statusCode, 200);
     assert.equal(ownerRes.body.user.username, "private_athlete");
     assert.equal(ownerRes.body.isCompetitor, false);
 
     const publicProfileRes = responseStub();
-    await usersController.getPublicProfile({
-        userId: viewerId.toString(),
-        params: { id: otherUserId.toString() },
-        query: {}
-    }, publicProfileRes);
+    await usersController.getPublicProfile(
+        {
+            userId: viewerId.toString(),
+            params: { id: otherUserId.toString() },
+            query: {}
+        },
+        publicProfileRes
+    );
     assert.equal(publicProfileRes.statusCode, 200);
     assert.equal(publicProfileRes.body.isCompetitor, true);
     assert.deepEqual(competitionFilter, {
@@ -314,11 +368,14 @@ test("private profiles enforce 401 for anonymous requests and 403 for non-owners
     });
 
     const missingRes = responseStub();
-    await usersController.getPublicProfile({
-        userId: otherUserId.toString(),
-        params: { id: missingUserId.toString() },
-        query: {}
-    }, missingRes);
+    await usersController.getPublicProfile(
+        {
+            userId: otherUserId.toString(),
+            params: { id: missingUserId.toString() },
+            query: {}
+        },
+        missingRes
+    );
     assert.equal(missingRes.statusCode, 404);
 });
 
@@ -328,7 +385,8 @@ test("competition creation rejects unauthenticated requests with 401 and private
 
     installStubs(t, {
         User: {
-            findById: async id => (id === privateId ? { _id: privateId, isPrivate: true } : null)
+            findById: async id =>
+                id === privateId ? { _id: privateId, isPrivate: true } : null
         },
         Competition: {
             findOne: async () => null,
@@ -340,14 +398,20 @@ test("competition creation rejects unauthenticated requests with 401 and private
     });
 
     const unauthRes = responseStub();
-    await competitionController.addCompetitor({ body: { competitorId: privateId } }, unauthRes);
+    await competitionController.addCompetitor(
+        { body: { competitorId: privateId } },
+        unauthRes
+    );
     assert.equal(unauthRes.statusCode, 401);
 
     const forbiddenRes = responseStub();
-    await competitionController.addCompetitor({
-        userId: "other-user",
-        body: { competitorId: privateId }
-    }, forbiddenRes);
+    await competitionController.addCompetitor(
+        {
+            userId: "other-user",
+            body: { competitorId: privateId }
+        },
+        forbiddenRes
+    );
     assert.equal(forbiddenRes.statusCode, 403);
     assert.equal(forbiddenRes.body.message, "This account is private.");
     assert.equal(createCalled, false);

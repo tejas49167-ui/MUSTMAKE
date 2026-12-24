@@ -8,7 +8,9 @@ function getLocalDate(date, timeZone) {
 }
 
 function getLocalDayBounds(date, timeZone) {
-    const localDay = DateTime.fromJSDate(date, { zone: timeZone }).startOf("day");
+    const localDay = DateTime.fromJSDate(date, { zone: timeZone }).startOf(
+        "day"
+    );
     return {
         start: localDay.toUTC().toJSDate(),
         end: localDay.plus({ days: 1 }).toUTC().toJSDate()

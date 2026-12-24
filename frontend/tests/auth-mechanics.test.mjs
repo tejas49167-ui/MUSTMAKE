@@ -12,7 +12,8 @@ test("auth links intercept only unmodified primary clicks", () => {
     const window = {};
     runInNewContext(authMechanicsSource, { window });
 
-    const isUnmodifiedPrimaryClick = window.authMechanics.isUnmodifiedPrimaryClick;
+    const isUnmodifiedPrimaryClick =
+        window.authMechanics.isUnmodifiedPrimaryClick;
     assert.equal(isUnmodifiedPrimaryClick({ button: 0 }), true);
     for (const event of [
         { button: 1 },

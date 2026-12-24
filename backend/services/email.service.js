@@ -35,18 +35,25 @@ function getLogoConfig() {
 
 function getEmailProvider() {
     const configuredProvider = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
-    if (configuredProvider && !["resend", "gmail"].includes(configuredProvider)) {
+    if (
+        configuredProvider &&
+        !["resend", "gmail"].includes(configuredProvider)
+    ) {
         throw new Error("EMAIL_PROVIDER must be either resend or gmail.");
     }
 
-    return configuredProvider || (process.env.RESEND_API_KEY ? "resend" : "gmail");
+    return (
+        configuredProvider || (process.env.RESEND_API_KEY ? "resend" : "gmail")
+    );
 }
 
 function getResendConfig() {
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.EMAIL_FROM;
     if (!apiKey || !from) {
-        throw new Error("RESEND_API_KEY and EMAIL_FROM are required for Resend.");
+        throw new Error(
+            "RESEND_API_KEY and EMAIL_FROM are required for Resend."
+        );
     }
     return { apiKey, from };
 }
@@ -67,9 +74,10 @@ function getOtpResendConfig() {
 
     const configuredFrom = process.env.EMAIL_FROM?.trim();
     const domain = extractEmailDomain(configuredFrom);
-    const from = domain === "mustmake.site" || domain.endsWith(".mustmake.site")
-        ? configuredFrom
-        : DEFAULT_OTP_FROM;
+    const from =
+        domain === "mustmake.site" || domain.endsWith(".mustmake.site")
+            ? configuredFrom
+            : DEFAULT_OTP_FROM;
 
     return { apiKey, from };
 }
@@ -107,13 +115,17 @@ function formatFriendlyDate(localDate) {
 }
 
 function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        "\"": "&quot;",
-        "'": "&#39;"
-    })[character]);
+    return String(value).replace(
+        /[&<>"']/g,
+        character =>
+            ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[character]
+    );
 }
 
 async function sendOTPEmail(email, otp, purpose) {
@@ -232,15 +244,21 @@ async function sendOTPEmail(email, otp, purpose) {
 
         if (!response.ok) {
             console.error("[email] Resend rejected the email.", {
-                status: Number.isInteger(response.status) ? response.status : "unknown"
+                status: Number.isInteger(response.status)
+                    ? response.status
+                    : "unknown"
             });
-            throw new Error(`Resend email delivery failed (HTTP ${response.status}).`);
+            throw new Error(
+                `Resend email delivery failed (HTTP ${response.status}).`
+            );
         }
         return;
     }
 
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
-        throw new Error("GMAIL_USER and GMAIL_APP_PASSWORD are required for Gmail.");
+        throw new Error(
+            "GMAIL_USER and GMAIL_APP_PASSWORD are required for Gmail."
+        );
     }
 
     const transporter = nodemailer.createTransport({
@@ -277,18 +295,27 @@ async function sendOTPEmail(email, otp, purpose) {
     }
 }
 
-async function sendExerciseReminderEmail(email, name, localDate, streak, idempotencyKey) {
+async function sendExerciseReminderEmail(
+    email,
+    name,
+    localDate,
+    streak,
+    idempotencyKey
+) {
     if (getEmailProvider() !== "resend") {
-        throw new Error("Exercise reminders require the Resend email provider.");
+        throw new Error(
+            "Exercise reminders require the Resend email provider."
+        );
     }
 
     const { apiKey, from } = getResendConfig();
 
     const greeting = name ? `Hello ${escapeHtml(name)},` : "Hi there,";
     const todayUrl = APP_BASE_URL;
-    const streakMessage = streak > 0
-        ? `You're on a ${streak}-day streak. Keep it alive by logging today's workout.`
-        : "A new streak starts with one workout. You can still get today's session in.";
+    const streakMessage =
+        streak > 0
+            ? `You're on a ${streak}-day streak. Keep it alive by logging today's workout.`
+            : "A new streak starts with one workout. You can still get today's session in.";
     const logo = getLogoConfig();
 
     const payload = {
@@ -370,9 +397,13 @@ async function sendExerciseReminderEmail(email, name, localDate, streak, idempot
 
     if (!response.ok) {
         console.error("[email] Resend rejected the reminder.", {
-            status: Number.isInteger(response.status) ? response.status : "unknown"
+            status: Number.isInteger(response.status)
+                ? response.status
+                : "unknown"
         });
-        throw new Error(`Resend email delivery failed (HTTP ${response.status}).`);
+        throw new Error(
+            `Resend email delivery failed (HTTP ${response.status}).`
+        );
     }
 
     const result = await response.json();

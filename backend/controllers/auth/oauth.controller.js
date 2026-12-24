@@ -10,23 +10,28 @@ const { logFailure } = require("../../utils/safe-log");
 const googleCallback = async (req, res) => {
     try {
         if (req.user?.pendingSignup === true) {
-            await savePendingSignup({
-                email: req.user.email,
-                username: req.user.username,
-                googleId: req.user.googleId,
-                profilePicture: req.user.profilePicture,
-                authProvider: "google"
-            }, res);
+            await savePendingSignup(
+                {
+                    email: req.user.email,
+                    username: req.user.username,
+                    googleId: req.user.googleId,
+                    profilePicture: req.user.profilePicture,
+                    authProvider: "google"
+                },
+                res
+            );
             res.set("Cache-Control", "no-store");
-            return res.redirect(getFrontendRedirect(
-                "/pages/google-callback.html?pendingSignup=1"
-            ));
+            return res.redirect(
+                getFrontendRedirect(
+                    "/pages/google-callback.html?pendingSignup=1"
+                )
+            );
         }
 
         if (!req.user?._id) {
-            return res.redirect(getFrontendRedirect(
-                "/pages/login.html?googleAuth=failed"
-            ));
+            return res.redirect(
+                getFrontendRedirect("/pages/login.html?googleAuth=failed")
+            );
         }
 
         const session = createAuthSession(req.user);
@@ -36,9 +41,9 @@ const googleCallback = async (req, res) => {
         return res.redirect(getFrontendRedirect("/pages/google-callback.html"));
     } catch (error) {
         logFailure("Google callback failed.", error);
-        return res.redirect(getFrontendRedirect(
-            "/pages/login.html?googleAuth=failed"
-        ));
+        return res.redirect(
+            getFrontendRedirect("/pages/login.html?googleAuth=failed")
+        );
     }
 };
 

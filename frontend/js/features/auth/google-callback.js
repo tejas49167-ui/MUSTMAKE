@@ -14,7 +14,9 @@ try {
 }
 
 (async () => {
-    if (new URLSearchParams(window.location.search).get("pendingSignup") === "1") {
+    if (
+        new URLSearchParams(window.location.search).get("pendingSignup") === "1"
+    ) {
         sessionStorage.setItem("pendingSignup", "true");
         sessionStorage.removeItem(GOOGLE_AUTH_PENDING_KEY);
         localStorage.setItem("googleSignupPending", String(Date.now()));
@@ -33,12 +35,16 @@ try {
         const session = await response.json().catch(() => ({}));
 
         if (response.status === 401) {
-            const error = new Error(session.message || "Google sign-in could not be verified.");
+            const error = new Error(
+                session.message || "Google sign-in could not be verified."
+            );
             error.unauthenticated = true;
             throw error;
         }
         if (!response.ok) {
-            throw new Error(session.message || "Could not verify Google sign-in.");
+            throw new Error(
+                session.message || "Could not verify Google sign-in."
+            );
         }
         if (!session.user) {
             throw new Error("The server did not return the signed-in account.");
@@ -61,8 +67,11 @@ try {
             return;
         }
 
-        callbackToast?.update("Could not verify Google sign-in. Please try again.", {
-            type: "error"
-        });
+        callbackToast?.update(
+            "Could not verify Google sign-in. Please try again.",
+            {
+                type: "error"
+            }
+        );
     }
 })();

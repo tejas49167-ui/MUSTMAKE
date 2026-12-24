@@ -116,10 +116,7 @@ test("session cache serializes values and handles storage failures", () => {
     vm.runInNewContext(sessionCacheSource, context);
 
     window.MUSTMAKE.sessionCache.write("cache-key", { value: 1 }, "profile");
-    assert.deepEqual(
-        JSON.parse(stored.get("cache-key")),
-        { value: 1 }
-    );
+    assert.deepEqual(JSON.parse(stored.get("cache-key")), { value: 1 });
     assert.equal(
         window.MUSTMAKE.sessionCache.read("cache-key", "profile").value,
         1
@@ -133,7 +130,10 @@ test("session cache serializes values and handles storage failures", () => {
     context.sessionStorage.setItem = () => {
         throw new Error("storage unavailable");
     };
-    assert.equal(window.MUSTMAKE.sessionCache.read("cache-key", "profile"), null);
+    assert.equal(
+        window.MUSTMAKE.sessionCache.read("cache-key", "profile"),
+        null
+    );
     window.MUSTMAKE.sessionCache.write("cache-key", { value: 2 }, "profile");
     assert.deepEqual(
         warnings.map(([message]) => message),
@@ -215,7 +215,9 @@ test("Cloudinary image uploads validate files and submit the signed multipart fo
             }
             return {
                 ok: true,
-                json: async () => ({ secure_url: "https://res.cloudinary.test/photo.jpg" })
+                json: async () => ({
+                    secure_url: "https://res.cloudinary.test/photo.jpg"
+                })
             };
         }
     };
@@ -227,7 +229,12 @@ test("Cloudinary image uploads validate files and submit the signed multipart fo
         /JPG, PNG or WebP/
     );
     assert.throws(
-        () => validateCloudinaryImage({ type: "image/png", name: "fake.svg", size: 100 }),
+        () =>
+            validateCloudinaryImage({
+                type: "image/png",
+                name: "fake.svg",
+                size: 100
+            }),
         /JPG, PNG or WebP/
     );
     assert.throws(
@@ -235,17 +242,28 @@ test("Cloudinary image uploads validate files and submit the signed multipart fo
         /valid image file/
     );
     assert.throws(
-        () => validateCloudinaryImage({ type: "image/png", size: 2 * 1024 * 1024 + 1 }),
+        () =>
+            validateCloudinaryImage({
+                type: "image/png",
+                size: 2 * 1024 * 1024 + 1
+            }),
         /smaller than 2 MB/
     );
 
-    const file = { type: "image/webp", name: "avatar.webp", size: 2 * 1024 * 1024 };
+    const file = {
+        type: "image/webp",
+        name: "avatar.webp",
+        size: 2 * 1024 * 1024
+    };
     const result = await uploadCloudinaryImage(file);
     assert.equal(result.secure_url, "https://res.cloudinary.test/photo.jpg");
-    assert.deepEqual(calls.map(([url, options]) => [url, options.method]), [
-        ["https://api.example.test/api/profile/upload-signature", "POST"],
-        ["https://api.cloudinary.com/v1_1/cloud/image/upload", "POST"]
-    ]);
+    assert.deepEqual(
+        calls.map(([url, options]) => [url, options.method]),
+        [
+            ["https://api.example.test/api/profile/upload-signature", "POST"],
+            ["https://api.cloudinary.com/v1_1/cloud/image/upload", "POST"]
+        ]
+    );
     assert.deepEqual(JSON.parse(calls[0][1].body), {
         fileType: "image/webp",
         fileSize: 2 * 1024 * 1024,
@@ -272,11 +290,12 @@ test("session helpers detect signed-in users and end server sessions before clea
         clearPrivateCaches: () => events.push("clearPrivateCaches"),
         location: {
             href: "https://mustmake.site/profile",
-            replace: url => events.push(`replace:${url}`),
-            reload: () => events.push("reload")
+            replace: url => events.push(`replace:${url}`)
         },
         fetch: async (url, init) => {
-            events.push(`fetch:${url}:${init.method}:${init.credentials}:${storedUser === null ? "cleared" : "present"}`);
+            events.push(
+                `fetch:${url}:${init.method}:${init.credentials}:${storedUser === null ? "cleared" : "present"}`
+            );
             return { ok: true, status: 200 };
         }
     };
@@ -374,7 +393,9 @@ test("playDiscardSound plays discardsession.mp3 while respecting user sound pref
 
     vm.runInNewContext(toastSource, context);
 
-    const discardAudio = audioInstances.find(a => a.src === "/assets/discardsession.mp3");
+    const discardAudio = audioInstances.find(
+        a => a.src === "/assets/discardsession.mp3"
+    );
     assert.ok(discardAudio);
 
     window.playDiscardSound();

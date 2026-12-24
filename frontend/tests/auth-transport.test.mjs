@@ -50,8 +50,14 @@ test("API requests use cookies and drop bearer headers without changing static f
     assert.equal(window.frontend_url, "https://mustmake.site");
     assert.deepEqual(removedKeys, ["token"]);
     assert.equal(calls[0].init.credentials, "include");
-    assert.equal(new Headers(calls[0].init.headers).has("Authorization"), false);
-    assert.equal(new Headers(calls[0].init.headers).get("Content-Type"), "application/json");
+    assert.equal(
+        new Headers(calls[0].init.headers).has("Authorization"),
+        false
+    );
+    assert.equal(
+        new Headers(calls[0].init.headers).get("Content-Type"),
+        "application/json"
+    );
 
     await window.fetch("/data/exercises.json");
     assert.equal(calls[1].init.credentials, undefined);
@@ -236,7 +242,9 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
         }
         remove() {
             if (!this.parentNode) return;
-            this.parentNode.children = this.parentNode.children.filter(child => child !== this);
+            this.parentNode.children = this.parentNode.children.filter(
+                child => child !== this
+            );
             this.parentNode = null;
         }
         setAttribute(name, value) {
@@ -264,7 +272,8 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
     const document = {
         body,
         readyState: "complete",
-        querySelector: selector => (selector === ".toast-viewport" ? viewport : null),
+        querySelector: selector =>
+            selector === ".toast-viewport" ? viewport : null,
         createElement: tag => new FakeElement(tag),
         addEventListener: (type, fn) => {
             const list = documentListeners.get(type) || [];
@@ -339,7 +348,9 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
     assert.deepEqual(activeToastTexts(), ["Recreated message"]);
 
     // Showing any new toast immediately replaces an existing active or leaving toast so only 1 renders.
-    const loadingHandle = window.showToast("Loading step…", { type: "loading" });
+    const loadingHandle = window.showToast("Loading step…", {
+        type: "loading"
+    });
     assert.equal(viewport.children.length, 1);
     assert.deepEqual(activeToastTexts(), ["Loading step…"]);
 
@@ -393,17 +404,21 @@ test("toast network controller deduplicates slow requests, handles offline/onlin
     link.href = "https://mustmake.site/history";
     link.closest = selector => (selector === 'a[href^="/"]' ? link : null);
 
-    documentListeners.get("click").forEach(fn => fn({
-        defaultPrevented: false,
-        button: 0,
-        ctrlKey: false,
-        metaKey: false,
-        shiftKey: false,
-        altKey: false,
-        target: link
-    }));
+    documentListeners.get("click").forEach(fn =>
+        fn({
+            defaultPrevented: false,
+            button: 0,
+            ctrlKey: false,
+            metaKey: false,
+            shiftKey: false,
+            altKey: false,
+            target: link
+        })
+    );
 
-    const navEntries = Array.from(timers.entries()).filter(([, entry]) => entry.delay === 1500);
+    const navEntries = Array.from(timers.entries()).filter(
+        ([, entry]) => entry.delay === 1500
+    );
     assert.equal(navEntries.length, 1);
     const [navId, navTimer] = navEntries[0];
     timers.delete(navId);

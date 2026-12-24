@@ -10,11 +10,10 @@ test("safe error logging omits messages that could contain credentials or person
         console.error = originalLog;
     });
 
-    logFailure("Authentication failed.", new Error(
-        "failed for person@example.test using token secret-value"
-    ));
+    logFailure(
+        "Authentication failed.",
+        new Error("failed for person@example.test using token secret-value")
+    );
 
-    assert.deepEqual(calls, [
-        ["Authentication failed.", { name: "Error" }]
-    ]);
+    assert.deepEqual(calls, [["Authentication failed.", { name: "Error" }]]);
 });

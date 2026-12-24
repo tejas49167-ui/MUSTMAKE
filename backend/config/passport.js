@@ -2,7 +2,9 @@ const passport = require("passport");
 const GoogleStrategy = require("passport-google-oauth20").Strategy;
 const connectDB = require("./database");
 const { frontend_url } = require("./urls");
-const { getAccountForVerifiedGoogleProfile } = require("../services/google-account.service");
+const {
+    getAccountForVerifiedGoogleProfile
+} = require("../services/google-account.service");
 const { logFailure } = require("../utils/safe-log");
 
 passport.use(

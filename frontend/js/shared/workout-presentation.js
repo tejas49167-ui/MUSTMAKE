@@ -4,13 +4,17 @@
     const APP_TIME_ZONE = window.MUSTMAKE.config.APP_TIME_ZONE;
 
     function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, character => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        })[character]);
+        return String(value ?? "").replace(
+            /[&<>"']/g,
+            character =>
+                ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;"
+                })[character]
+        );
     }
 
     function formatWorkoutDuration(seconds) {
@@ -25,19 +29,22 @@
 
     function formatWorkoutDetails(workout) {
         const duration = Number(workout.duration);
-        const durationText = Number.isFinite(duration) && duration > 0
-            ? formatWorkoutDuration(duration)
-            : "";
-        const variant = typeof workout.variant === "string" && workout.variant.trim()
-            ? workout.variant.trim()
-            : "";
+        const durationText =
+            Number.isFinite(duration) && duration > 0
+                ? formatWorkoutDuration(duration)
+                : "";
+        const variant =
+            typeof workout.variant === "string" && workout.variant.trim()
+                ? workout.variant.trim()
+                : "";
 
         if (workout.reps != null && workout.sets != null) {
             const reps = Number(workout.reps);
             const sets = Number(workout.sets);
             const parts = [];
             if (variant) parts.push(variant);
-            if (workout.weight != null) parts.push(`${workout.weight} kg each hand`);
+            if (workout.weight != null)
+                parts.push(`${workout.weight} kg each hand`);
             parts.push(`${reps} reps × ${sets} sets = ${reps * sets} reps`);
             return parts.join(" · ");
         }

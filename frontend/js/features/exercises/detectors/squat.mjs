@@ -1,10 +1,21 @@
-import { RepDetector, EXERCISE_LANDMARK_REQUIREMENTS, SQUAT_THRESHOLDS, detectionThresholds, getDetectionMode, visibleRequirement } from "./base.mjs";
+import {
+    RepDetector,
+    EXERCISE_LANDMARK_REQUIREMENTS,
+    SQUAT_THRESHOLDS,
+    detectionThresholds,
+    getDetectionMode,
+    visibleRequirement
+} from "./base.mjs";
 import { LANDMARKS, angleAt, average, smoothedAngle } from "./geometry.mjs";
 
 export class SquatDetector extends RepDetector {
     constructor(thresholds = SQUAT_THRESHOLDS, options = {}) {
         const mode = getDetectionMode(options);
-        super(detectionThresholds(thresholds, mode, "standing"), "Get set.", "Can't see legs.");
+        super(
+            detectionThresholds(thresholds, mode, "standing"),
+            "Get set.",
+            "Can't see legs."
+        );
     }
 
     update(landmarks, now = performance.now()) {
@@ -13,10 +24,18 @@ export class SquatDetector extends RepDetector {
             const hip = landmarks?.[side.hip];
             const knee = landmarks?.[side.knee];
             const ankle = landmarks?.[side.ankle];
-            const required = side === LANDMARKS.left
-                ? EXERCISE_LANDMARK_REQUIREMENTS.squats.side[0]
-                : EXERCISE_LANDMARK_REQUIREMENTS.squats.side[1];
-            if (!visibleRequirement(landmarks, [required], this.thresholds.visibility)) continue;
+            const required =
+                side === LANDMARKS.left
+                    ? EXERCISE_LANDMARK_REQUIREMENTS.squats.side[0]
+                    : EXERCISE_LANDMARK_REQUIREMENTS.squats.side[1];
+            if (
+                !visibleRequirement(
+                    landmarks,
+                    [required],
+                    this.thresholds.visibility
+                )
+            )
+                continue;
             const angle = angleAt(hip, knee, ankle);
             if (angle != null) angles.push(angle);
         }
@@ -26,7 +45,10 @@ export class SquatDetector extends RepDetector {
         }
 
         this.resumeTracking(now);
-        const angle = this.filteredAngle = smoothedAngle(this.filteredAngle, average(angles));
+        const angle = (this.filteredAngle = smoothedAngle(
+            this.filteredAngle,
+            average(angles)
+        ));
         const t = this.thresholds;
 
         if (this.state === "unknown") {
@@ -70,6 +92,4 @@ export class SquatDetector extends RepDetector {
 
         return this.result(angle);
     }
-
 }
-

@@ -167,7 +167,8 @@ const userSchema = new mongoose.Schema(
                         return (
                             links === null ||
                             links === undefined ||
-                            (Array.isArray(links) && links.length <= MAX_SOCIAL_LINKS)
+                            (Array.isArray(links) &&
+                                links.length <= MAX_SOCIAL_LINKS)
                         );
                     },
                     message: "You can add up to 10 social links."
@@ -227,5 +228,4 @@ userSchema.pre("validate", function updateSearchGrams() {
     this.searchGrams = getUserSearchGrams(this.name, this.username);
 });
 
-module.exports =
-    mongoose.model("User", userSchema);
+module.exports = mongoose.model("User", userSchema);

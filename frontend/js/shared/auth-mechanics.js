@@ -2,7 +2,11 @@
     let googleAuthInFlight = false;
     const GOOGLE_AUTH_PENDING_KEY = "mustmake_google_auth_pending";
 
-    async function postAuth(path, payload, fallbackMessage = "Could not complete authentication.") {
+    async function postAuth(
+        path,
+        payload,
+        fallbackMessage = "Could not complete authentication."
+    ) {
         const response = await fetch(`${window.backend_url}${path}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -48,18 +52,23 @@
         try {
             window.sessionStorage.setItem(GOOGLE_AUTH_PENDING_KEY, "true");
         } catch (error) {
-            console.warn("Could not save the pending Google sign-in state.", error);
+            console.warn(
+                "Could not save the pending Google sign-in state.",
+                error
+            );
         }
 
         window.location.replace(url);
     }
 
     function isUnmodifiedPrimaryClick(event) {
-        return event.button === 0 &&
+        return (
+            event.button === 0 &&
             !event.ctrlKey &&
             !event.metaKey &&
             !event.shiftKey &&
-            !event.altKey;
+            !event.altKey
+        );
     }
 
     function createOtpCooldown({
@@ -88,9 +97,10 @@
                 const remaining = Math.max(0, sentAt + cooldownMs - Date.now());
                 if (button) {
                     button.disabled = remaining > 0;
-                    button.textContent = remaining > 0
-                        ? waitingLabel(Math.ceil(remaining / 1000))
-                        : readyLabel;
+                    button.textContent =
+                        remaining > 0
+                            ? waitingLabel(Math.ceil(remaining / 1000))
+                            : readyLabel;
                 }
                 if (status) {
                     status.hidden = false;

@@ -16,10 +16,10 @@ test("User.socials defaults to an empty array and accepts valid HTTP/HTTPS URL a
         "http://example.test/profile"
     ];
     await user.validate();
-    assert.deepEqual([...user.socials], [
-        "https://instagram.com/athlete",
-        "http://example.test/profile"
-    ]);
+    assert.deepEqual(
+        [...user.socials],
+        ["https://instagram.com/athlete", "http://example.test/profile"]
+    );
 });
 
 test("User.socials safely coerces legacy object and null documents without failing validation", async () => {
@@ -45,9 +45,10 @@ test("User.socials safely coerces legacy object and null documents without faili
         }
     });
     await legacyMapDoc.validate();
-    assert.deepEqual([...legacyMapDoc.socials], [
-        "https://instagram.com/legacy"
-    ]);
+    assert.deepEqual(
+        [...legacyMapDoc.socials],
+        ["https://instagram.com/legacy"]
+    );
 
     const nullSocialsDoc = User.hydrate({
         _id: id,

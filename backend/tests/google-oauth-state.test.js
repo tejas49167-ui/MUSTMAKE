@@ -46,7 +46,8 @@ function stubStateStore(t) {
     const originalFindOneAndDelete = GoogleOAuthState.findOneAndDelete;
     const states = new Map();
 
-    process.env.MONGO_URI = "mongodb://127.0.0.1:27017/mustmake-oauth-state-test";
+    process.env.MONGO_URI =
+        "mongodb://127.0.0.1:27017/mustmake-oauth-state-test";
     mongoose.connection.readyState = 1;
     GoogleOAuthState.create = async record => {
         states.set(record.stateHash, record);
@@ -96,7 +97,6 @@ test("Google OAuth state is random, short-lived, HTTP-only and bound to the call
     assert.equal(issued.options.path, "/api/auth/google/callback");
     assert.equal(issued.options.maxAge, 5 * 60 * 1000);
     assert.equal(req.googleOAuthState, issued.value);
-
 });
 
 test("Google OAuth callback rejects mismatched state and clears the state cookie", async t => {
@@ -104,12 +104,16 @@ test("Google OAuth callback rejects mismatched state and clears the state cookie
     const res = responseStub();
     let nextCalled = false;
 
-    await validateGoogleOAuthState({
-        headers: { cookie: `${STATE_COOKIE_NAME}=a`.repeat(1) },
-        query: { state: "b".repeat(43) }
-    }, res, () => {
-        nextCalled = true;
-    });
+    await validateGoogleOAuthState(
+        {
+            headers: { cookie: `${STATE_COOKIE_NAME}=a`.repeat(1) },
+            query: { state: "b".repeat(43) }
+        },
+        res,
+        () => {
+            nextCalled = true;
+        }
+    );
 
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 400);

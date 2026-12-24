@@ -55,7 +55,8 @@ export function initDeleteAccountFlow(doc = document, win = window) {
     const deleteAccountError = doc.getElementById("deleteAccountError");
     const stayMustmakeButton = doc.getElementById("stayMustmakeButton");
     const leaveMustmakeButton = doc.getElementById("leaveMustmakeButton");
-    const defaultLeaveLabel = leaveMustmakeButton?.textContent?.trim() || "Leave MUSTMAKE";
+    const defaultLeaveLabel =
+        leaveMustmakeButton?.textContent?.trim() || "Leave MUSTMAKE";
 
     let deleting = false;
 
@@ -77,7 +78,8 @@ export function initDeleteAccountFlow(doc = document, win = window) {
         const comment = (feedbackInput?.value || "").trim();
         if (!comment) {
             if (feedbackError) {
-                feedbackError.textContent = "Please share why you are leaving before continuing.";
+                feedbackError.textContent =
+                    "Please share why you are leaving before continuing.";
                 feedbackError.hidden = false;
             }
             feedbackInput?.focus?.();
@@ -94,7 +96,8 @@ export function initDeleteAccountFlow(doc = document, win = window) {
         const user = win.MUSTMAKE?.readCachedUser?.();
         const displayUsername = user?.username || user?.name || "";
         if (farewellMessage) {
-            farewellMessage.textContent = formatFarewellMessage(displayUsername);
+            farewellMessage.textContent =
+                formatFarewellMessage(displayUsername);
         }
         if (deleteAccountError) {
             deleteAccountError.textContent = "";
@@ -117,10 +120,13 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             deleteAccountError.hidden = true;
         }
 
-        const deleteToast = win.showToast?.("Deleting account…", { type: "loading" });
+        const deleteToast = win.showToast?.("Deleting account…", {
+            type: "loading"
+        });
 
         try {
-            const fetchFn = typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
+            const fetchFn =
+                typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
             const response = await fetchFn(`${win.backend_url}/api/account`, {
                 method: "DELETE"
             });
@@ -132,16 +138,19 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             }
 
             if (!response.ok) {
-                throw new Error(data.message || "Could not delete your account.");
+                throw new Error(
+                    data.message || "Could not delete your account."
+                );
             }
 
             finalizeDeletedExit(win, deleteToast, true);
             return { status: response.status, success: true };
         } catch (error) {
             deleting = false;
-            const message = error instanceof TypeError
-                ? "Could not reach the server. Please try again."
-                : error.message || "Could not delete your account.";
+            const message =
+                error instanceof TypeError
+                    ? "Could not reach the server. Please try again."
+                    : error.message || "Could not delete your account.";
             if (deleteAccountError) {
                 deleteAccountError.textContent = message;
                 deleteAccountError.hidden = false;
@@ -172,7 +181,9 @@ export function initDeleteAccountFlow(doc = document, win = window) {
     });
     feedbackForm?.addEventListener("submit", handleFeedbackSubmit);
     sorryContinueButton?.addEventListener("click", goToFarewellStep);
-    leaveMustmakeButton?.addEventListener("click", () => performDeleteAccount());
+    leaveMustmakeButton?.addEventListener("click", () =>
+        performDeleteAccount()
+    );
     win.addEventListener?.("pageshow", () => {
         enforceSignedIn(doc, win);
     });

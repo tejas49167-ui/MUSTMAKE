@@ -1,10 +1,12 @@
 import { isAlignedToStep } from "./exercise-limits.mjs";
 
 export function isValidWorkoutWeight(weight, min, max, step) {
-    return Number.isFinite(weight) &&
+    return (
+        Number.isFinite(weight) &&
         weight >= min &&
         weight <= max &&
-        isAlignedToStep(weight, min, step);
+        isAlignedToStep(weight, min, step)
+    );
 }
 
 export function buildReviewedWorkoutPayload({
@@ -29,14 +31,10 @@ export function buildReviewedWorkoutPayload({
     };
 }
 
-function responseConfirmsReviewedWorkout(data, {
-    exerciseName,
-    isPlank,
-    isJumpCount,
-    reviewedValue,
-    weight,
-    hasWeight
-}) {
+function responseConfirmsReviewedWorkout(
+    data,
+    { exerciseName, isPlank, isJumpCount, reviewedValue, weight, hasWeight }
+) {
     if (!data || typeof data !== "object" || data.exercise !== exerciseName) {
         return false;
     }
@@ -44,8 +42,8 @@ function responseConfirmsReviewedWorkout(data, {
     const confirmedValue = isPlank
         ? Number(data.duration) === reviewedValue
         : isJumpCount
-            ? Number(data.amount) === reviewedValue && data.unit === "jumps"
-            : Number(data.reps) === reviewedValue && Number(data.sets) === 1;
+          ? Number(data.amount) === reviewedValue && data.unit === "jumps"
+          : Number(data.reps) === reviewedValue && Number(data.sets) === 1;
 
     return confirmedValue && (!hasWeight || Number(data.weight) === weight);
 }
@@ -78,18 +76,21 @@ export async function saveReviewedWorkout({
 
     if (!response.ok) {
         throw new Error(
-            data?.message || `Could not save this workout (HTTP ${response.status}).`
+            data?.message ||
+                `Could not save this workout (HTTP ${response.status}).`
         );
     }
 
-    if (!responseConfirmsReviewedWorkout(data, {
-        exerciseName,
-        isPlank,
-        isJumpCount,
-        reviewedValue,
-        weight,
-        hasWeight
-    })) {
+    if (
+        !responseConfirmsReviewedWorkout(data, {
+            exerciseName,
+            isPlank,
+            isJumpCount,
+            reviewedValue,
+            weight,
+            hasWeight
+        })
+    ) {
         throw new Error(
             "The server response did not confirm this workout. Your reviewed session is still available."
         );

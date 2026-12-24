@@ -1,4 +1,3 @@
-
 (function () {
     "use strict";
 
@@ -12,7 +11,9 @@
     window.clearPrivateCaches = function () {
         try {
             Object.keys(sessionStorage).forEach(key => {
-                if (privateCachePrefixes.some(prefix => key.startsWith(prefix))) {
+                if (
+                    privateCachePrefixes.some(prefix => key.startsWith(prefix))
+                ) {
                     sessionStorage.removeItem(key);
                 }
             });
@@ -48,7 +49,9 @@
     });
 
     window.saveAuthenticatedSession = function (user) {
-        const previousUserId = getUserId(parseStoredUser(localStorage.getItem("user")));
+        const previousUserId = getUserId(
+            parseStoredUser(localStorage.getItem("user"))
+        );
         const nextUserId = getUserId(user);
         if (!previousUserId || !nextUserId || previousUserId !== nextUserId) {
             window.clearPrivateCaches();
@@ -92,10 +95,13 @@
     function isRouteActive(href, currentPage) {
         const target = normalizeRoute(href);
 
-        return currentPage === target ||
+        return (
+            currentPage === target ||
             (target === "/today" &&
-                (currentPage === "/doit" || currentPage.startsWith("/exercises/"))) ||
-            (target === "/settings" && currentPage.startsWith("/settings/"));
+                (currentPage === "/doit" ||
+                    currentPage.startsWith("/exercises/"))) ||
+            (target === "/settings" && currentPage.startsWith("/settings/"))
+        );
     }
 
     function navLink(href, label, currentPage) {
@@ -164,9 +170,10 @@
             currentPage === "/first-details" ||
             document.body.id === "firstSetupPage";
 
-        const menuButtonHTML = isFirstSetupPage || !isAuthenticated
-            ? ""
-            : `
+        const menuButtonHTML =
+            isFirstSetupPage || !isAuthenticated
+                ? ""
+                : `
                 <button class="mobile-menu-toggle"
                     type="button"
                     aria-label="Open navigation menu"
@@ -178,9 +185,10 @@
                 </button>
             `;
 
-        const guestActionsHTML = isFirstSetupPage || isAuthenticated
-            ? ""
-            : `
+        const guestActionsHTML =
+            isFirstSetupPage || isAuthenticated
+                ? ""
+                : `
                 <nav class="guest-actions" aria-label="Account">
                     ${navLink("/login", "Login", currentPage)}
                     ${renderGuestSignupLink(currentPage)}
@@ -188,8 +196,9 @@
             `;
 
         // Desktop navigation: always displayed at the top-right on large screens.
-        const desktopNavigationHTML = isAuthenticated && !isFirstSetupPage
-            ? `
+        const desktopNavigationHTML =
+            isAuthenticated && !isFirstSetupPage
+                ? `
                 <nav class="desktop-navigation" aria-label="Desktop navigation">
                     ${navLink("/today", "Exercises", currentPage)}
                     ${navLink("/competition", "Community", currentPage)}
@@ -208,7 +217,7 @@
                     </button>
                 </nav>
             `
-            : "";
+                : "";
 
         // Slide-out navigation: used on mobile only.
         const navigationLinksHTML = renderNavigationLinks(
@@ -216,7 +225,9 @@
             currentPage
         );
 
-        const navigationHTML = isFirstSetupPage ? "" : `
+        const navigationHTML = isFirstSetupPage
+            ? ""
+            : `
                 <div class="mobile-nav-backdrop" data-mobile-nav-close hidden></div>
 
                 <aside id="mobileNavigation"
@@ -245,8 +256,9 @@
             `;
 
         // Mobile bottom navigation: icons only.
-        const bottomNavigationHTML = isAuthenticated && !isFirstSetupPage
-            ? `
+        const bottomNavigationHTML =
+            isAuthenticated && !isFirstSetupPage
+                ? `
                 <nav class="bottom-navigation" aria-label="Main navigation">
                     ${bottomNavLink(
                         "/today",
@@ -285,7 +297,7 @@
 
                 </nav>
             `
-            : "";
+                : "";
 
         const navbarHTML = `
             <header class="topbar">
@@ -334,7 +346,7 @@
                 url.origin !== window.location.origin ||
                 url.search ||
                 url.hash ||
-                link.target && link.target !== "_self" ||
+                (link.target && link.target !== "_self") ||
                 link.hasAttribute("download")
             ) {
                 return;
@@ -349,10 +361,7 @@
                 prefetchedRoutes.has(route) ||
                 navigator.onLine === false ||
                 connection?.saveData ||
-                (
-                    connection?.effectiveType &&
-                    connection.effectiveType !== "4g"
-                )
+                (connection?.effectiveType && connection.effectiveType !== "4g")
             ) {
                 return;
             }
@@ -365,8 +374,10 @@
         };
 
         const prefetchFromInteraction = event => {
-            if (event.type === "pointerover" && event.pointerType !== "mouse") return;
-            if (event.type === "pointerdown" && event.pointerType !== "touch") return;
+            if (event.type === "pointerover" && event.pointerType !== "mouse")
+                return;
+            if (event.type === "pointerdown" && event.pointerType !== "touch")
+                return;
 
             const target = event.target;
             if (!(target instanceof Element)) return;
@@ -432,8 +443,13 @@
         const verticalSwipeRatio = 1.25;
 
         function isSwipeExcluded(target) {
-            return target instanceof Element && Boolean(
-                target.closest("a, button, input, select, textarea, video, audio, form, [contenteditable='true']")
+            return (
+                target instanceof Element &&
+                Boolean(
+                    target.closest(
+                        "a, button, input, select, textarea, video, audio, form, [contenteditable='true']"
+                    )
+                )
             );
         }
 
@@ -516,86 +532,111 @@
             });
         });
 
-        container.querySelectorAll("[data-mobile-nav-close]").forEach(element => {
-            element.addEventListener("click", closeMobileMenu);
-        });
+        container
+            .querySelectorAll("[data-mobile-nav-close]")
+            .forEach(element => {
+                element.addEventListener("click", closeMobileMenu);
+            });
 
-        document.addEventListener("touchstart", event => {
-            if (!mobileNavigationQuery.matches || event.touches.length !== 1) {
-                touchStart = null;
-                return;
-            }
-
-            const touch = event.touches[0];
-            const menuIsOpen = Boolean(menuPanel && !menuPanel.hidden);
-
-            if (isSwipeExcluded(event.target)) {
-                touchStart = null;
-                return;
-            }
-
-            if (menuIsOpen) {
-                if (!menuPanel.contains(event.target)) {
+        document.addEventListener(
+            "touchstart",
+            event => {
+                if (
+                    !mobileNavigationQuery.matches ||
+                    event.touches.length !== 1
+                ) {
                     touchStart = null;
                     return;
                 }
-            }
 
-            touchStart = {
-                x: touch.clientX,
-                y: touch.clientY,
-                menuIsOpen
-            };
-        }, { passive: true });
+                const touch = event.touches[0];
+                const menuIsOpen = Boolean(menuPanel && !menuPanel.hidden);
 
-        document.addEventListener("touchmove", event => {
-            if (
-                !mobileNavigationQuery.matches ||
-                !touchStart ||
-                event.touches.length !== 1
-            ) {
-                return;
-            }
-
-            const touch = event.touches[0];
-            const deltaX = touch.clientX - touchStart.x;
-            const deltaY = touch.clientY - touchStart.y;
-            const isHorizontalSwipe =
-                Math.abs(deltaX) >= 10 &&
-                Math.abs(deltaX) > Math.abs(deltaY) * verticalSwipeRatio;
-
-            if (isHorizontalSwipe && event.cancelable) {
-                event.preventDefault();
-            }
-        }, { passive: false });
-
-        document.addEventListener("touchend", event => {
-            if (!mobileNavigationQuery.matches || !touchStart || event.changedTouches.length !== 1) {
-                touchStart = null;
-                return;
-            }
-
-            const touch = event.changedTouches[0];
-            const deltaX = touch.clientX - touchStart.x;
-            const deltaY = touch.clientY - touchStart.y;
-            const isHorizontalSwipe =
-                Math.abs(deltaX) >= swipeThreshold &&
-                Math.abs(deltaX) > Math.abs(deltaY) * verticalSwipeRatio;
-
-            if (isHorizontalSwipe) {
-                if (touchStart.menuIsOpen && deltaX < 0) {
-                    closeMobileMenu();
-                } else if (!touchStart.menuIsOpen && deltaX > 0) {
-                    openMobileMenu();
+                if (isSwipeExcluded(event.target)) {
+                    touchStart = null;
+                    return;
                 }
-            }
 
-            touchStart = null;
-        }, { passive: true });
+                if (menuIsOpen) {
+                    if (!menuPanel.contains(event.target)) {
+                        touchStart = null;
+                        return;
+                    }
+                }
 
-        document.addEventListener("touchcancel", () => {
-            touchStart = null;
-        }, { passive: true });
+                touchStart = {
+                    x: touch.clientX,
+                    y: touch.clientY,
+                    menuIsOpen
+                };
+            },
+            { passive: true }
+        );
+
+        document.addEventListener(
+            "touchmove",
+            event => {
+                if (
+                    !mobileNavigationQuery.matches ||
+                    !touchStart ||
+                    event.touches.length !== 1
+                ) {
+                    return;
+                }
+
+                const touch = event.touches[0];
+                const deltaX = touch.clientX - touchStart.x;
+                const deltaY = touch.clientY - touchStart.y;
+                const isHorizontalSwipe =
+                    Math.abs(deltaX) >= 10 &&
+                    Math.abs(deltaX) > Math.abs(deltaY) * verticalSwipeRatio;
+
+                if (isHorizontalSwipe && event.cancelable) {
+                    event.preventDefault();
+                }
+            },
+            { passive: false }
+        );
+
+        document.addEventListener(
+            "touchend",
+            event => {
+                if (
+                    !mobileNavigationQuery.matches ||
+                    !touchStart ||
+                    event.changedTouches.length !== 1
+                ) {
+                    touchStart = null;
+                    return;
+                }
+
+                const touch = event.changedTouches[0];
+                const deltaX = touch.clientX - touchStart.x;
+                const deltaY = touch.clientY - touchStart.y;
+                const isHorizontalSwipe =
+                    Math.abs(deltaX) >= swipeThreshold &&
+                    Math.abs(deltaX) > Math.abs(deltaY) * verticalSwipeRatio;
+
+                if (isHorizontalSwipe) {
+                    if (touchStart.menuIsOpen && deltaX < 0) {
+                        closeMobileMenu();
+                    } else if (!touchStart.menuIsOpen && deltaX > 0) {
+                        openMobileMenu();
+                    }
+                }
+
+                touchStart = null;
+            },
+            { passive: true }
+        );
+
+        document.addEventListener(
+            "touchcancel",
+            () => {
+                touchStart = null;
+            },
+            { passive: true }
+        );
 
         menuPanel?.querySelectorAll("a").forEach(link => {
             link.addEventListener("click", closeMobileMenu);
@@ -607,17 +648,23 @@
             }
         });
 
-        container.querySelectorAll("[data-auth-logout], #logoutButton").forEach(button => {
-            button.addEventListener("click", () => {
-                button.disabled = true;
-                void window.MUSTMAKE.logout({ redirectTo: "/", replace: true });
+        container
+            .querySelectorAll("[data-auth-logout], #logoutButton")
+            .forEach(button => {
+                button.addEventListener("click", () => {
+                    button.disabled = true;
+                    void window.MUSTMAKE.logout({
+                        redirectTo: "/",
+                        replace: true
+                    });
+                });
             });
-        });
-
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initNavbar, { once: true });
+        document.addEventListener("DOMContentLoaded", initNavbar, {
+            once: true
+        });
     } else {
         initNavbar();
     }

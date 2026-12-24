@@ -9,7 +9,9 @@ function getUserSearchGrams(...values) {
         const characters = Array.from(value.toLowerCase());
         for (let size = 1; size <= MAX_SEARCH_GRAM_SIZE; size += 1) {
             for (let start = 0; start <= characters.length - size; start += 1) {
-                grams.add(`${size}:${characters.slice(start, start + size).join("")}`);
+                grams.add(
+                    `${size}:${characters.slice(start, start + size).join("")}`
+                );
             }
         }
     }

@@ -14,14 +14,18 @@
     `;
 
     function loadScripts(sources) {
-        const loads = sources.map(src => new Promise((resolve, reject) => {
-            const script = document.createElement("script");
-            script.src = src;
-            script.async = false;
-            script.onload = resolve;
-            script.onerror = () => reject(new Error(`Could not load ${src}.`));
-            document.body.appendChild(script);
-        }));
+        const loads = sources.map(
+            src =>
+                new Promise((resolve, reject) => {
+                    const script = document.createElement("script");
+                    script.src = src;
+                    script.async = false;
+                    script.onload = resolve;
+                    script.onerror = () =>
+                        reject(new Error(`Could not load ${src}.`));
+                    document.body.appendChild(script);
+                })
+        );
         return Promise.all(loads);
     }
 
@@ -34,6 +38,7 @@
             "/js/shared/workout-presentation.js",
             "/js/shared/session-cache.js",
             "/js/shared/exercise-catalog.js",
+            "/js/features/exercises/exercise-form.js",
             "/js/features/exercises/exercise-detail.js"
         ];
 
@@ -43,7 +48,8 @@
             console.error("Exercise page initialization failed:", error);
             const root = document.getElementById("exerciseDetail");
             if (root) {
-                root.textContent = "This exercise page could not be loaded. Refresh to try again.";
+                root.textContent =
+                    "This exercise page could not be loaded. Refresh to try again.";
             }
         }
     }

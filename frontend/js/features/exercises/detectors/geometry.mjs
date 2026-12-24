@@ -9,11 +9,13 @@ export const LANDMARKS = {
 };
 
 export function visible(landmark, threshold) {
-    return Boolean(landmark) &&
+    return (
+        Boolean(landmark) &&
         Number.isFinite(landmark.x) &&
         Number.isFinite(landmark.y) &&
         Number.isFinite(landmark.visibility) &&
-        landmark.visibility >= threshold;
+        landmark.visibility >= threshold
+    );
 }
 
 export function distance2d(first, second) {
@@ -35,11 +37,16 @@ export function angleAt(a, vertex, c) {
     const secondY = c.y - vertex.y;
     const firstLength = Math.hypot(firstX, firstY);
     const secondLength = Math.hypot(secondX, secondY);
-    if (firstLength < MIN_SEGMENT_LENGTH || secondLength < MIN_SEGMENT_LENGTH) return null;
-    const cosine = Math.max(-1, Math.min(1,
-        (firstX * secondX + firstY * secondY) / (firstLength * secondLength)
-    ));
-    return Math.acos(cosine) * 180 / Math.PI;
+    if (firstLength < MIN_SEGMENT_LENGTH || secondLength < MIN_SEGMENT_LENGTH)
+        return null;
+    const cosine = Math.max(
+        -1,
+        Math.min(
+            1,
+            (firstX * secondX + firstY * secondY) / (firstLength * secondLength)
+        )
+    );
+    return (Math.acos(cosine) * 180) / Math.PI;
 }
 
 export function angleAt3d(a, vertex, c) {
@@ -51,23 +58,33 @@ export function angleAt3d(a, vertex, c) {
     const second = [c.x - vertex.x, c.y - vertex.y, c.z - vertex.z];
     const firstLength = Math.hypot(...first);
     const secondLength = Math.hypot(...second);
-    if (firstLength < MIN_SEGMENT_LENGTH || secondLength < MIN_SEGMENT_LENGTH) return null;
-    const cosine = Math.max(-1, Math.min(1,
-        first.reduce((sum, value, index) => sum + value * second[index], 0) /
-            (firstLength * secondLength)
-    ));
-    return Math.acos(cosine) * 180 / Math.PI;
+    if (firstLength < MIN_SEGMENT_LENGTH || secondLength < MIN_SEGMENT_LENGTH)
+        return null;
+    const cosine = Math.max(
+        -1,
+        Math.min(
+            1,
+            first.reduce(
+                (sum, value, index) => sum + value * second[index],
+                0
+            ) /
+                (firstLength * secondLength)
+        )
+    );
+    return (Math.acos(cosine) * 180) / Math.PI;
 }
 
 export function average(values) {
-    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    return values.length
+        ? values.reduce((sum, value) => sum + value, 0) / values.length
+        : null;
 }
 
 export function smoothedAngle(previous, current) {
     if (previous == null) return current;
-    const alpha = Math.abs(current - previous) >= FAST_MOVEMENT_DELTA
-        ? FAST_MOVEMENT_ALPHA
-        : SMOOTHING_ALPHA;
+    const alpha =
+        Math.abs(current - previous) >= FAST_MOVEMENT_DELTA
+            ? FAST_MOVEMENT_ALPHA
+            : SMOOTHING_ALPHA;
     return previous * (1 - alpha) + current * alpha;
 }
-

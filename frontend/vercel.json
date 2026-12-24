@@ -10,34 +10,78 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' 'sha256-AG+vOfzKv0M1XNihG6rStjG83roV3D0JSXoRUPQD1OQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://api.cloudinary.com; worker-src 'self' blob:; media-src 'self' blob:; upgrade-insecure-requests"
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' 'sha256-Z2/NGVLQgRFHtShUmgTIFjx23NRV5egUzC5fSWMhLnU='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://api.cloudinary.com; worker-src 'self' blob:; media-src 'self' blob:; upgrade-insecure-requests"
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(), geolocation=()" },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        },
         { "key": "Strict-Transport-Security", "value": "max-age=15552000" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin-allow-popups"
+        }
       ]
     }
   ],
   "redirects": [
     { "source": "/pages/index", "destination": "/today", "permanent": true },
-    { "source": "/pages/exercises", "destination": "/exercises", "permanent": true },
-    { "source": "/pages/history", "destination": "/history", "permanent": true },
+    {
+      "source": "/pages/exercises",
+      "destination": "/exercises",
+      "permanent": true
+    },
+    {
+      "source": "/pages/history",
+      "destination": "/history",
+      "permanent": true
+    },
     { "source": "/pages/login", "destination": "/login", "permanent": true },
     { "source": "/pages/signup", "destination": "/signup", "permanent": true },
-    { "source": "/pages/profile", "destination": "/profile", "permanent": true },
-    { "source": "/pages/edit-profile", "destination": "/edit-profile", "permanent": true },
-    { "source": "/pages/user-profile", "destination": "/user-profile", "permanent": true },
-    { "source": "/pages/competition", "destination": "/competition", "permanent": true },
-    { "source": "/pages/google-callback", "destination": "/google-callback", "permanent": true },
-    { "source": "/pages/firstdetails", "destination": "/first-details", "permanent": true },
+    {
+      "source": "/pages/profile",
+      "destination": "/profile",
+      "permanent": true
+    },
+    {
+      "source": "/pages/edit-profile",
+      "destination": "/edit-profile",
+      "permanent": true
+    },
+    {
+      "source": "/pages/user-profile",
+      "destination": "/user-profile",
+      "permanent": true
+    },
+    {
+      "source": "/pages/competition",
+      "destination": "/competition",
+      "permanent": true
+    },
+    {
+      "source": "/pages/google-callback",
+      "destination": "/google-callback",
+      "permanent": true
+    },
+    {
+      "source": "/pages/firstdetails",
+      "destination": "/first-details",
+      "permanent": true
+    },
     { "source": "/about.html", "destination": "/about", "permanent": true },
     { "source": "/privacy.html", "destination": "/privacy", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://mustmakebackend.vercel.app/api/:path*" },
+    {
+      "source": "/api/:path*",
+      "destination": "https://mustmakebackend.vercel.app/api/:path*"
+    },
     { "source": "/exercises", "destination": "/pages/doit" },
     { "source": "/doit", "destination": "/pages/doit" },
     { "source": "/exercises/:slug", "destination": "/pages/exercises/:slug" },
@@ -47,7 +91,10 @@
     { "source": "/signup", "destination": "/pages/signup" },
     { "source": "/profile", "destination": "/pages/profile" },
     { "source": "/settings", "destination": "/pages/settings" },
-    { "source": "/settings/delete-account", "destination": "/pages/settings-delete-account" },
+    {
+      "source": "/settings/delete-account",
+      "destination": "/pages/settings-delete-account"
+    },
     { "source": "/edit-profile", "destination": "/pages/edit-profile" },
     { "source": "/user-profile", "destination": "/pages/user-profile" },
     { "source": "/competition", "destination": "/pages/competition" },

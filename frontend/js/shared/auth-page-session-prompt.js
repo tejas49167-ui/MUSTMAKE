@@ -40,11 +40,11 @@
     }
 
     stayButton.addEventListener("click", goToApp);
-    dialog.addEventListener("cancel", (event) => {
+    dialog.addEventListener("cancel", event => {
         event.preventDefault();
         goToApp();
     });
-    dialog.addEventListener("click", (event) => {
+    dialog.addEventListener("click", event => {
         if (event.target === dialog) {
             goToApp();
         }
@@ -72,7 +72,10 @@
             dialog.close();
             document.querySelector(".auth-container input")?.focus();
         } catch (error) {
-            console.warn("Could not log out from the authentication page.", error);
+            console.warn(
+                "Could not log out from the authentication page.",
+                error
+            );
             status.textContent = "Could not log out. Please try again.";
             status.hidden = false;
             stayButton.disabled = false;

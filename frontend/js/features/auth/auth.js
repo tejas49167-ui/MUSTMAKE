@@ -21,7 +21,9 @@ let loginRestrictionNeedsRecheck = false;
 let loginRestrictionTimer = null;
 let loginRestrictionRetryTimer = null;
 let loginRestrictionCheckPromise = null;
-const loginRestrictionStatus = document.getElementById("loginRestrictionStatus");
+const loginRestrictionStatus = document.getElementById(
+    "loginRestrictionStatus"
+);
 
 function setLoginToast(message, type = "info") {
     loginRequestToast = window.MUSTMAKE.updateOrShowToast(
@@ -35,7 +37,9 @@ function showInvalidCredentialsMessage() {
     setLoginToast("Invalid username/email or password.", "error");
 }
 
-if (new URLSearchParams(window.location.search).get("googleAuth") === "failed") {
+if (
+    new URLSearchParams(window.location.search).get("googleAuth") === "failed"
+) {
     setLoginToast("Google sign-in failed. Please try again.", "error");
 }
 
@@ -49,7 +53,7 @@ if (googleLoginLink) {
 }
 
 if (signupLink) {
-    signupLink.addEventListener("click", (event) => {
+    signupLink.addEventListener("click", event => {
         if (!window.authMechanics.isUnmodifiedPrimaryClick(event)) return;
 
         event.preventDefault();
@@ -58,7 +62,7 @@ if (signupLink) {
 }
 
 if (googleLoginLink) {
-    googleLoginLink.addEventListener("click", (event) => {
+    googleLoginLink.addEventListener("click", event => {
         if (!window.authMechanics.isUnmodifiedPrimaryClick(event)) return;
 
         event.preventDefault();
@@ -67,7 +71,11 @@ if (googleLoginLink) {
 }
 
 function postAuth(path, payload) {
-    return window.authMechanics.postAuth(path, payload, "Could not complete login.");
+    return window.authMechanics.postAuth(
+        path,
+        payload,
+        "Could not complete login."
+    );
 }
 
 function updateLoginRestrictionUI() {
@@ -77,7 +85,8 @@ function updateLoginRestrictionUI() {
         0,
         Math.ceil((loginRestrictionUntil - Date.now()) / 1000)
     );
-    const isRestricted = loginMode === "password" &&
+    const isRestricted =
+        loginMode === "password" &&
         (remainingSeconds > 0 || loginRestrictionNeedsRecheck);
 
     loginRestrictionStatus.hidden = !isRestricted;
@@ -140,7 +149,9 @@ function refreshLoginRestriction() {
             const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                throw new Error(data.message || "Could not check login availability.");
+                throw new Error(
+                    data.message || "Could not check login availability."
+                );
             }
 
             if (data.restricted && Number.isFinite(data.retryAfterMs)) {
@@ -149,7 +160,10 @@ function refreshLoginRestriction() {
                 clearLoginRestriction();
             }
         } catch (error) {
-            console.warn("Could not refresh password login restriction.", error);
+            console.warn(
+                "Could not refresh password login restriction.",
+                error
+            );
             if (loginRestrictionNeedsRecheck && !loginRestrictionRetryTimer) {
                 loginRestrictionRetryTimer = setTimeout(() => {
                     loginRestrictionRetryTimer = null;
@@ -195,7 +209,7 @@ function setLoginMode(mode) {
     loginPassword.required = !usingOtp;
     loginSubmitButton.textContent = usingOtp ? "Send sign-in code" : "Login";
 
-    loginModeButtons.forEach((button) => {
+    loginModeButtons.forEach(button => {
         const selected = button.dataset.loginMode === mode;
         button.classList.toggle("is-active", selected);
         button.setAttribute("aria-pressed", String(selected));
@@ -217,10 +231,10 @@ function setOtpStatus(message, isError = false) {
     const type = isError
         ? "error"
         : /^(verifying|sending)/i.test(message)
-            ? "loading"
-            : /sent|verified/i.test(message)
-                ? "success"
-                : "info";
+          ? "loading"
+          : /sent|verified/i.test(message)
+            ? "success"
+            : "info";
 
     if (
         otpRequestToast?.element.isConnected &&
@@ -288,7 +302,7 @@ function resetOtpLogin(message, email = "", isError = false) {
 }
 
 if (loginForm) {
-    loginModeButtons.forEach((button) => {
+    loginModeButtons.forEach(button => {
         button.addEventListener("click", () => {
             const nextMode = button.dataset.loginMode;
             if (nextMode !== loginMode) {
@@ -310,7 +324,7 @@ if (loginForm) {
         );
     }
 
-    loginForm.addEventListener("submit", async (event) => {
+    loginForm.addEventListener("submit", async event => {
         event.preventDefault();
         if (loginRequestInFlight) return;
         loginRequestInFlight = true;
@@ -324,16 +338,27 @@ if (loginForm) {
             submitButton.disabled = true;
 
             try {
-                const result = await postAuth("/api/auth/send-otp", { email, purpose: "login" });
+                const result = await postAuth("/api/auth/send-otp", {
+                    email,
+                    purpose: "login"
+                });
                 loginIdentifier.value = email;
-                showOtpVerify(email, result.sentAt || Date.now(), result.challengeToken);
-                setLoginToast(result.message || "Sign-in code sent.", "success");
+                showOtpVerify(
+                    email,
+                    result.sentAt || Date.now(),
+                    result.challengeToken
+                );
+                setLoginToast(
+                    result.message || "Sign-in code sent.",
+                    "success"
+                );
                 setOtpStatus("");
             } catch (error) {
                 console.error(error);
-                const errorMessage = error instanceof TypeError
-                    ? "Cannot reach the backend. Please try again shortly."
-                    : error.message || "Could not send a sign-in code.";
+                const errorMessage =
+                    error instanceof TypeError
+                        ? "Cannot reach the backend. Please try again shortly."
+                        : error.message || "Could not send a sign-in code.";
 
                 if (/no account exists with this email/i.test(errorMessage)) {
                     setLoginToast(errorMessage, "warning");
@@ -360,9 +385,10 @@ if (loginForm) {
             if (handleLoginRestriction(error)) {
                 return;
             }
-            const errorMessage = error instanceof TypeError
-                ? "Cannot reach the backend. Please try again shortly."
-                : error.message || "Could not login.";
+            const errorMessage =
+                error instanceof TypeError
+                    ? "Cannot reach the backend. Please try again shortly."
+                    : error.message || "Could not login.";
 
             if (/invalid username\/email or password/i.test(errorMessage)) {
                 showInvalidCredentialsMessage();
@@ -370,22 +396,28 @@ if (loginForm) {
                 setLoginToast(errorMessage, "error");
             }
         } finally {
-                loginRequestInFlight = false;
-                updateLoginRestrictionUI();
+            loginRequestInFlight = false;
+            updateLoginRestrictionUI();
         }
     });
 }
 
 if (otpLoginVerifyForm) {
-    otpLoginVerifyForm.addEventListener("submit", async (event) => {
+    otpLoginVerifyForm.addEventListener("submit", async event => {
         event.preventDefault();
 
         const email = sessionStorage.getItem(LOGIN_EMAIL_KEY);
         const otp = document.getElementById("loginOtp").value.trim();
-        const submitButton = otpLoginVerifyForm.querySelector('button[type="submit"]');
+        const submitButton = otpLoginVerifyForm.querySelector(
+            'button[type="submit"]'
+        );
 
         if (!email) {
-            return resetOtpLogin("Sign-in session expired. Request a new code.", "", true);
+            return resetOtpLogin(
+                "Sign-in session expired. Request a new code.",
+                "",
+                true
+            );
         }
         if (otpVerificationInFlight) return;
         otpVerificationInFlight = true;
@@ -403,11 +435,16 @@ if (otpLoginVerifyForm) {
             finishLogin(data);
         } catch (error) {
             console.error(error);
-            const message = error instanceof TypeError
-                ? "Cannot reach the backend. Please try again shortly."
-                : error.message || "Could not verify your code.";
+            const message =
+                error instanceof TypeError
+                    ? "Cannot reach the backend. Please try again shortly."
+                    : error.message || "Could not verify your code.";
 
-            if (/expired|not found|already used|too many incorrect attempts/i.test(message)) {
+            if (
+                /expired|not found|already used|too many incorrect attempts/i.test(
+                    message
+                )
+            ) {
                 resetOtpLogin(`${message} Request a new code.`, email, true);
             } else {
                 setOtpStatus(message, true);
@@ -419,39 +456,53 @@ if (otpLoginVerifyForm) {
     });
 }
 
-document.getElementById("loginOtpResend")?.addEventListener("click", async () => {
-    const email = sessionStorage.getItem(LOGIN_EMAIL_KEY);
-    if (!email) {
-        return resetOtpLogin("Sign-in session expired. Request a new code.", "", true);
-    }
-
-    const resendButton = document.getElementById("loginOtpResend");
-    resendButton.disabled = true;
-    setOtpStatus("Sending another sign-in code...");
-
-    try {
-        const result = await postAuth("/api/auth/send-otp", { email, purpose: "login" });
-        if (result.challengeToken) {
-            sessionStorage.setItem(LOGIN_CHALLENGE_KEY, result.challengeToken);
+document
+    .getElementById("loginOtpResend")
+    ?.addEventListener("click", async () => {
+        const email = sessionStorage.getItem(LOGIN_EMAIL_KEY);
+        if (!email) {
+            return resetOtpLogin(
+                "Sign-in session expired. Request a new code.",
+                "",
+                true
+            );
         }
-        sessionStorage.setItem(LOGIN_SENT_AT_KEY, String(Date.now()));
-        updateResendCooldown();
-        setOtpStatus("A new sign-in code was sent.");
-    } catch (error) {
-        console.error(error);
-        setOtpStatus(error instanceof TypeError
-            ? "Cannot reach the backend. Please try again shortly."
-            : error.message || "Could not resend the sign-in code.", true);
-        updateResendCooldown();
-    }
-});
 
-document.getElementById("changeOtpLoginEmail")?.addEventListener("click", () => {
-    resetOtpLogin(
-        "",
-        sessionStorage.getItem(LOGIN_EMAIL_KEY) || ""
-    );
-});
+        const resendButton = document.getElementById("loginOtpResend");
+        resendButton.disabled = true;
+        setOtpStatus("Sending another sign-in code...");
+
+        try {
+            const result = await postAuth("/api/auth/send-otp", {
+                email,
+                purpose: "login"
+            });
+            if (result.challengeToken) {
+                sessionStorage.setItem(
+                    LOGIN_CHALLENGE_KEY,
+                    result.challengeToken
+                );
+            }
+            sessionStorage.setItem(LOGIN_SENT_AT_KEY, String(Date.now()));
+            updateResendCooldown();
+            setOtpStatus("A new sign-in code was sent.");
+        } catch (error) {
+            console.error(error);
+            setOtpStatus(
+                error instanceof TypeError
+                    ? "Cannot reach the backend. Please try again shortly."
+                    : error.message || "Could not resend the sign-in code.",
+                true
+            );
+            updateResendCooldown();
+        }
+    });
+
+document
+    .getElementById("changeOtpLoginEmail")
+    ?.addEventListener("click", () => {
+        resetOtpLogin("", sessionStorage.getItem(LOGIN_EMAIL_KEY) || "");
+    });
 
 window.addEventListener("pageshow", () => {
     void refreshLoginRestriction();

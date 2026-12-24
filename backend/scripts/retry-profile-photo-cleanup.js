@@ -2,12 +2,16 @@ require("dotenv").config();
 
 const mongoose = require("mongoose");
 const connectDB = require("../config/database");
-const { processPendingProfilePhotoCleanups } = require("../services/profile-photo-cleanup.service");
+const {
+    processPendingProfilePhotoCleanups
+} = require("../services/profile-photo-cleanup.service");
 
 async function main() {
     await connectDB();
     const results = await processPendingProfilePhotoCleanups();
-    console.log(`Profile photo cleanup retry complete: ${results.completed} completed, ${results.failed} still pending.`);
+    console.log(
+        `Profile photo cleanup retry complete: ${results.completed} completed, ${results.failed} still pending.`
+    );
 }
 
 main()

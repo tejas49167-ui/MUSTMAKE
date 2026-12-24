@@ -24,18 +24,21 @@ router.get(
     "/api/auth/google",
     limitGoogleOAuthStart,
     beginGoogleOAuth,
-    (req, res, next) => passport.authenticate("google", {
-        scope: ["profile", "email"],
-        session: false,
-        state: req.googleOAuthState
-    })(req, res, next)
+    (req, res, next) =>
+        passport.authenticate("google", {
+            scope: ["profile", "email"],
+            session: false,
+            state: req.googleOAuthState
+        })(req, res, next)
 );
 
 router.get(
     "/api/auth/google/callback",
     validateGoogleOAuthState,
     passport.authenticate("google", {
-        failureRedirect: getFrontendRedirect("/pages/login.html?googleAuth=failed"),
+        failureRedirect: getFrontendRedirect(
+            "/pages/login.html?googleAuth=failed"
+        ),
         session: false
     }),
     authController.googleCallback

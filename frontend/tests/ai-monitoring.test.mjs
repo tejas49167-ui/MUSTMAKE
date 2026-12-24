@@ -67,7 +67,9 @@ class FakeNode extends EventTarget {
     }
 
     get parentElement() {
-        return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
+        return this.parentNode && this.parentNode.nodeType === 1
+            ? this.parentNode
+            : null;
     }
 
     remove() {
@@ -178,7 +180,8 @@ class FakeElement extends FakeNode {
 
     matches(selector) {
         if (selector.startsWith("#")) return this.id === selector.slice(1);
-        if (selector.startsWith(".")) return this.classList.contains(selector.slice(1));
+        if (selector.startsWith("."))
+            return this.classList.contains(selector.slice(1));
         return this.tagName.toLowerCase() === selector.toLowerCase();
     }
 
@@ -280,7 +283,9 @@ function createStorage() {
 }
 
 function createMonitorDom() {
-    const root = new FakeElement("section", { classes: ["exercise-monitor-shell"] });
+    const root = new FakeElement("section", {
+        classes: ["exercise-monitor-shell"]
+    });
     const monitor = new FakeElement("div", { classes: ["exercise-monitor"] });
     const heading = new FakeElement("div", { classes: ["monitor-heading"] });
     const status = new FakeElement("span", { id: "monitorStatus" });
@@ -294,7 +299,9 @@ function createMonitorDom() {
 
     const feedback = new FakeElement("div", { id: "monitorFeedback" });
 
-    const previewSlot = new FakeElement("div", { classes: ["monitor-preview-slot"] });
+    const previewSlot = new FakeElement("div", {
+        classes: ["monitor-preview-slot"]
+    });
     previewSlot._rect = { left: 10, top: 20, width: 320, height: 240 };
 
     const preview = new FakeElement("div", { classes: ["monitor-preview"] });
@@ -316,20 +323,30 @@ function createMonitorDom() {
     const canvas = new FakeElement("canvas", { id: "monitorCanvas" });
     canvas._context2d = createFakeCanvasContext();
 
-    const placeholder = new FakeElement("div", { classes: ["monitor-preview-placeholder"] });
-    const smartCameraPrompt = new FakeElement("div", { id: "monitorSmartScrollPrompt" });
-    const smartOverlay = new FakeElement("div", { classes: ["monitor-smart-overlay"] });
+    const placeholder = new FakeElement("div", {
+        classes: ["monitor-preview-placeholder"]
+    });
+    const smartCameraPrompt = new FakeElement("div", {
+        id: "monitorSmartScrollPrompt"
+    });
+    const smartOverlay = new FakeElement("div", {
+        classes: ["monitor-smart-overlay"]
+    });
 
     preview.append(video, canvas, placeholder, smartCameraPrompt, smartOverlay);
     previewSlot.append(preview);
 
-    const monitorControls = new FakeElement("div", { classes: ["monitor-controls"] });
+    const monitorControls = new FakeElement("div", {
+        classes: ["monitor-controls"]
+    });
     const finishButton = new FakeElement("button", { id: "monitorFinish" });
     monitorControls.append(finishButton);
 
     const summary = new FakeElement("dialog", { id: "monitorSummary" });
     const correction = new FakeElement("input", { id: "monitorCorrection" });
-    const correctionError = new FakeElement("div", { id: "monitorCorrectionError" });
+    const correctionError = new FakeElement("div", {
+        id: "monitorCorrectionError"
+    });
     const weightInput = new FakeElement("input", { id: "workout-weight" });
     weightInput.value = "10";
     const saveButton = new FakeElement("button", { id: "monitorSave" });
@@ -346,7 +363,14 @@ function createMonitorDom() {
         signInPrompt
     );
 
-    monitor.append(heading, monitorStats, feedback, previewSlot, monitorControls, summary);
+    monitor.append(
+        heading,
+        monitorStats,
+        feedback,
+        previewSlot,
+        monitorControls,
+        summary
+    );
     root.append(monitor);
 
     return {
@@ -384,12 +408,30 @@ function setupBrowserEnv() {
         window: Object.getOwnPropertyDescriptor(globalThis, "window"),
         document: Object.getOwnPropertyDescriptor(globalThis, "document"),
         navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),
-        localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
-        sessionStorage: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage"),
-        ResizeObserver: Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver"),
-        requestAnimationFrame: Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame"),
-        cancelAnimationFrame: Object.getOwnPropertyDescriptor(globalThis, "cancelAnimationFrame"),
-        HTMLMediaElement: Object.getOwnPropertyDescriptor(globalThis, "HTMLMediaElement"),
+        localStorage: Object.getOwnPropertyDescriptor(
+            globalThis,
+            "localStorage"
+        ),
+        sessionStorage: Object.getOwnPropertyDescriptor(
+            globalThis,
+            "sessionStorage"
+        ),
+        ResizeObserver: Object.getOwnPropertyDescriptor(
+            globalThis,
+            "ResizeObserver"
+        ),
+        requestAnimationFrame: Object.getOwnPropertyDescriptor(
+            globalThis,
+            "requestAnimationFrame"
+        ),
+        cancelAnimationFrame: Object.getOwnPropertyDescriptor(
+            globalThis,
+            "cancelAnimationFrame"
+        ),
+        HTMLMediaElement: Object.getOwnPropertyDescriptor(
+            globalThis,
+            "HTMLMediaElement"
+        ),
         Audio: Object.getOwnPropertyDescriptor(globalThis, "Audio"),
         fetch: Object.getOwnPropertyDescriptor(globalThis, "fetch")
     };
@@ -427,7 +469,10 @@ function setupBrowserEnv() {
             toasts.push(entry);
             return {
                 update: (nextMessage, nextOptions) => {
-                    entry.updates.push({ message: nextMessage, options: nextOptions });
+                    entry.updates.push({
+                        message: nextMessage,
+                        options: nextOptions
+                    });
                 }
             };
         },
@@ -450,7 +495,8 @@ function setupBrowserEnv() {
         scrollingElement: documentElement,
         hidden: false,
         hasFocus: () => true,
-        createComment: text => Object.assign(new FakeNode(8), { textContent: text })
+        createComment: text =>
+            Object.assign(new FakeNode(8), { textContent: text })
     });
 
     const resizeObservers = [];
@@ -649,28 +695,26 @@ test("pose-inference exposes interval, delegates detectPoseFrame, and reports lo
 
     await assert.rejects(
         () => createPoseLandmarker("CPU"),
-        error => error instanceof Error &&
+        error =>
+            error instanceof Error &&
             error.message.includes("Could not load the MediaPipe pose library.")
     );
 
     await assert.rejects(
         () => createPoseLandmarkerWithFallback(),
-        error => error instanceof Error &&
-            error.message === "Pose detection could not initialize on this device."
+        error =>
+            error instanceof Error &&
+            error.message ===
+                "Pose detection could not initialize on this device."
     );
 
     Atomics.store(mediaPipeControlView, 0, 0);
 });
-const {
-    createMonitorFeedback,
-    formatTime,
-    roundedDuration
-} = await import("../js/features/exercises/ai-monitor-feedback.js");
+const { createMonitorFeedback, formatTime, roundedDuration } =
+    await import("../js/features/exercises/ai-monitor-feedback.js");
 
-const {
-    MAX_REPETITIONS,
-    restoreMonitorSession
-} = await import("../js/features/exercises/ai-monitor-session.js");
+const { MAX_REPETITIONS, restoreMonitorSession } =
+    await import("../js/features/exercises/ai-monitor-session.js");
 
 const {
     acquireCameraStream,
@@ -681,13 +725,11 @@ const {
     stopCameraStream
 } = await import("../js/features/exercises/camera-lifecycle.js");
 
-const {
-    createPoseRenderer
-} = await import("../js/features/exercises/pose-rendering.js");
+const { createPoseRenderer } =
+    await import("../js/features/exercises/pose-rendering.js");
 
-const {
-    createSmartCameraPreview
-} = await import("../js/features/exercises/smart-camera-preview.js");
+const { createSmartCameraPreview } =
+    await import("../js/features/exercises/smart-camera-preview.js");
 
 const {
     buildReviewedWorkoutPayload,
@@ -695,9 +737,8 @@ const {
     saveReviewedWorkout
 } = await import("../js/features/exercises/workout-save-flow.js");
 
-const {
-    mountAiMonitor
-} = await import("../js/features/exercises/ai-monitor.js");
+const { mountAiMonitor } =
+    await import("../js/features/exercises/ai-monitor.js");
 
 const {
     CAMERA_PREFERENCE_CHANGE_EVENT,
@@ -725,7 +766,9 @@ test("pose-inference initializes CPU delegate or falls back from CPU to GPU", as
         },
         async createFromOptions(fileset, options) {
             createCalls.push({ fileset, options });
-            return options.baseOptions.delegate === "CPU" ? cpuLandmarker : gpuLandmarker;
+            return options.baseOptions.delegate === "CPU"
+                ? cpuLandmarker
+                : gpuLandmarker;
         }
     };
 
@@ -733,13 +776,19 @@ test("pose-inference initializes CPU delegate or falls back from CPU to GPU", as
         const cpuFirst = await createPoseLandmarkerWithFallback();
         assert.equal(cpuFirst.delegate, "CPU");
         assert.equal(cpuFirst.landmarker, cpuLandmarker);
-        assert.match(forVisionCalls[0], /@mediapipe\/tasks-vision@1\.1\.1\/wasm$/);
+        assert.match(
+            forVisionCalls[0],
+            /@mediapipe\/tasks-vision@1\.1\.1\/wasm$/
+        );
         assert.equal(createCalls[0].options.runningMode, "VIDEO");
         assert.equal(createCalls[0].options.numPoses, 1);
         assert.equal(createCalls[0].options.minPoseDetectionConfidence, 0.55);
 
         // Now fail CPU so it falls back to GPU
-        globalThis.__mediapipeMock.createFromOptions = async (_fileset, options) => {
+        globalThis.__mediapipeMock.createFromOptions = async (
+            _fileset,
+            options
+        ) => {
             if (options.baseOptions.delegate === "CPU") {
                 throw new Error("CPU delegate unavailable");
             }
@@ -773,12 +822,13 @@ test("ai-monitor-feedback formats times, manages tones/throttling, and updates p
     const timeOutput = new FakeElement("span", { id: "monitorSessionTime" });
     const detector = { elapsedMs: 0 };
 
-    const { setFeedback, setExerciseFeedback, updateClock } = createMonitorFeedback({
-        feedback: feedbackEl,
-        timeOutput,
-        detector,
-        isPlank: true
-    });
+    const { setFeedback, setExerciseFeedback, updateClock } =
+        createMonitorFeedback({
+            feedback: feedbackEl,
+            timeOutput,
+            detector,
+            isPlank: true
+        });
 
     setFeedback("Get set.");
     assert.equal(feedbackEl.textContent, "Get set.");
@@ -883,15 +933,26 @@ test("ai-monitor-session restores finished, pendingWorkout, paused, and idle sta
             const h = makeHarness();
             const restored = restoreMonitorSession({
                 exercise: { slug: "plank" },
-                snapshot: { rawCount: 99999, elapsedMs: 65400, finished: true, saved: false },
+                snapshot: {
+                    rawCount: 99999,
+                    elapsedMs: 65400,
+                    finished: true,
+                    saved: false
+                },
                 pendingWorkout: null,
                 ...h
             });
-            assert.deepEqual(restored, { rawCount: 10000, elapsedMs: 65400, sessionStarted: true });
+            assert.deepEqual(restored, {
+                rawCount: 10000,
+                elapsedMs: 65400,
+                sessionStarted: true
+            });
             assert.equal(h.elements.timeOutput.textContent, "01:05");
             assert.deepEqual(h.reviewedValues, [65]);
             assert.deepEqual(h.feedbackCalls, ["Review your time."]);
-            assert.deepEqual(h.statusCalls, [{ state: "finished", msg: "Session finished." }]);
+            assert.deepEqual(h.statusCalls, [
+                { state: "finished", msg: "Session finished." }
+            ]);
         }
 
         // 2. Finished saved rep snapshot
@@ -899,13 +960,21 @@ test("ai-monitor-session restores finished, pendingWorkout, paused, and idle sta
             const h = makeHarness();
             restoreMonitorSession({
                 exercise: { slug: "squats" },
-                snapshot: { rawCount: 12, elapsedMs: 0, finished: true, saved: true, reviewedCount: 14 },
+                snapshot: {
+                    rawCount: 12,
+                    elapsedMs: 0,
+                    finished: true,
+                    saved: true,
+                    reviewedCount: 14
+                },
                 pendingWorkout: null,
                 ...h
             });
             assert.equal(h.elements.countOutput.textContent, "12");
             assert.deepEqual(h.reviewedValues, [14]);
-            assert.deepEqual(h.statusCalls, [{ state: "saved", msg: "Workout saved." }]);
+            assert.deepEqual(h.statusCalls, [
+                { state: "saved", msg: "Workout saved." }
+            ]);
         }
 
         // 3. Pending workout after sign-in redirect (skipping-rope uses amount, reps uses reps, plank uses duration)
@@ -918,14 +987,20 @@ test("ai-monitor-session restores finished, pendingWorkout, paused, and idle sta
                 pendingWorkout: { reps: 18, weight: 12.5 },
                 ...h
             });
-            assert.deepEqual(restored, { rawCount: 18, elapsedMs: 0, sessionStarted: true });
+            assert.deepEqual(restored, {
+                rawCount: 18,
+                elapsedMs: 0,
+                sessionStarted: true
+            });
             assert.deepEqual(h.detectorResets, [18]);
             assert.equal(h.elements.countOutput.textContent, "18");
             assert.equal(h.elements.weightInput.value, "12.5");
             assert.deepEqual(h.sessionStateCalls, [true]);
             assert.equal(env.toasts.length, 1);
             assert.equal(env.toasts[0].options.type, "info");
-            assert.deepEqual(h.statusCalls, [{ state: "finished", msg: "Workout ready to save." }]);
+            assert.deepEqual(h.statusCalls, [
+                { state: "finished", msg: "Workout ready to save." }
+            ]);
         }
 
         {
@@ -936,7 +1011,11 @@ test("ai-monitor-session restores finished, pendingWorkout, paused, and idle sta
                 pendingWorkout: { duration: 45 },
                 ...h
             });
-            assert.deepEqual(restored, { rawCount: 0, elapsedMs: 45000, sessionStarted: true });
+            assert.deepEqual(restored, {
+                rawCount: 0,
+                elapsedMs: 45000,
+                sessionStarted: true
+            });
             assert.deepEqual(h.detectorResets, [45000]);
             assert.equal(h.elements.timeOutput.textContent, "00:45");
         }
@@ -958,11 +1037,18 @@ test("ai-monitor-session restores finished, pendingWorkout, paused, and idle sta
             const h = makeHarness();
             restoreMonitorSession({
                 exercise: { slug: "squats" },
-                snapshot: { rawCount: 5, elapsedMs: 0, sessionStarted: true, finished: false },
+                snapshot: {
+                    rawCount: 5,
+                    elapsedMs: 0,
+                    sessionStarted: true,
+                    finished: false
+                },
                 pendingWorkout: null,
                 ...h
             });
-            assert.deepEqual(h.statusCalls, [{ state: "ready", msg: "Monitoring paused" }]);
+            assert.deepEqual(h.statusCalls, [
+                { state: "ready", msg: "Monitoring paused" }
+            ]);
             assert.deepEqual(h.feedbackCalls, ["Count saved."]);
         }
 
@@ -975,7 +1061,11 @@ test("ai-monitor-session restores finished, pendingWorkout, paused, and idle sta
                 pendingWorkout: null,
                 ...h
             });
-            assert.deepEqual(restored, { rawCount: 0, elapsedMs: 0, sessionStarted: false });
+            assert.deepEqual(restored, {
+                rawCount: 0,
+                elapsedMs: 0,
+                sessionStarted: false
+            });
             assert.deepEqual(h.statusCalls, [{ state: "idle", msg: "Ready" }]);
         }
     } finally {
@@ -1059,17 +1149,44 @@ test("camera-lifecycle acquires, configures zoom, attaches, stops, and maps erro
 
         // Error message mappings
         env.window.isSecureContext = false;
-        assert.equal(cameraErrorMessage({ name: "NotAllowedError" }), "Use HTTPS.");
+        assert.equal(
+            cameraErrorMessage({ name: "NotAllowedError" }),
+            "Use HTTPS."
+        );
 
         env.window.isSecureContext = true;
-        assert.equal(cameraErrorMessage({ name: "NotAllowedError" }), "Allow camera access.");
-        assert.equal(cameraErrorMessage({ name: "SecurityError" }), "Allow camera access.");
-        assert.equal(cameraErrorMessage({ name: "NotFoundError" }), "No camera found.");
-        assert.equal(cameraErrorMessage({ name: "DevicesNotFoundError" }), "No camera found.");
-        assert.equal(cameraErrorMessage({ name: "NotReadableError" }), "Camera in use.");
-        assert.equal(cameraErrorMessage({ name: "TrackStartError" }), "Camera in use.");
-        assert.equal(cameraErrorMessage({ name: "OverconstrainedError" }), "Try another camera.");
-        assert.equal(cameraErrorMessage({ name: "AbortError" }), "Camera unavailable.");
+        assert.equal(
+            cameraErrorMessage({ name: "NotAllowedError" }),
+            "Allow camera access."
+        );
+        assert.equal(
+            cameraErrorMessage({ name: "SecurityError" }),
+            "Allow camera access."
+        );
+        assert.equal(
+            cameraErrorMessage({ name: "NotFoundError" }),
+            "No camera found."
+        );
+        assert.equal(
+            cameraErrorMessage({ name: "DevicesNotFoundError" }),
+            "No camera found."
+        );
+        assert.equal(
+            cameraErrorMessage({ name: "NotReadableError" }),
+            "Camera in use."
+        );
+        assert.equal(
+            cameraErrorMessage({ name: "TrackStartError" }),
+            "Camera in use."
+        );
+        assert.equal(
+            cameraErrorMessage({ name: "OverconstrainedError" }),
+            "Try another camera."
+        );
+        assert.equal(
+            cameraErrorMessage({ name: "AbortError" }),
+            "Camera unavailable."
+        );
     } finally {
         env.restore();
     }
@@ -1107,7 +1224,9 @@ test("pose-rendering resizes with DPR, draws visible pose landmarks/connections,
         assert.deepEqual(env.resizeObservers[0].observed, [canvas]);
 
         // Trigger ResizeObserver with 400x300 bounds at DPR = 2
-        env.resizeObservers[0].trigger([{ contentRect: { width: 400, height: 300 } }]);
+        env.resizeObservers[0].trigger([
+            { contentRect: { width: 400, height: 300 } }
+        ]);
         assert.equal(canvas.width, 800);
         assert.equal(canvas.height, 600);
 
@@ -1149,7 +1268,10 @@ test("pose-rendering resizes with DPR, draws visible pose landmarks/connections,
         ctx.calls.length = 0;
         renderer.draw([]);
         assert.equal(ctx.calls.filter(call => call[0] === "stroke").length, 0);
-        assert.equal(ctx.calls.filter(call => call[0] === "clearRect").length, 1);
+        assert.equal(
+            ctx.calls.filter(call => call[0] === "clearRect").length,
+            1
+        );
 
         disposed = true;
         renderer.destroy();
@@ -1173,7 +1295,12 @@ test("smart-camera-preview manages overlay relocation, scroll/wheel fullscreen, 
         let resizeCalls = 0;
         const ac = new AbortController();
 
-        const overlayNodes = [dom.heading, dom.monitorStats, dom.feedback, dom.monitorControls];
+        const overlayNodes = [
+            dom.heading,
+            dom.monitorStats,
+            dom.feedback,
+            dom.monitorControls
+        ];
         const previewCtrl = createSmartCameraPreview({
             preview: dom.preview,
             previewSlot: dom.previewSlot,
@@ -1222,18 +1349,28 @@ test("smart-camera-preview manages overlay relocation, scroll/wheel fullscreen, 
 
         // Complete transition via transitionend
         dom.preview.dispatchEvent(
-            Object.assign(new Event("transitionend"), { propertyName: "transform" })
+            Object.assign(new Event("transitionend"), {
+                propertyName: "transform"
+            })
         );
         assert.equal(previewCtrl.isTransitioning(), false);
-        assert.equal(env.document.body.classList.contains("smart-camera-fullscreen"), true);
+        assert.equal(
+            env.document.body.classList.contains("smart-camera-fullscreen"),
+            true
+        );
         assert.ok(resizeCalls >= 1);
 
         // Wheel up exits fullscreen immediately back to slot
-        env.document.dispatchEvent(Object.assign(new Event("wheel"), { deltaY: -10, ctrlKey: false }));
+        env.document.dispatchEvent(
+            Object.assign(new Event("wheel"), { deltaY: -10, ctrlKey: false })
+        );
         assert.equal(dom.preview.classList.contains("is-fullscreen"), false);
         assert.equal(dom.preview.classList.contains("is-fixed"), false);
         assert.equal(dom.preview.parentNode, dom.previewSlot);
-        assert.equal(env.document.body.classList.contains("smart-camera-fullscreen"), false);
+        assert.equal(
+            env.document.body.classList.contains("smart-camera-fullscreen"),
+            false
+        );
 
         // Disable restores overlay nodes to their original markers
         previewCtrl.setEnabled(false);
@@ -1329,15 +1466,16 @@ test("workout-save-flow validates weights, builds payloads, and handles server r
             }
         }));
         await assert.rejects(
-            () => saveReviewedWorkout({
-                payload: { exercise: "Squats", reps: 10, sets: 1 },
-                exerciseName: "Squats",
-                isPlank: false,
-                isJumpCount: false,
-                reviewedValue: 10,
-                weight: null,
-                hasWeight: false
-            }),
+            () =>
+                saveReviewedWorkout({
+                    payload: { exercise: "Squats", reps: 10, sets: 1 },
+                    exerciseName: "Squats",
+                    isPlank: false,
+                    isJumpCount: false,
+                    reviewedValue: 10,
+                    weight: null,
+                    hasWeight: false
+                }),
             /unreadable response/
         );
 
@@ -1348,15 +1486,16 @@ test("workout-save-flow validates weights, builds payloads, and handles server r
             json: async () => ({ message: "Invalid workout entry." })
         }));
         await assert.rejects(
-            () => saveReviewedWorkout({
-                payload: { exercise: "Squats", reps: 10, sets: 1 },
-                exerciseName: "Squats",
-                isPlank: false,
-                isJumpCount: false,
-                reviewedValue: 10,
-                weight: null,
-                hasWeight: false
-            }),
+            () =>
+                saveReviewedWorkout({
+                    payload: { exercise: "Squats", reps: 10, sets: 1 },
+                    exerciseName: "Squats",
+                    isPlank: false,
+                    isJumpCount: false,
+                    reviewedValue: 10,
+                    weight: null,
+                    hasWeight: false
+                }),
             /Invalid workout entry\./
         );
 
@@ -1367,15 +1506,16 @@ test("workout-save-flow validates weights, builds payloads, and handles server r
             json: async () => ({ exercise: "Squats", reps: 99, sets: 1 })
         }));
         await assert.rejects(
-            () => saveReviewedWorkout({
-                payload: { exercise: "Squats", reps: 10, sets: 1 },
-                exerciseName: "Squats",
-                isPlank: false,
-                isJumpCount: false,
-                reviewedValue: 10,
-                weight: null,
-                hasWeight: false
-            }),
+            () =>
+                saveReviewedWorkout({
+                    payload: { exercise: "Squats", reps: 10, sets: 1 },
+                    exerciseName: "Squats",
+                    isPlank: false,
+                    isJumpCount: false,
+                    reviewedValue: 10,
+                    weight: null,
+                    hasWeight: false
+                }),
             /did not confirm this workout/
         );
 
@@ -1396,7 +1536,12 @@ test("workout-save-flow validates weights, builds payloads, and handles server r
             };
         });
         const saved = await saveReviewedWorkout({
-            payload: { exercise: "Biceps Curls", reps: 12, sets: 1, weight: 10 },
+            payload: {
+                exercise: "Biceps Curls",
+                reps: 12,
+                sets: 1,
+                weight: 10
+            },
             exerciseName: "Biceps Curls",
             isPlank: false,
             isJumpCount: false,
@@ -1406,7 +1551,10 @@ test("workout-save-flow validates weights, builds payloads, and handles server r
         });
         assert.equal(saved.status, 201);
         assert.equal(saved.data._id, "w1");
-        assert.equal(fetchCalls[0].url, "https://api.mustmake.test/api/workouts");
+        assert.equal(
+            fetchCalls[0].url,
+            "https://api.mustmake.test/api/workouts"
+        );
         assert.equal(fetchCalls[0].init.method, "POST");
     } finally {
         env.restore();
@@ -1423,11 +1571,12 @@ function makeSquatPose(angle) {
         y: 0.5,
         visibility: 0.95
     }));
-    const hip = angle === 180
-        ? { x: 0.5, y: 0.35 }
-        : angle === 90
-            ? { x: 0.7, y: 0.55 }
-            : { x: 0.65, y: 0.397 };
+    const hip =
+        angle === 180
+            ? { x: 0.5, y: 0.35 }
+            : angle === 90
+              ? { x: 0.7, y: 0.55 }
+              : { x: 0.65, y: 0.397 };
     landmarks[23] = { ...hip, visibility: 0.95 };
     landmarks[25] = { x: 0.5, y: 0.55, visibility: 0.95 };
     landmarks[27] = { x: 0.5, y: 0.75, visibility: 0.95 };
@@ -1467,11 +1616,19 @@ test("mountAiMonitor runs lifecycle, processes pose reps, handles GPU->CPU fallb
         };
 
         const squatSequence = () => [
-            makeSquatPose(180), makeSquatPose(180), makeSquatPose(180),
-            makeSquatPose(140), makeSquatPose(140),
-            makeSquatPose(90), makeSquatPose(90), makeSquatPose(90),
-            makeSquatPose(140), makeSquatPose(140),
-            makeSquatPose(180), makeSquatPose(180), makeSquatPose(180)
+            makeSquatPose(180),
+            makeSquatPose(180),
+            makeSquatPose(180),
+            makeSquatPose(140),
+            makeSquatPose(140),
+            makeSquatPose(90),
+            makeSquatPose(90),
+            makeSquatPose(90),
+            makeSquatPose(140),
+            makeSquatPose(140),
+            makeSquatPose(180),
+            makeSquatPose(180),
+            makeSquatPose(180)
         ];
         let poseQueue = squatSequence();
         let throwOnGpu = false;
@@ -1602,9 +1759,19 @@ test("mountAiMonitor runs lifecycle, processes pose reps, handles GPU->CPU fallb
         assert.equal(controller.dispose(), null);
 
         // Verify preference events after dispose no longer mutate DOM
-        env.window.dispatchEvent(new CustomEvent(CAMERA_PREFERENCE_CHANGE_EVENT));
-        env.window.dispatchEvent(new CustomEvent(SMART_CAMERA_MODE_CHANGE_EVENT, { detail: { enabled: false } }));
-        env.window.dispatchEvent(new CustomEvent(EXERCISE_SOUND_CHANGE_EVENT, { detail: { enabled: true } }));
+        env.window.dispatchEvent(
+            new CustomEvent(CAMERA_PREFERENCE_CHANGE_EVENT)
+        );
+        env.window.dispatchEvent(
+            new CustomEvent(SMART_CAMERA_MODE_CHANGE_EVENT, {
+                detail: { enabled: false }
+            })
+        );
+        env.window.dispatchEvent(
+            new CustomEvent(EXERCISE_SOUND_CHANGE_EVENT, {
+                detail: { enabled: true }
+            })
+        );
         assert.equal(dom.monitor.dataset.smartCameraMode, "true");
     } finally {
         performance.now = originalPerfNow;
@@ -1619,7 +1786,11 @@ test("mountAiMonitor handles insecure context, unsupported mediaDevices, camera 
         // 1. Insecure context
         env.window.isSecureContext = false;
         const dom1 = createMonitorDom();
-        const c1 = mountAiMonitor(dom1.root, { slug: "squats", name: "Squats", fields: [] });
+        const c1 = mountAiMonitor(dom1.root, {
+            slug: "squats",
+            name: "Squats",
+            fields: []
+        });
         assert.equal(dom1.status.dataset.state, "error");
         assert.equal(dom1.status.textContent, "Use HTTPS.");
         c1.dispose();
@@ -1628,7 +1799,11 @@ test("mountAiMonitor handles insecure context, unsupported mediaDevices, camera 
         env.window.isSecureContext = true;
         env.navigator.mediaDevices = {};
         const dom2 = createMonitorDom();
-        const c2 = mountAiMonitor(dom2.root, { slug: "squats", name: "Squats", fields: [] });
+        const c2 = mountAiMonitor(dom2.root, {
+            slug: "squats",
+            name: "Squats",
+            fields: []
+        });
         assert.equal(dom2.status.dataset.state, "error");
         assert.equal(dom2.status.textContent, "Camera unsupported.");
         c2.dispose();
@@ -1642,7 +1817,11 @@ test("mountAiMonitor handles insecure context, unsupported mediaDevices, camera 
             }
         };
         const dom3 = createMonitorDom();
-        const c3 = mountAiMonitor(dom3.root, { slug: "squats", name: "Squats", fields: [] });
+        const c3 = mountAiMonitor(dom3.root, {
+            slug: "squats",
+            name: "Squats",
+            fields: []
+        });
         await flushMicrotasks(10);
         assert.equal(dom3.status.dataset.state, "error");
         assert.equal(dom3.status.textContent, "Allow camera access.");
@@ -1655,14 +1834,21 @@ test("mountAiMonitor handles insecure context, unsupported mediaDevices, camera 
         let resolveSaveFetch;
         env.assignGlobal(
             "fetch",
-            () => new Promise(resolve => {
-                resolveSaveFetch = resolve;
-            })
+            () =>
+                new Promise(resolve => {
+                    resolveSaveFetch = resolve;
+                })
         );
         const c4 = mountAiMonitor(
             dom4.root,
             { slug: "squats", name: "Squats", fields: [] },
-            { rawCount: 7, elapsedMs: 0, finished: true, saved: false, sessionStarted: true }
+            {
+                rawCount: 7,
+                elapsedMs: 0,
+                finished: true,
+                saved: false,
+                sessionStarted: true
+            }
         );
         assert.equal(dom4.status.dataset.state, "finished");
         assert.equal(dom4.summary.open, true);
@@ -1674,7 +1860,12 @@ test("mountAiMonitor handles insecure context, unsupported mediaDevices, camera 
         resolveSaveFetch({
             status: 201,
             ok: true,
-            json: async () => ({ exercise: "Squats", reps: 7, sets: 1, weight: 10 })
+            json: async () => ({
+                exercise: "Squats",
+                reps: 7,
+                sets: 1,
+                weight: 10
+            })
         });
         await flushMicrotasks(10);
         assert.deepEqual(env.replacedUrls, ["/today"]);

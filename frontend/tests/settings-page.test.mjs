@@ -64,7 +64,10 @@ function createSettingsElements() {
         dangerZone: createFakeElement({ hidden: true }),
         reminderExpandButton: createFakeElement(),
         reminderInlinePanel: createFakeElement({ hidden: true }),
-        reminderLoadingStatus: createFakeElement({ hidden: false, textContent: "Wait" }),
+        reminderLoadingStatus: createFakeElement({
+            hidden: false,
+            textContent: "Wait"
+        }),
         reminderLoadError: createFakeElement({ hidden: true }),
         reminderLoadErrorText: createFakeElement(),
         retryReminderLoad: createFakeElement(),
@@ -73,7 +76,10 @@ function createSettingsElements() {
         reminderStatusText: createFakeElement(),
         privacyExpandButton: createFakeElement(),
         privacyInlinePanel: createFakeElement({ hidden: true }),
-        privacyLoadingStatus: createFakeElement({ hidden: false, textContent: "Wait" }),
+        privacyLoadingStatus: createFakeElement({
+            hidden: false,
+            textContent: "Wait"
+        }),
         privacyLoadError: createFakeElement({ hidden: true }),
         privacyLoadErrorText: createFakeElement(),
         retryPrivacyLoad: createFakeElement(),
@@ -95,12 +101,22 @@ test("settings page uses inline reminder/privacy panels, Delete account link, an
 
     assert.match(settingsHtml, /href="\/settings\/delete-account"/);
     assert.match(settingsHtml, /<button[^>]*id="dailyReminderActionButton"/);
-    assert.match(settingsHtml, /id="reminderLoadingStatus"[^>]*>Wait<\/p>/);
-    assert.match(settingsHtml, /id="privacyLoadingStatus"[^>]*>Wait<\/p>/);
+    assert.match(
+        settingsHtml,
+        /id="reminderLoadingStatus"[^>]*>\s*Wait\s*<\/p>/
+    );
+    assert.match(
+        settingsHtml,
+        /id="privacyLoadingStatus"[^>]*>\s*Wait\s*<\/p>/
+    );
     assert.match(settingsHtml, /id="reminderInlinePanel"/);
     assert.match(settingsHtml, /id="privacyInlinePanel"/);
     assert.match(settingsHtml, /class="popup-cancel-hint"[^>]*>Cancel<\/p>/);
-    assert.equal((profileHtml.match(/class="popup-cancel-hint"[^>]*>Cancel<\/p>/g) || []).length, 3);
+    assert.equal(
+        (profileHtml.match(/class="popup-cancel-hint"[^>]*>Cancel<\/p>/g) || [])
+            .length,
+        3
+    );
     assert.match(userProfileHtml, /class="popup-cancel-hint"[^>]*>Cancel<\/p>/);
 });
 
@@ -134,7 +150,11 @@ test("inline reminder loads in background on visit, shows Wait if still loading 
         MUSTMAKE: { hasSignedInUser: () => true },
         showToast: (message, opts) => toasts.push({ message, ...opts }),
         fetch: async (url, init = {}) => {
-            fetchCalls.push({ url, method: init.method || "GET", body: init.body });
+            fetchCalls.push({
+                url,
+                method: init.method || "GET",
+                body: init.body
+            });
             if (url.endsWith("/api/profile")) {
                 return {
                     ok: true,
@@ -151,7 +171,10 @@ test("inline reminder loads in background on visit, shows Wait if still loading 
                 ok: true,
                 status: 200,
                 json: async () => ({
-                    preferences: { enabled: false, dailyExerciseReminder: false }
+                    preferences: {
+                        enabled: false,
+                        dailyExerciseReminder: false
+                    }
                 })
             };
         }
@@ -163,13 +186,19 @@ test("inline reminder loads in background on visit, shows Wait if still loading 
     assert.equal(elements.dangerZone.hidden, false);
     assert.equal(elements.reminderInlinePanel.hidden, true);
     assert.equal(fetchCalls.length, 2);
-    assert.equal(fetchCalls[0].url, "https://api.example.test/api/settings/email-notifications");
+    assert.equal(
+        fetchCalls[0].url,
+        "https://api.example.test/api/settings/email-notifications"
+    );
     assert.equal(fetchCalls[1].url, "https://api.example.test/api/profile");
 
     // Expanding while background prefetch is still pending reveals "Wait" without refetching.
     const expandPromise = elements.reminderExpandButton.emit("click");
     assert.equal(elements.reminderInlinePanel.hidden, false);
-    assert.equal(elements.reminderExpandButton.getAttribute("aria-expanded"), "true");
+    assert.equal(
+        elements.reminderExpandButton.getAttribute("aria-expanded"),
+        "true"
+    );
     assert.equal(elements.reminderLoadingStatus.hidden, false);
     assert.equal(elements.reminderLoadingStatus.textContent, "Wait");
     assert.equal(elements.reminderControlWrap.hidden, true);
@@ -188,13 +217,22 @@ test("inline reminder loads in background on visit, shows Wait if still loading 
     assert.equal(elements.reminderLoadingStatus.hidden, true);
     assert.equal(elements.reminderControlWrap.hidden, false);
     assert.equal(elements.dailyReminderActionButton.disabled, false);
-    assert.equal(elements.dailyReminderActionButton.textContent, "Don't remind me");
-    assert.equal(elements.reminderStatusText.textContent, "Current status: Remind me");
+    assert.equal(
+        elements.dailyReminderActionButton.textContent,
+        "Don't remind me"
+    );
+    assert.equal(
+        elements.reminderStatusText.textContent,
+        "Current status: Remind me"
+    );
 
     // Collapsing and re-expanding opens immediately with cached state.
     await elements.reminderExpandButton.emit("click");
     assert.equal(elements.reminderInlinePanel.hidden, true);
-    assert.equal(elements.reminderExpandButton.getAttribute("aria-expanded"), "false");
+    assert.equal(
+        elements.reminderExpandButton.getAttribute("aria-expanded"),
+        "false"
+    );
     await elements.reminderExpandButton.emit("click");
     assert.equal(elements.reminderInlinePanel.hidden, false);
     assert.equal(elements.reminderLoadingStatus.hidden, true);
@@ -209,7 +247,10 @@ test("inline reminder loads in background on visit, shows Wait if still loading 
     });
     assert.equal(elements.dailyReminderActionButton.disabled, false);
     assert.equal(elements.dailyReminderActionButton.textContent, "Remind me");
-    assert.equal(elements.reminderStatusText.textContent, "Current status: Don't remind me");
+    assert.equal(
+        elements.reminderStatusText.textContent,
+        "Current status: Don't remind me"
+    );
     assert.deepEqual(toasts, []);
 });
 
@@ -232,7 +273,12 @@ test("inline privacy preloads silently on error without toast, retries when open
                 return {
                     ok: true,
                     status: 200,
-                    json: async () => ({ preferences: { enabled: true, dailyExerciseReminder: true } })
+                    json: async () => ({
+                        preferences: {
+                            enabled: true,
+                            dailyExerciseReminder: true
+                        }
+                    })
                 };
             }
             if ((init.method || "GET") === "GET") {
@@ -266,7 +312,10 @@ test("inline privacy preloads silently on error without toast, retries when open
     assert.equal(elements.privacyInlinePanel.hidden, false);
     assert.equal(elements.privacyControlWrap.hidden, true);
     assert.equal(elements.privacyLoadError.hidden, false);
-    assert.equal(elements.privacyLoadErrorText.textContent, "Server unavailable.");
+    assert.equal(
+        elements.privacyLoadErrorText.textContent,
+        "Server unavailable."
+    );
     assert.deepEqual(errorToasts, ["Server unavailable."]);
 
     shouldFail = false;
@@ -276,7 +325,10 @@ test("inline privacy preloads silently on error without toast, retries when open
     assert.equal(elements.privacyControlWrap.hidden, false);
     assert.equal(elements.privacyToggle.disabled, false);
     assert.equal(elements.privacyToggle.checked, true);
-    assert.equal(elements.privacyStatusText.textContent, "Current status: Private");
+    assert.equal(
+        elements.privacyStatusText.textContent,
+        "Current status: Private"
+    );
 
     elements.privacyToggle.checked = false;
     await elements.privacyToggle.emit("change");
@@ -287,6 +339,9 @@ test("inline privacy preloads silently on error without toast, retries when open
     await elements.privacyConfirmButton.emit("click");
     assert.equal(elements.privacyConfirmOverlay.hidden, true);
     assert.equal(elements.privacyToggle.checked, false);
-    assert.equal(elements.privacyStatusText.textContent, "Current status: Public");
+    assert.equal(
+        elements.privacyStatusText.textContent,
+        "Current status: Public"
+    );
     assert.deepEqual(toasts, []);
 });

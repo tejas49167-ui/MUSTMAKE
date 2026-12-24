@@ -1,5 +1,11 @@
 import { MAX_PLANK_DURATION_SECONDS } from "../exercise-limits.mjs";
-import { PLANK_THRESHOLDS, EXERCISE_LANDMARK_REQUIREMENTS, detectionThresholds, getDetectionMode, visibleRequirement } from "./base.mjs";
+import {
+    PLANK_THRESHOLDS,
+    EXERCISE_LANDMARK_REQUIREMENTS,
+    detectionThresholds,
+    getDetectionMode,
+    visibleRequirement
+} from "./base.mjs";
 import { visible, angleAt } from "./geometry.mjs";
 
 export class PlankTimerDetector {
@@ -37,14 +43,20 @@ export class PlankTimerDetector {
             const wrist = landmarks?.[side.wrist];
             const hip = landmarks?.[side.hip];
             const ankle = landmarks?.[side.ankle];
-            if ([shoulder, hip, ankle].every(point => visible(point, t.visibility))) {
+            if (
+                [shoulder, hip, ankle].every(point =>
+                    visible(point, t.visibility)
+                )
+            ) {
                 hasVisibleBody = true;
             }
             if ([elbow, wrist].every(point => visible(point, t.visibility))) {
                 hasVisibleSupport = true;
             }
-            const required = EXERCISE_LANDMARK_REQUIREMENTS.plank.side[sideIndex];
-            if (!visibleRequirement(landmarks, [required], t.visibility)) continue;
+            const required =
+                EXERCISE_LANDMARK_REQUIREMENTS.plank.side[sideIndex];
+            if (!visibleRequirement(landmarks, [required], t.visibility))
+                continue;
 
             const deltaX = ankle.x - shoulder.x;
             const deltaY = ankle.y - shoulder.y;
@@ -53,14 +65,21 @@ export class PlankTimerDetector {
             if (armAngle == null || armAngle < t.minSupportArmAngle) continue;
             if (bodyLength < t.minBodyLength) continue;
 
-            const bodyLineAngle = Math.atan2(Math.abs(deltaY), Math.abs(deltaX)) * 180 / Math.PI;
-            const hipDeviation = Math.abs(
-                deltaX * (shoulder.y - hip.y) - (shoulder.x - hip.x) * deltaY
-            ) / bodyLength;
+            const bodyLineAngle =
+                (Math.atan2(Math.abs(deltaY), Math.abs(deltaX)) * 180) /
+                Math.PI;
+            const hipDeviation =
+                Math.abs(
+                    deltaX * (shoulder.y - hip.y) -
+                        (shoulder.x - hip.x) * deltaY
+                ) / bodyLength;
             const bodyIsAligned =
                 bodyLineAngle <= t.maxBodyLineAngle ||
                 bodyLineAngle >= t.minFrontalBodyLineAngle;
-            if (!bodyIsAligned || hipDeviation > bodyLength * t.maxHipDeviation) {
+            if (
+                !bodyIsAligned ||
+                hipDeviation > bodyLength * t.maxHipDeviation
+            ) {
                 continue;
             }
 
@@ -83,8 +102,8 @@ export class PlankTimerDetector {
         this.feedback = !hasVisibleBody
             ? this.lostTrackingLabel
             : !hasVisibleSupport
-                ? "Can't see hands."
-                : "Get set.";
+              ? "Can't see hands."
+              : "Get set.";
         return this.result(false);
     }
 
@@ -98,4 +117,3 @@ export class PlankTimerDetector {
         };
     }
 }
-

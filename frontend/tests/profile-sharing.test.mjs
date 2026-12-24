@@ -7,6 +7,14 @@ const source = await readFile(
     new URL("../js/features/profile/user-profile.js", import.meta.url),
     "utf8"
 );
+const profileSharingSource = await readFile(
+    new URL("../js/shared/profile-sharing.js", import.meta.url),
+    "utf8"
+);
+const profileDataSource = await readFile(
+    new URL("../js/shared/profile-data.js", import.meta.url),
+    "utf8"
+);
 
 class FakeElement {
     constructor() {
@@ -65,12 +73,21 @@ async function loadProfile({ cachedUserId, profileId }) {
             new FakeElement()
         ])
     );
+    shareMenu.querySelector = selector => {
+        const match = selector.match(/data-profile-share="([^"]+)"/);
+        return match ? shareOptions.get(match[1]) || null : null;
+    };
     const toasts = [];
     const copiedLinks = [];
     const window = {
-        location: { search: `?id=${encodeURIComponent(profileId)}`, href: "https://www.mustmake.site/user-profile" },
+        location: {
+            search: `?id=${encodeURIComponent(profileId)}`,
+            href: "https://www.mustmake.site/user-profile"
+        },
         history: { state: {}, pushState() {}, back() {} },
-        navigator: { clipboard: { writeText: async value => copiedLinks.push(value) } },
+        navigator: {
+            clipboard: { writeText: async value => copiedLinks.push(value) }
+        },
         addEventListener() {},
         MUSTMAKE: {
             presentation: {
@@ -84,11 +101,12 @@ async function loadProfile({ cachedUserId, profileId }) {
         showToast: (message, options) => toasts.push({ message, options })
     };
     const document = {
-        getElementById: id => ({
-            publicProfile: profileRoot,
-            publicPhotoDialog: photoDialog,
-            publicPhotoPreview: photoPreview
-        })[id] || null,
+        getElementById: id =>
+            ({
+                publicProfile: profileRoot,
+                publicPhotoDialog: photoDialog,
+                publicPhotoPreview: photoPreview
+            })[id] || null,
         addEventListener() {}
     };
     profileRoot.querySelector = selector => {
@@ -117,10 +135,19 @@ async function loadProfile({ cachedUserId, profileId }) {
             })
         })
     });
+    vm.runInContext(profileSharingSource, context);
+    vm.runInContext(profileDataSource, context);
     vm.runInContext(source, context);
     await new Promise(resolve => setTimeout(resolve, 0));
 
-    return { profileRoot, shareButton, shareMenu, shareOptions, copiedLinks, toasts };
+    return {
+        profileRoot,
+        shareButton,
+        shareMenu,
+        shareOptions,
+        copiedLinks,
+        toasts
+    };
 }
 
 test("own profile offers app sharing and copies a link using only the account ID", async () => {
@@ -129,11 +156,24 @@ test("own profile offers app sharing and copies a link using only the account ID
     const env = await loadProfile({ cachedUserId: id, profileId: id });
 
     assert.match(env.profileRoot.innerHTML, /public-profile-share-button/);
-    assert.equal(env.shareOptions.get("whatsapp").href, `https://wa.me/?text=${encodeURIComponent(`Check out my MUSTMAKE profile: ${profileUrl}`)}`);
-    assert.equal(env.shareOptions.get("messages").href, `sms:?body=${encodeURIComponent(profileUrl)}`);
-    assert.equal(env.shareOptions.get("email").href, `mailto:?subject=My%20MUSTMAKE%20profile&body=${encodeURIComponent(profileUrl)}`);
+    assert.equal(
+        env.shareOptions.get("whatsapp").href,
+        `https://wa.me/?text=${encodeURIComponent(`Check out my MUSTMAKE profile: ${profileUrl}`)}`
+    );
+    assert.equal(
+        env.shareOptions.get("messages").href,
+        `sms:?body=${encodeURIComponent(profileUrl)}`
+    );
+    assert.equal(
+        env.shareOptions.get("email").href,
+        `mailto:?subject=My%20MUSTMAKE%20profile&body=${encodeURIComponent(profileUrl)}`
+    );
     for (const type of ["whatsapp", "messages", "email"]) {
-        assert.ok(decodeURIComponent(env.shareOptions.get(type).href).includes(profileUrl));
+        assert.ok(
+            decodeURIComponent(env.shareOptions.get(type).href).includes(
+                profileUrl
+            )
+        );
     }
 
     await env.shareButton.dispatch("click");
@@ -151,6 +191,9 @@ test("another user's profile keeps the competitor action instead of the own-prof
         profileId: "6af46edb89a02caa61f4cc2f"
     });
 
-    assert.doesNotMatch(env.profileRoot.innerHTML, /public-profile-share-button/);
+    assert.doesNotMatch(
+        env.profileRoot.innerHTML,
+        /public-profile-share-button/
+    );
     assert.match(env.profileRoot.innerHTML, /public-profile-competitor-button/);
 });

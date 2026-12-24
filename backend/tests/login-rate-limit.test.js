@@ -32,9 +32,10 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
         const cutoff = filter.restrictedUntil.$gt;
         return {
             select: () => ({
-                lean: async () => record?.restrictedUntil > cutoff
-                    ? { restrictedUntil: record.restrictedUntil }
-                    : null
+                lean: async () =>
+                    record?.restrictedUntil > cutoff
+                        ? { restrictedUntil: record.restrictedUntil }
+                        : null
             })
         };
     };
@@ -57,10 +58,12 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
             return queryResult(null);
         }
 
-        const resetWindow = !record ||
+        const resetWindow =
+            !record ||
             (record.restrictedUntil && record.restrictedUntil <= now) ||
             (filter.scope === "ip" &&
-                now.getTime() - record.windowStartedAt.getTime() >= IP_WINDOW_MS);
+                now.getTime() - record.windowStartedAt.getTime() >=
+                    IP_WINDOW_MS);
         const failedAttempts = resetWindow ? 1 : record.failedAttempts + 1;
         const lockAttempt = filter.scope === "device" ? 7 : 100;
         const updated = {
@@ -71,8 +74,8 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
             restrictedUntil: resetWindow
                 ? null
                 : failedAttempts >= lockAttempt
-                    ? new Date(now.getTime() + RESTRICTION_MS)
-                    : record.restrictedUntil,
+                  ? new Date(now.getTime() + RESTRICTION_MS)
+                  : record.restrictedUntil,
             expiresAt: new Date(now.getTime() + DOCUMENT_TTL_MS)
         };
         records.set(recordKey, updated);
@@ -137,7 +140,11 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
             ip: "203.0.113.8",
             socket: { remoteAddress: "203.0.113.8" }
         },
-        { cookie() { assert.fail("A valid device cookie should be reused."); } }
+        {
+            cookie() {
+                assert.fail("A valid device cookie should be reused.");
+            }
+        }
     );
     const secondDevice = issueDevice("203.0.113.8");
     assert.deepEqual(sameDevice, firstDevice.keys);
@@ -150,43 +157,63 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
             socket: { remoteAddress: "203.0.113.8" },
             body: { login: "another-account" }
         },
-        { cookie() { assert.fail("A valid device cookie should be reused."); } }
+        {
+            cookie() {
+                assert.fail("A valid device cookie should be reused.");
+            }
+        }
     );
     assert.deepEqual(switchedUsername, firstDevice.keys);
 
     const start = new Date("2026-11-01T10:00:00.000Z");
     const sequentialDevice = "sequential-device";
     for (let attempt = 1; attempt <= 6; attempt += 1) {
-        const result = await rateLimit.reserveDeviceAttempt(sequentialDevice, start);
+        const result = await rateLimit.reserveDeviceAttempt(
+            sequentialDevice,
+            start
+        );
         assert.equal(result.failedAttempts, attempt);
         assert.equal(result.restrictedUntil, null);
     }
 
-    const seventh = await rateLimit.reserveDeviceAttempt(sequentialDevice, start);
-    assert.equal(seventh.restrictedUntil.getTime(), start.getTime() + RESTRICTION_MS);
+    const seventh = await rateLimit.reserveDeviceAttempt(
+        sequentialDevice,
+        start
+    );
+    assert.equal(
+        seventh.restrictedUntil.getTime(),
+        start.getTime() + RESTRICTION_MS
+    );
     assert.equal(
         await rateLimit.reserveDeviceAttempt(sequentialDevice, start),
         null
     );
     assert.equal(
-        (await rateLimit.getRestriction(
-            { device: sequentialDevice, ip: "unused-ip" },
-            start
-        )).restricted,
+        (
+            await rateLimit.getRestriction(
+                { device: sequentialDevice, ip: "unused-ip" },
+                start
+            )
+        ).restricted,
         true
     );
 
     assert.equal(
-        (await rateLimit.getRestriction(
-            { device: sequentialDevice, ip: "unused-ip" },
-            new Date(start.getTime() + RESTRICTION_MS)
-        )).restricted,
+        (
+            await rateLimit.getRestriction(
+                { device: sequentialDevice, ip: "unused-ip" },
+                new Date(start.getTime() + RESTRICTION_MS)
+            )
+        ).restricted,
         false
     );
 
     const refreshedDevice = issueDevice("203.0.113.9");
     for (let attempt = 0; attempt < 7; attempt += 1) {
-        await rateLimit.reserveDeviceAttempt(refreshedDevice.keys.device, start);
+        await rateLimit.reserveDeviceAttempt(
+            refreshedDevice.keys.device,
+            start
+        );
     }
     const reloadedKeys = rateLimit.getRateLimitKeys(
         {
@@ -194,17 +221,23 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
             ip: "203.0.113.9",
             socket: { remoteAddress: "203.0.113.9" }
         },
-        { cookie() { assert.fail("A valid device cookie should be reused."); } }
+        {
+            cookie() {
+                assert.fail("A valid device cookie should be reused.");
+            }
+        }
     );
     assert.equal(
         (await rateLimit.getRestriction(reloadedKeys, start)).restricted,
         true
     );
     assert.equal(
-        (await rateLimit.getRestriction(
-            reloadedKeys,
-            new Date(start.getTime() + RESTRICTION_MS)
-        )).restricted,
+        (
+            await rateLimit.getRestriction(
+                reloadedKeys,
+                new Date(start.getTime() + RESTRICTION_MS)
+            )
+        ).restricted,
         false
     );
 
@@ -227,14 +260,18 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
         )
     );
     assert.equal(
-        concurrentResults.filter(result => result && !result.restrictedUntil).length,
+        concurrentResults.filter(result => result && !result.restrictedUntil)
+            .length,
         6
     );
     assert.equal(
         concurrentResults.filter(result => result?.restrictedUntil).length,
         1
     );
-    assert.equal(concurrentResults.filter(result => result === null).length, 13);
+    assert.equal(
+        concurrentResults.filter(result => result === null).length,
+        13
+    );
 
     const sharedIp = "shared-ip-hash";
     for (let failure = 1; failure < 100; failure += 1) {
@@ -247,10 +284,12 @@ test("login limits are device-scoped, IP-aggregated, and expire server-side", as
         start.getTime() + RESTRICTION_MS
     );
     assert.equal(
-        (await rateLimit.getRestriction(
-            { device: "different-device", ip: sharedIp },
-            start
-        )).restricted,
+        (
+            await rateLimit.getRestriction(
+                { device: "different-device", ip: sharedIp },
+                start
+            )
+        ).restricted,
         true
     );
 

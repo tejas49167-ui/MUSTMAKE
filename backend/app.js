@@ -27,9 +27,10 @@ const csrfOrigin = require("./middleware/csrf-origin");
 const app = express();
 const configuredTrustProxy = process.env.TRUST_PROXY?.trim();
 // This backend runs behind Vercel in production; trust only its first proxy hop by default.
-let trustProxy = process.env.VERCEL === "1" || process.env.NODE_ENV === "production"
-    ? 1
-    : false;
+let trustProxy =
+    process.env.VERCEL === "1" || process.env.NODE_ENV === "production"
+        ? 1
+        : false;
 if (configuredTrustProxy) {
     if (configuredTrustProxy === "true") {
         trustProxy = 1;
@@ -38,59 +39,78 @@ if (configuredTrustProxy) {
     } else if (/^\d+$/.test(configuredTrustProxy)) {
         const proxyHops = Number(configuredTrustProxy);
         if (!Number.isSafeInteger(proxyHops) || proxyHops > 5) {
-            throw new Error("TRUST_PROXY must be true, false, or a numeric hop count from 0 to 5.");
+            throw new Error(
+                "TRUST_PROXY must be true, false, or a numeric hop count from 0 to 5."
+            );
         }
         trustProxy = proxyHops;
     } else {
-        throw new Error("TRUST_PROXY must be true, false, or a numeric hop count from 0 to 5.");
+        throw new Error(
+            "TRUST_PROXY must be true, false, or a numeric hop count from 0 to 5."
+        );
     }
 }
 app.set("trust proxy", trustProxy);
 
 const backendOrigin = new URL(backend_url).origin;
 const production = process.env.NODE_ENV === "production";
-app.use(helmet({
-    contentSecurityPolicy: {
-        directives: {
-            defaultSrc: ["'self'"],
-            baseUri: ["'self'"],
-            objectSrc: ["'none'"],
-            frameAncestors: ["'none'"],
-            formAction: ["'self'"],
-            scriptSrc: [
-                "'self'",
-                "https://cdn.jsdelivr.net",
-                "'wasm-unsafe-eval'",
-                "https://api.cloudinary.com",
-                "'sha256-AG+vOfzKv0M1XNihG6rStjG83roV3D0JSXoRUPQD1OQ='"
-            ],
-            scriptSrcAttr: ["'none'"],
-            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-            styleSrcAttr: ["'unsafe-inline'"],
-            fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
-            imgSrc: ["'self'", "data:", "blob:", "https:", "https://api.cloudinary.com"],
-            connectSrc: [
-                "'self'",
-                backendOrigin,
-                "https://cdn.jsdelivr.net",
-                "https://storage.googleapis.com",
-                "https://api.cloudinary.com"
-            ],
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'self'"],
+                baseUri: ["'self'"],
+                objectSrc: ["'none'"],
+                frameAncestors: ["'none'"],
+                formAction: ["'self'"],
+                scriptSrc: [
+                    "'self'",
+                    "https://cdn.jsdelivr.net",
+                    "'wasm-unsafe-eval'",
+                    "https://api.cloudinary.com",
+                    "'sha256-Z2/NGVLQgRFHtShUmgTIFjx23NRV5egUzC5fSWMhLnU='"
+                ],
+                scriptSrcAttr: ["'none'"],
+                styleSrc: [
+                    "'self'",
+                    "'unsafe-inline'",
+                    "https://fonts.googleapis.com"
+                ],
+                styleSrcAttr: ["'unsafe-inline'"],
+                fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
+                imgSrc: [
+                    "'self'",
+                    "data:",
+                    "blob:",
+                    "https:",
+                    "https://api.cloudinary.com"
+                ],
+                connectSrc: [
+                    "'self'",
+                    backendOrigin,
+                    "https://cdn.jsdelivr.net",
+                    "https://storage.googleapis.com",
+                    "https://api.cloudinary.com"
+                ],
 
-            workerSrc: ["'self'", "blob:"],
-            mediaSrc: ["'self'", "blob:"],
-            upgradeInsecureRequests: production ? [] : null
-        }
-    },
-    frameguard: { action: "deny" },
-    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
-    crossOriginEmbedderPolicy: false,
-    hsts: production
-        ? { maxAge: 15552000, includeSubDomains: false, preload: false }
-        : false
-}));
+                workerSrc: ["'self'", "blob:"],
+                mediaSrc: ["'self'", "blob:"],
+                upgradeInsecureRequests: production ? [] : null
+            }
+        },
+        frameguard: { action: "deny" },
+        crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+        crossOriginEmbedderPolicy: false,
+        hsts: production
+            ? { maxAge: 15552000, includeSubDomains: false, preload: false }
+            : false
+    })
+);
 app.use((req, res, next) => {
-    res.setHeader("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
+    res.setHeader(
+        "Permissions-Policy",
+        "camera=(self), microphone=(), geolocation=()"
+    );
     next();
 });
 
@@ -109,15 +129,17 @@ app.use((req, res, next) => {
 });
 
 const frontendOrigins = getFrontendOrigins();
-app.use(cors({
-    origin(origin, callback) {
-        if (!origin || frontendOrigins.has(origin)) {
-            return callback(null, true);
-        }
-        return callback(null, false);
-    },
-    credentials: true
-}));
+app.use(
+    cors({
+        origin(origin, callback) {
+            if (!origin || frontendOrigins.has(origin)) {
+                return callback(null, true);
+            }
+            return callback(null, false);
+        },
+        credentials: true
+    })
+);
 
 app.use(csrfOrigin);
 
@@ -184,9 +206,12 @@ if (fs.existsSync(frontendRoot)) {
         const slug = req.params.exercise;
         if (!exercisePageSlugs.has(slug)) return next();
 
-        res.sendFile(path.join(frontendRoot, "pages", "exercises", `${slug}.html`), error => {
-            if (error) next(error);
-        });
+        res.sendFile(
+            path.join(frontendRoot, "pages", "exercises", `${slug}.html`),
+            error => {
+                if (error) next(error);
+            }
+        );
     });
 
     app.use(express.static(frontendRoot));

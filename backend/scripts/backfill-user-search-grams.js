@@ -23,7 +23,10 @@ async function backfillUserSearchGrams() {
                 filter: { _id: user._id },
                 update: {
                     $set: {
-                        searchGrams: getUserSearchGrams(user.name, user.username)
+                        searchGrams: getUserSearchGrams(
+                            user.name,
+                            user.username
+                        )
                     }
                 }
             }

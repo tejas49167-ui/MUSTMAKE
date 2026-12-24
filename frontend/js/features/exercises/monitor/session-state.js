@@ -12,21 +12,16 @@ export function createMonitorSessionState({
     onSessionStateChange
 }) {
     let lifecycle = "idle";
-    let windowFocused = typeof document.hasFocus !== "function" || document.hasFocus();
+    let windowFocused =
+        typeof document.hasFocus !== "function" || document.hasFocus();
     let pausedInBackground = false;
     let disposed = false;
 
-    let elapsedMs = Math.max(
-        0,
-        Number(snapshot?.elapsedMs) || 0
-    );
+    let elapsedMs = Math.max(0, Number(snapshot?.elapsedMs) || 0);
 
     let rawCount = Math.max(
         0,
-        Math.min(
-            MAX_REPETITIONS,
-            Number(snapshot?.rawCount) || 0
-        )
+        Math.min(MAX_REPETITIONS, Number(snapshot?.rawCount) || 0)
     );
 
     let sessionStarted = Boolean(
@@ -68,11 +63,7 @@ export function createMonitorSessionState({
         return {
             rawCount,
             elapsedMs: isPlank ? detector.elapsedMs : 0,
-            finished: [
-                "finished",
-                "saving",
-                "saved"
-            ].includes(lifecycle),
+            finished: ["finished", "saving", "saved"].includes(lifecycle),
             saved: lifecycle === "saved",
             sessionStarted,
             reviewedCount
@@ -127,7 +118,11 @@ export function createMonitorSessionState({
                 return;
             }
 
-            if (lifecycle === "idle" && !snapshot?.finished && !pendingWorkout) {
+            if (
+                lifecycle === "idle" &&
+                !snapshot?.finished &&
+                !pendingWorkout
+            ) {
                 pausedInBackground = false;
                 void startMonitoring();
             }

@@ -1,171 +1,190 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <script src="/js/shared/session.js"></script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+            rel="stylesheet"
+        />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script src="/js/core/change-backend-url.js"></script>
+        <link rel="icon" type="image/png" href="/assets/images/favicon.png" />
 
-<head>
-    <meta charset="UTF-8">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="/js/core/change-backend-url.js"></script>
-    <link rel="icon" type="image/png" href="/assets/images/favicon.png">
+        <title>Sign Up | MUSTMAKE</title>
+        <link rel="stylesheet" href="/assets/css/style.css" />
+        <link rel="stylesheet" href="/assets/css/style-after.css" />
+        <link rel="stylesheet" href="/assets/css/toast.css" />
+    </head>
 
-    <title>Sign Up | MUSTMAKE</title>
-    <link rel="stylesheet" href="/assets/css/style.css">
-    <link rel="stylesheet" href="/assets/css/style-after.css">
-    <link rel="stylesheet" href="/assets/css/toast.css">
-</head>
+    <body>
+        <script src="/js/shared/auth-page-session-prompt.js"></script>
+        <div id="navbar"></div>
 
-<body>
-    <script src="/js/shared/auth-page-session-prompt.js"></script>
-    <div id="navbar"></div>
+        <main class="auth-container">
+            <h1 class="visually-hidden">Sign up</h1>
 
-    <main class="auth-container">
-        <h1 class="visually-hidden">Sign up</h1>
-
-        <div class="auth-content">
-
-            <form id="signupForm">
-
-                <div class="form-group">
-                    <label for="username">Username</label>
-                    <input
-                        type="text"
-                        id="username"
-                        minlength="3"
-                        maxlength="30"
-                        pattern="[A-Za-z0-9_]{3,30}"
-                        placeholder="Choose a username"
-                        required
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input
-                        type="email"
-                        id="email"
-                        maxlength="254"
-                        placeholder="you@example.com"
-                        required
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <div class="password-input-wrap">
+            <div class="auth-content">
+                <form id="signupForm">
+                    <div class="form-group">
+                        <label for="username">Username</label>
                         <input
-                            type="password"
-                            id="password"
-                            placeholder="At least 6 characters"
-                            minlength="6"
-                            maxlength="72"
+                            type="text"
+                            id="username"
+                            minlength="3"
+                            maxlength="30"
+                            pattern="[A-Za-z0-9_]{3,30}"
+                            placeholder="Choose a username"
                             required
-                        >
-                        <button type="button" class="password-visibility-toggle" data-password-toggle="password" aria-controls="password" aria-label="Show password" aria-pressed="false">Show</button>
+                        />
                     </div>
-                </div>
 
-                <button type="submit" class="main-button">
-                    Send verification code
-                </button>
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input
+                            type="email"
+                            id="email"
+                            maxlength="254"
+                            placeholder="you@example.com"
+                            required
+                        />
+                    </div>
 
-                <div class="auth-divider">
-                    <span>OR</span>
-                </div>
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <div class="password-input-wrap">
+                            <input
+                                type="password"
+                                id="password"
+                                placeholder="At least 6 characters"
+                                minlength="6"
+                                maxlength="72"
+                                required
+                            />
+                            <button
+                                type="button"
+                                class="password-visibility-toggle"
+                                data-password-toggle="password"
+                                aria-controls="password"
+                                aria-label="Show password"
+                                aria-pressed="false"
+                            >
+                                Show
+                            </button>
+                        </div>
+                    </div>
 
-                <a
-                    id="googleSignupLink"
-                    href="/api/auth/google"
-                    class="google-button google-oauth-button"
-                    target="_blank"
-                    rel="noopener"
-                >
-                    <svg class="google-oauth-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                        <path fill="#4285F4" d="M43.611 20.083H42V20H24v8h11.303C33.651 32.657 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
-                        <path fill="#EA4335" d="M6.306 14.691l6.571 4.819C14.459 15.108 18.89 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
-                        <path fill="#FBBC05" d="M4 24c0 4.044 1.055 7.753 2.867 10.97l6.571-5.204C12.522 28.055 12 26.088 12 24s.522-4.055 1.438-5.766L6.867 13.03C5.055 16.247 4 19.956 4 24z"/>
-                        <path fill="#34A853" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.553 35.091 26.877 36 24 36c-5.222 0-9.655-3.334-11.276-7.987l-6.571 5.091C9.656 39.663 16.318 44 24 44z"/>
-                    </svg>
-                    Continue with Google
-                </a>
+                    <button type="submit" class="main-button">
+                        Send verification code
+                    </button>
 
-            </form>
+                    <div class="auth-divider">
+                        <span>OR</span>
+                    </div>
 
-            <form id="signupOtpForm" class="otp-login-form" hidden>
-
-                <h2>Enter the code</h2>
-
-                <p class="auth-subtitle otp-login-subtitle">
-                    We sent a 6-digit verification code to
-                    <strong id="signupOtpEmail"></strong>
-                </p>
-
-                <div class="form-group">
-                    <label for="signupOtp">Verification code</label>
-
-                    <input
-                        type="text"
-                        id="signupOtp"
-                        inputmode="numeric"
-                        autocomplete="one-time-code"
-                        pattern="[0-9]{6}"
-                        maxlength="6"
-                        placeholder="6-digit code"
-                        aria-describedby="signupResendStatus"
-                        required
+                    <a
+                        id="googleSignupLink"
+                        href="/api/auth/google"
+                        class="google-button google-oauth-button"
+                        target="_blank"
+                        rel="noopener"
                     >
-                </div>
-
-                <button type="submit" class="main-button">
-                    Verify email
-                </button>
-
-                <div class="otp-resend-block">
-                    <p
-                        id="signupResendStatus"
-                        class="auth-subtitle otp-resend-prompt"
-                        aria-live="polite"
-                        hidden
-                    ></p>
-                    <div class="otp-resend-actions">
-                        <button
-                            type="button"
-                            id="signupResend"
-                            class="otp-inline-link"
+                        <svg
+                            class="google-oauth-mark"
+                            viewBox="0 0 48 48"
+                            aria-hidden="true"
+                            focusable="false"
                         >
-                            Resend code
-                        </button>
-                        <span aria-hidden="true">•</span>
-                        <button
-                            type="button"
-                            id="editSignupDetails"
-                            class="otp-inline-link"
-                        >
-                            Change signup details
-                        </button>
+                            <path
+                                fill="#4285F4"
+                                d="M43.611 20.083H42V20H24v8h11.303C33.651 32.657 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"
+                            />
+                            <path
+                                fill="#EA4335"
+                                d="M6.306 14.691l6.571 4.819C14.459 15.108 18.89 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"
+                            />
+                            <path
+                                fill="#FBBC05"
+                                d="M4 24c0 4.044 1.055 7.753 2.867 10.97l6.571-5.204C12.522 28.055 12 26.088 12 24s.522-4.055 1.438-5.766L6.867 13.03C5.055 16.247 4 19.956 4 24z"
+                            />
+                            <path
+                                fill="#34A853"
+                                d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.553 35.091 26.877 36 24 36c-5.222 0-9.655-3.334-11.276-7.987l-6.571 5.091C9.656 39.663 16.318 44 24 44z"
+                            />
+                        </svg>
+                        Continue with Google
+                    </a>
+                </form>
+
+                <form id="signupOtpForm" class="otp-login-form" hidden>
+                    <h2>Enter the code</h2>
+
+                    <p class="auth-subtitle otp-login-subtitle">
+                        We sent a 6-digit verification code to
+                        <strong id="signupOtpEmail"></strong>
+                    </p>
+
+                    <div class="form-group">
+                        <label for="signupOtp">Verification code</label>
+
+                        <input
+                            type="text"
+                            id="signupOtp"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            pattern="[0-9]{6}"
+                            maxlength="6"
+                            placeholder="6-digit code"
+                            aria-describedby="signupResendStatus"
+                            required
+                        />
                     </div>
-                </div>
 
-            </form>
+                    <button type="submit" class="main-button">
+                        Verify email
+                    </button>
 
-            <p class="auth-footer">
-                Already have an account?
-                <a id="loginLink" href="/login">Login</a>
-            </p>
+                    <div class="otp-resend-block">
+                        <p
+                            id="signupResendStatus"
+                            class="auth-subtitle otp-resend-prompt"
+                            aria-live="polite"
+                            hidden
+                        ></p>
+                        <div class="otp-resend-actions">
+                            <button
+                                type="button"
+                                id="signupResend"
+                                class="otp-inline-link"
+                            >
+                                Resend code
+                            </button>
+                            <span aria-hidden="true">•</span>
+                            <button
+                                type="button"
+                                id="editSignupDetails"
+                                class="otp-inline-link"
+                            >
+                                Change signup details
+                            </button>
+                        </div>
+                    </div>
+                </form>
 
-        </div>
+                <p class="auth-footer">
+                    Already have an account?
+                    <a id="loginLink" href="/login">Login</a>
+                </p>
+            </div>
+        </main>
 
-    </main>
-
-    <script src="/js/shared/toast.js"></script>
-    <script src="/js/shared/session.js"></script>
-    <script src="/js/shared/navbar.js"></script>
-    <script src="/js/shared/auth-redirect.js"></script>
-    <script src="/js/shared/password-visibility.js"></script>
-    <script src="/js/shared/auth-mechanics.js"></script>
-    <script src="/js/features/auth/signup.js"></script>
-
-</body>
-
+        <script src="/js/shared/toast.js"></script>
+        <script src="/js/shared/navbar.js"></script>
+        <script src="/js/shared/auth-redirect.js"></script>
+        <script src="/js/shared/password-visibility.js"></script>
+        <script src="/js/shared/auth-mechanics.js"></script>
+        <script src="/js/features/auth/signup.js"></script>
+    </body>
 </html>

@@ -34,7 +34,10 @@ function coerceSocialsInput(value) {
 }
 
 function parseSocialUrl(value) {
-    if (typeof value !== "string" || value.trim().length > MAX_SOCIAL_URL_LENGTH) {
+    if (
+        typeof value !== "string" ||
+        value.trim().length > MAX_SOCIAL_URL_LENGTH
+    ) {
         return { valid: false, value: null };
     }
 
@@ -57,10 +60,15 @@ function parseSocialUrl(value) {
 function isAlignedToStep(value, min, step) {
     if (!Number.isFinite(step) || step <= 0) return true;
     const steps = (value - min) / step;
-    return Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12;
+    return (
+        Number.isFinite(steps) && Math.abs(steps - Math.round(steps)) < 1e-12
+    );
 }
 
-function parseWorkoutNumber(value, { integer = false, min = 0, max = Infinity } = {}) {
+function parseWorkoutNumber(
+    value,
+    { integer = false, min = 0, max = Infinity } = {}
+) {
     if (
         (typeof value !== "number" && typeof value !== "string") ||
         (typeof value === "string" && value.trim() === "")
@@ -69,16 +77,21 @@ function parseWorkoutNumber(value, { integer = false, min = 0, max = Infinity } 
     }
 
     const number = Number(value);
-    const valid = Number.isFinite(number) && number >= min && number <= max &&
+    const valid =
+        Number.isFinite(number) &&
+        number >= min &&
+        number <= max &&
         (integer ? Number.isSafeInteger(number) : true);
 
     return { valid, value: valid ? number : null };
 }
 
 function isValidEmail(value) {
-    return typeof value === "string" &&
+    return (
+        typeof value === "string" &&
         value.length <= PROFILE_LIMITS.EMAIL_MAX_LENGTH &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+    );
 }
 
 module.exports = {

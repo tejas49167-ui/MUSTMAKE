@@ -4,7 +4,9 @@ const Competition = require("../models/Competition");
 const connectDB = require("../config/database");
 const { escapeRegex } = require("../utils/validation");
 const { getUserSearchGrams } = require("../utils/user-search");
-const { getWorkoutHistoryPage } = require("../services/workout-history.service");
+const {
+    getWorkoutHistoryPage
+} = require("../services/workout-history.service");
 const { logFailure } = require("../utils/safe-log");
 
 const searchUsers = async (req, res) => {
@@ -12,9 +14,8 @@ const searchUsers = async (req, res) => {
         return res.status(401).json({ message: "Authentication required." });
     }
 
-    const query = typeof req.query.q === "string"
-        ? req.query.q.trim().slice(0, 100)
-        : "";
+    const query =
+        typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
     if (!query) return res.json([]);
 
     try {
@@ -54,24 +55,33 @@ const getPublicProfile = async (req, res) => {
 
     try {
         await connectDB();
-        const user = await User.findById(req.params.id)
-            .select("name username profilePicture age +ageReferenceYear height weight socials isPrivate");
+        const user = await User.findById(req.params.id).select(
+            "name username profilePicture age +ageReferenceYear height weight socials isPrivate"
+        );
         if (!user) {
             return res.status(404).json({ message: "User not found." });
         }
 
         const isOwner = String(user._id) === String(req.userId);
         if (user.isPrivate && !isOwner) {
-            return res.status(403).json({ message: "This account is private." });
+            return res
+                .status(403)
+                .json({ message: "This account is private." });
         }
 
-        const isCompetitor = !isOwner && Boolean(await Competition.exists({
-            owner: req.userId,
-            competitor: user._id
-        }));
+        const isCompetitor =
+            !isOwner &&
+            Boolean(
+                await Competition.exists({
+                    owner: req.userId,
+                    competitor: user._id
+                })
+            );
         const historyPage = await getWorkoutHistoryPage(user._id, req.query);
         if (historyPage.invalidCursor) {
-            return res.status(400).json({ message: "Invalid workout history cursor." });
+            return res
+                .status(400)
+                .json({ message: "Invalid workout history cursor." });
         }
 
         return res.json({

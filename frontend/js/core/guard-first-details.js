@@ -1,24 +1,20 @@
 (() => {
-    let user = null;
-    let pendingSignup = false;
+    const user = (() => {
+        try {
+            return JSON.parse(localStorage.getItem("user") || "null");
+        } catch {
+            return null;
+        }
+    })();
+    const pendingSignup = (() => {
+        try {
+            return sessionStorage.getItem("pendingSignup") === "true";
+        } catch {
+            return false;
+        }
+    })();
 
-    try {
-        user = JSON.parse(localStorage.getItem("user") || "null");
-    } catch {
-        user = null;
-    }
-
-    try {
-        pendingSignup = sessionStorage.getItem("pendingSignup") === "true";
-    } catch {
-        pendingSignup = false;
-    }
-
-    const redirectTo = user
-        ? "/today"
-        : pendingSignup
-            ? null
-            : "/";
+    const redirectTo = user ? "/today" : pendingSignup ? null : "/";
 
     if (!redirectTo) return;
 

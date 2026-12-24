@@ -1,6 +1,8 @@
 const googleAuthPending = (() => {
     try {
-        return sessionStorage.getItem("mustmake_google_auth_pending") === "true";
+        return (
+            sessionStorage.getItem("mustmake_google_auth_pending") === "true"
+        );
     } catch {
         return false;
     }

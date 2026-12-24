@@ -26,7 +26,10 @@ function isValidDateString(value) {
     const year = Number(trimmed.slice(0, 4));
     if (year < 1) return false;
     const parsed = new Date(`${trimmed}T00:00:00.000Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === trimmed;
+    return (
+        !Number.isNaN(parsed.getTime()) &&
+        parsed.toISOString().slice(0, 10) === trimmed
+    );
 }
 
 function previousDateString(dateString) {
@@ -45,9 +48,12 @@ function calculateStreak(workouts, today = getDateString()) {
         workouts
             .filter(workout => workout !== null && workout !== undefined)
             .map(workout => {
-                const rawDate = typeof workout === "string"
-                    ? workout
-                    : (typeof workout.date === "string" ? workout.date : "");
+                const rawDate =
+                    typeof workout === "string"
+                        ? workout
+                        : typeof workout.date === "string"
+                          ? workout.date
+                          : "";
                 return rawDate.trim().slice(0, 10);
             })
             .filter(isValidDateString)

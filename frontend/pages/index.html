@@ -1,73 +1,91 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="/js/core/require-auth.js"></script>
-    <script src="/js/core/change-backend-url.js"></script>
-    <link rel="icon" type="image/png" href="/assets/images/favicon.png">
-    <title>Today | MUSTMAKE</title>
-    <link rel="stylesheet" href="/assets/css/style.css">
-    <link rel="stylesheet" href="/assets/css/style-after.css">
-    <link rel="stylesheet" href="/assets/css/toast.css">
-</head>
-<body class="app-page">
-    <div id="navbar"></div>
+    <head>
+        <meta charset="UTF-8" />
+        <script src="/js/shared/session.js"></script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+            rel="stylesheet"
+        />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script src="/js/core/require-auth.js"></script>
+        <script src="/js/core/change-backend-url.js"></script>
+        <link rel="icon" type="image/png" href="/assets/images/favicon.png" />
+        <title>Today | MUSTMAKE</title>
+        <link rel="stylesheet" href="/assets/css/style.css" />
+        <link rel="stylesheet" href="/assets/css/style-after.css" />
+        <link rel="stylesheet" href="/assets/css/toast.css" />
+    </head>
+    <body class="app-page">
+        <div id="navbar"></div>
 
-    <main class="container">
-        <h1 class="visually-hidden">Today</h1>
-        <section id="guestCta" class="today-guest" hidden>
-            <section class="hero">
-                <h2 class="guest-hero-title">Today</h2>
-                <p class="subtitle">Log in to see your workouts and daily streak.</p>
-            </section>
-            <p class="auth-footer"><a href="/login">Sign in</a> · <a href="/signup">Create account</a></p>
-        </section>
-
-
-<!-- //normal -->
-        <section id="personalDashboard" hidden>
-            
-            <div class="person-top">
-                <div>
-                    <h2 id="userName">...</h2>
-                </div>
-                <div class="streak">
-                    <strong id="userStreak">0</strong>
-                    <small>day streak</small>
-                </div>
-            </div>
-
-            <section class="workout-section">
-                <h3>Today</h3>
-                <div id="userWorkouts" class="workouts"><p class="fetch-loading">Keep working, it will make you feel good </p></div>
+        <main class="container">
+            <h1 class="visually-hidden">Today</h1>
+            <section id="guestCta" class="today-guest" hidden>
+                <section class="hero">
+                    <h2 class="guest-hero-title">Today</h2>
+                    <p class="subtitle">
+                        Log in to see your workouts and daily streak.
+                    </p>
+                </section>
+                <p class="auth-footer">
+                    <a href="/login">Sign in</a> ·
+                    <a href="/signup">Create account</a>
+                </p>
             </section>
 
-          
-        </section>
-        <!-- //normal end  -->
-
-        <section class="exercise-library-page">
-            <section class="exercise-library" aria-labelledby="workoutChoiceTitle">
-                <div class="library-heading">
-                    <h2 id="workoutChoiceTitle" class="visually-hidden">Choose an exercise</h2>
+            <!-- //normal -->
+            <section id="personalDashboard" hidden>
+                <div class="person-top">
+                    <div>
+                        <h2 id="userName">...</h2>
+                    </div>
+                    <div class="streak">
+                        <strong id="userStreak">0</strong>
+                        <small>day streak</small>
+                    </div>
                 </div>
-                <div id="exerciseGrid" class="exercise-library-groups" aria-live="polite"></div>
-            </section>
-        </section>
-    </main>
 
-    <script src="/js/shared/toast.js"></script>
-    <script src="/js/shared/session.js"></script>
-    <script src="/js/shared/navbar.js"></script>
-    <script src="/js/shared/timezone-config.js"></script>
-    <script src="/js/shared/workout-presentation.js"></script>
-    <script src="/js/shared/session-cache.js"></script>
-    <script src="/js/shared/exercise-catalog.js"></script>
-    <script src="/js/features/workouts/script.js"></script>
-    <script src="/js/features/exercises/exercise-library.js"></script>
-</body>
+                <section class="workout-section">
+                    <h3>Today</h3>
+                    <div id="userWorkouts" class="workouts">
+                        <p class="fetch-loading">
+                            Keep working, it will make you feel good
+                        </p>
+                    </div>
+                </section>
+            </section>
+            <!-- //normal end  -->
+
+            <section class="exercise-library-page">
+                <section
+                    class="exercise-library"
+                    aria-labelledby="workoutChoiceTitle"
+                >
+                    <div class="library-heading">
+                        <h2 id="workoutChoiceTitle" class="visually-hidden">
+                            Choose an exercise
+                        </h2>
+                    </div>
+                    <div
+                        id="exerciseGrid"
+                        class="exercise-library-groups"
+                        aria-live="polite"
+                    ></div>
+                </section>
+            </section>
+        </main>
+
+        <script src="/js/shared/toast.js"></script>
+        <script src="/js/shared/navbar.js"></script>
+        <script src="/js/shared/timezone-config.js"></script>
+        <script src="/js/shared/workout-presentation.js"></script>
+        <script src="/js/shared/session-cache.js"></script>
+        <script src="/js/shared/exercise-catalog.js"></script>
+        <script src="/js/features/workouts/editing.js"></script>
+        <script src="/js/features/workouts/script.js"></script>
+        <script src="/js/features/exercises/exercise-library.js"></script>
+    </body>
 </html>

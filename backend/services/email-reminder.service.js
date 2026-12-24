@@ -31,28 +31,34 @@ function isReminderEligible(user) {
 }
 
 function sameInstant(left, right) {
-    return left instanceof Date &&
+    return (
+        left instanceof Date &&
         right instanceof Date &&
-        left.getTime() === right.getTime();
+        left.getTime() === right.getTime()
+    );
 }
 
 async function hasExerciseToday(userId, localDate, workoutModel = Workout) {
-    return Boolean(await workoutModel.exists({
-        user: userId,
-        date: localDate
-    }));
+    return Boolean(
+        await workoutModel.exists({
+            user: userId,
+            date: localDate
+        })
+    );
 }
 
-async function scheduleNextReminder(user, now, userModel = User, expectedDueAt) {
+async function scheduleNextReminder(
+    user,
+    now,
+    userModel = User,
+    expectedDueAt
+) {
     const preferences = user.emailPreferences || {};
-    const active = preferences.enabled === true &&
+    const active =
+        preferences.enabled === true &&
         preferences.dailyExerciseReminder === true;
     const nextReminderAt = active
-        ? getNextReminderAt(
-            now,
-            REMINDER_TIME,
-            REMINDER_TIME_ZONE
-        )
+        ? getNextReminderAt(now, REMINDER_TIME, REMINDER_TIME_ZONE)
         : null;
     const filter = { _id: user._id };
     if (expectedDueAt) {
@@ -141,10 +147,11 @@ async function processDueUser(user, now, dependencies = {}) {
     const userModel = dependencies.UserModel || User;
     const workoutModel = dependencies.WorkoutModel || Workout;
     const logModel = dependencies.LogModel || EmailNotificationLog;
-    const sendReminder = dependencies.sendReminder ||
-        emailService.sendExerciseReminderEmail;
+    const sendReminder =
+        dependencies.sendReminder || emailService.sendExerciseReminderEmail;
     const nowProvider = dependencies.nowProvider || (() => new Date());
-    const getStreak = dependencies.getStreak ||
+    const getStreak =
+        dependencies.getStreak ||
         ((userId, localDate) => getWorkoutStreak(userId, localDate, userModel));
 
     if (!isReminderEligible(user)) {
@@ -169,7 +176,8 @@ async function processDueUser(user, now, dependencies = {}) {
     const claim = await claimNotification(logModel, identity, now);
     if (!claim) {
         const existing = await logModel.findOne(identity);
-        const expiredFinalLease = existing?.status === "sending" &&
+        const expiredFinalLease =
+            existing?.status === "sending" &&
             existing.attemptCount >= MAX_ATTEMPTS &&
             existing.leaseExpiresAt instanceof Date &&
             existing.leaseExpiresAt <= now;
@@ -184,10 +192,11 @@ async function processDueUser(user, now, dependencies = {}) {
         }
         if (
             existing &&
-            (existing.status === "sent" || existing.status === "skipped" ||
-                (existing.status === "failed" && existing.attemptCount >= MAX_ATTEMPTS) ||
-                expiredFinalLease
-            )
+            (existing.status === "sent" ||
+                existing.status === "skipped" ||
+                (existing.status === "failed" &&
+                    existing.attemptCount >= MAX_ATTEMPTS) ||
+                expiredFinalLease)
         ) {
             await scheduleNextReminder(user, now, userModel, dueAt);
         }
@@ -196,11 +205,13 @@ async function processDueUser(user, now, dependencies = {}) {
 
     let attemptNow = now;
     try {
-        const currentUser = await userModel.findById(user._id)
+        const currentUser = await userModel
+            .findById(user._id)
             .select("email name emailPreferences");
         attemptNow = nowProvider();
         const currentPreferences = currentUser?.emailPreferences;
-        const preferencesUnchanged = currentUser &&
+        const preferencesUnchanged =
+            currentUser &&
             isReminderEligible(currentUser) &&
             sameInstant(currentPreferences.nextReminderAt, dueAt) &&
             getLocalDate(attemptNow, REMINDER_TIME_ZONE) === localDate;
@@ -213,20 +224,29 @@ async function processDueUser(user, now, dependencies = {}) {
                 }
             });
             if (currentUser) {
-                await scheduleNextReminder(currentUser, attemptNow, userModel, dueAt);
+                await scheduleNextReminder(
+                    currentUser,
+                    attemptNow,
+                    userModel,
+                    dueAt
+                );
             }
             return { result: "preferences-changed" };
         }
 
-        if (await hasExerciseToday(
-            currentUser._id,
-            localDate,
-            workoutModel
-        )) {
+        if (await hasExerciseToday(currentUser._id, localDate, workoutModel)) {
             await updateLog(logModel, identity, claim.leaseToken, {
-                $set: { status: "skipped", lastError: "Exercise completed today." }
+                $set: {
+                    status: "skipped",
+                    lastError: "Exercise completed today."
+                }
             });
-            await scheduleNextReminder(currentUser, attemptNow, userModel, dueAt);
+            await scheduleNextReminder(
+                currentUser,
+                attemptNow,
+                userModel,
+                dueAt
+            );
             return { result: "exercise-completed" };
         }
 
@@ -250,9 +270,10 @@ async function processDueUser(user, now, dependencies = {}) {
         return { result: "sent" };
     } catch (error) {
         const retryDelay = RETRY_DELAYS_MS[claim.attemptCount - 1];
-        const retryAt = retryDelay === undefined
-            ? null
-            : new Date(attemptNow.getTime() + retryDelay);
+        const retryAt =
+            retryDelay === undefined
+                ? null
+                : new Date(attemptNow.getTime() + retryDelay);
         await updateLog(logModel, identity, claim.leaseToken, {
             $set: {
                 status: "failed",
@@ -282,11 +303,12 @@ async function runDueReminders(now = new Date(), dependencies = {}) {
             .map(model => model.init())
     );
     const { end } = getLocalDayBounds(now, REMINDER_TIME_ZONE);
-    const users = await userModel.find({
-        "emailPreferences.enabled": true,
-        "emailPreferences.dailyExerciseReminder": true,
-        "emailPreferences.nextReminderAt": { $lt: end }
-    })
+    const users = await userModel
+        .find({
+            "emailPreferences.enabled": true,
+            "emailPreferences.dailyExerciseReminder": true,
+            "emailPreferences.nextReminderAt": { $lt: end }
+        })
         .select("_id email name emailPreferences")
         .sort({ "emailPreferences.nextReminderAt": 1 })
         .limit(BATCH_SIZE)

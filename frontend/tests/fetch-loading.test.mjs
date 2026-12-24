@@ -7,27 +7,27 @@ test("fetching placeholder texts are preserved and paired with the 2-chain loadi
         {
             file: "../pages/index.html",
             pattern:
-                /id="userWorkouts"[^>]*><p class="fetch-loading">Keep working, it will make you feel good <\/p><\/div>/
+                /id="userWorkouts"[^>]*>\s*<p class="fetch-loading">\s*Keep working, it will make you feel good\s*<\/p>\s*<\/div>/
         },
         {
             file: "../pages/history.html",
             pattern:
-                /id="history"><p class="fetch-loading">Discipline always surprises<\/p><\/section>/
+                /id="history">\s*<p class="fetch-loading">\s*Discipline always surprises\s*<\/p>\s*<\/section>/
         },
         {
             file: "../pages/competition.html",
             pattern:
-                /id="competitionList"[^>]*><p class="fetch-loading">Work hard with good mindset<\/p><\/div>/
+                /id="competitionList"[^>]*>\s*<p class="fetch-loading">\s*Work hard with good mindset\s*<\/p>\s*<\/div>/
         },
         {
             file: "../pages/profile.html",
             pattern:
-                /id="history"><p class="fetch-loading">You can and you must<\/p><\/div>/
+                /id="history">\s*<p class="fetch-loading">\s*You can and you must\s*<\/p>\s*<\/div>/
         },
         {
             file: "../pages/user-profile.html",
             pattern:
-                /<p class="no-workout fetch-loading">You get only if you go and get <\/p>/
+                /<p class="no-workout fetch-loading">\s*You get only if you go and get\s*<\/p>/
         }
     ];
 
@@ -52,11 +52,11 @@ test("fetching placeholder texts are preserved and paired with the 2-chain loadi
 
     assert.match(
         settingsHtml,
-        /id="reminderLoadingStatus" class="settings-loading-note"[^>]*>Wait<\/p>/
+        /<p\b(?=[^>]*id="reminderLoadingStatus")(?=[^>]*class="settings-loading-note")[^>]*>\s*Wait\s*<\/p>/s
     );
     assert.match(
         settingsHtml,
-        /id="privacyLoadingStatus" class="settings-loading-note"[^>]*>Wait<\/p>/
+        /<p\b(?=[^>]*id="privacyLoadingStatus")(?=[^>]*class="settings-loading-note")[^>]*>\s*Wait\s*<\/p>/s
     );
 
     assert.match(

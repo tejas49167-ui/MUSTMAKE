@@ -31,13 +31,20 @@ function selected(value) {
 }
 
 test("Google linking requires Google's verified-email claim", async () => {
-    assert.equal(getVerifiedEmail(profile({
-        _json: { email: "person@example.test", email_verified: false }
-    })), null);
+    assert.equal(
+        getVerifiedEmail(
+            profile({
+                _json: { email: "person@example.test", email_verified: false }
+            })
+        ),
+        null
+    );
     await assert.rejects(
-        getAccountForVerifiedGoogleProfile(profile({
-            _json: { email: "person@example.test", email_verified: false }
-        })),
+        getAccountForVerifiedGoogleProfile(
+            profile({
+                _json: { email: "person@example.test", email_verified: false }
+            })
+        ),
         /email is not verified/
     );
 });
@@ -47,12 +54,13 @@ test("new verified Google signups remain pending until profile completion", asyn
     installUserStubs(t, {
         collection: { indexes: async () => [], dropIndex: async () => {} },
         init: async () => User,
-        findOne: query => query.username
-            ? Promise.resolve(null)
-            : selected(null),
+        findOne: query =>
+            query.username ? Promise.resolve(null) : selected(null),
         create: async () => {
             accountCreated = true;
-            throw new Error("Google account must not be created before Continue.");
+            throw new Error(
+                "Google account must not be created before Continue."
+            );
         }
     });
 
@@ -71,7 +79,9 @@ test("Google identity does not verify a different email stored on its linked acc
         googleId: "google-account-1",
         email: "old-address@example.test",
         emailVerifiedAt: null,
-        async save() { saved = true; }
+        async save() {
+            saved = true;
+        }
     };
     installUserStubs(t, {
         collection: { indexes: async () => [], dropIndex: async () => {} },
@@ -106,10 +116,7 @@ test("verified Google accounts link atomically, including existing password acco
         },
         findOneAndUpdate: (query, update) => {
             updateQueries.push(query);
-            if (
-                emailUser.googleId ||
-                !query.$or
-            ) {
+            if (emailUser.googleId || !query.$or) {
                 return selected(null);
             }
 
@@ -129,21 +136,25 @@ test("verified Google accounts link atomically, including existing password acco
     assert.equal(second._id, emailUser._id);
     assert.equal(usersByGoogleId.size, 1);
     assert.equal(updateQueries.length, 2);
-    assert.ok(updateQueries.every(query =>
-        query.$or.some(condition => condition.googleId === null)
-    ));
+    assert.ok(
+        updateQueries.every(query =>
+            query.$or.some(condition => condition.googleId === null)
+        )
+    );
 });
 
 test("database index bootstrap replaces the legacy sparse googleId index", async t => {
     const droppedIndexes = [];
     installUserStubs(t, {
         collection: {
-            indexes: async () => [{
-                name: "googleId_1",
-                key: { googleId: 1 },
-                unique: true,
-                sparse: true
-            }],
+            indexes: async () => [
+                {
+                    name: "googleId_1",
+                    key: { googleId: 1 },
+                    unique: true,
+                    sparse: true
+                }
+            ],
             dropIndex: async name => droppedIndexes.push(name)
         },
         init: async () => User

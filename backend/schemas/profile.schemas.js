@@ -89,11 +89,19 @@ function parseProfileFields(body, { requireName = false } = {}) {
     const normalizedHeight =
         height === undefined
             ? null
-            : profileMetric(height, PROFILE_LIMITS.HEIGHT_MIN_CM, PROFILE_LIMITS.HEIGHT_MAX_CM);
+            : profileMetric(
+                  height,
+                  PROFILE_LIMITS.HEIGHT_MIN_CM,
+                  PROFILE_LIMITS.HEIGHT_MAX_CM
+              );
     const normalizedWeight =
         weight === undefined
             ? null
-            : profileMetric(weight, PROFILE_LIMITS.WEIGHT_MIN_KG, PROFILE_LIMITS.WEIGHT_MAX_KG);
+            : profileMetric(
+                  weight,
+                  PROFILE_LIMITS.WEIGHT_MIN_KG,
+                  PROFILE_LIMITS.WEIGHT_MAX_KG
+              );
     if (normalizedHeight && !normalizedHeight.valid) {
         return invalid(
             `Height must be between ${PROFILE_LIMITS.HEIGHT_MIN_CM} and ${PROFILE_LIMITS.HEIGHT_MAX_CM} cm.`
@@ -115,7 +123,9 @@ function parseProfileFields(body, { requireName = false } = {}) {
             value => value !== undefined && value !== null && value !== ""
         );
         if (links.length > MAX_SOCIAL_LINKS) {
-            return invalid(`You can add up to ${MAX_SOCIAL_LINKS} social links.`);
+            return invalid(
+                `You can add up to ${MAX_SOCIAL_LINKS} social links.`
+            );
         }
 
         normalizedSocials = [];
@@ -214,9 +224,10 @@ function validateProfileUploadRequest(body) {
     }
 
     if (body.format !== undefined) {
-        const normalizedFormat = typeof body.format === "string"
-            ? body.format.trim().toLowerCase().replace(/^\./, "")
-            : "";
+        const normalizedFormat =
+            typeof body.format === "string"
+                ? body.format.trim().toLowerCase().replace(/^\./, "")
+                : "";
         if (!ALLOWED_PROFILE_IMAGE_FORMATS.has(normalizedFormat)) {
             return invalid("Only JPG, JPEG, PNG and WebP images are allowed.");
         }
@@ -254,9 +265,10 @@ function validateUploadedImageMetadata(resource) {
         return invalid("Could not verify uploaded profile photo.");
     }
 
-    const format = typeof resource.format === "string"
-        ? resource.format.trim().toLowerCase()
-        : "";
+    const format =
+        typeof resource.format === "string"
+            ? resource.format.trim().toLowerCase()
+            : "";
     if (!ALLOWED_PROFILE_IMAGE_FORMATS.has(format)) {
         return invalid("Only JPG, JPEG, PNG and WebP images are allowed.");
     }

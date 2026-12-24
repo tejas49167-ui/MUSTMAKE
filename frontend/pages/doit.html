@@ -1,36 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="/js/core/change-backend-url.js"></script>
-    <link rel="icon" type="image/png" href="/assets/images/favicon.png">
-    <title>Exercises | MUSTMAKE</title>
-    <link rel="stylesheet" href="/assets/css/style.css">
-    <link rel="stylesheet" href="/assets/css/style-after.css">
-    <link rel="stylesheet" href="/assets/css/toast.css">
-</head>
-<body class="app-page">
-    <div id="navbar"></div>
+    <head>
+        <meta charset="UTF-8" />
+        <script src="/js/shared/session.js"></script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+            rel="stylesheet"
+        />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script src="/js/core/change-backend-url.js"></script>
+        <link rel="icon" type="image/png" href="/assets/images/favicon.png" />
+        <title>Exercises | MUSTMAKE</title>
+        <link rel="stylesheet" href="/assets/css/style.css" />
+        <link rel="stylesheet" href="/assets/css/style-after.css" />
+        <link rel="stylesheet" href="/assets/css/toast.css" />
+    </head>
+    <body class="app-page">
+        <div id="navbar"></div>
 
-    <main class="container exercise-library-page">
-        <section class="exercise-library" aria-labelledby="exerciseLibraryTitle">
-            <h1 id="exerciseLibraryTitle" class="visually-hidden">Exercises</h1>
-            <h2 class="visually-hidden">Available exercises</h2>
-            <div id="exerciseGrid" class="exercise-library-groups" aria-live="polite"></div>
-        </section>
-    </main>
+        <main class="container exercise-library-page">
+            <section
+                class="exercise-library"
+                aria-labelledby="exerciseLibraryTitle"
+            >
+                <h1 id="exerciseLibraryTitle" class="visually-hidden">
+                    Exercises
+                </h1>
+                <h2 class="visually-hidden">Available exercises</h2>
+                <div
+                    id="exerciseGrid"
+                    class="exercise-library-groups"
+                    aria-live="polite"
+                ></div>
+            </section>
+        </main>
 
-    <script src="/js/shared/toast.js"></script>
-    <script src="/js/shared/session.js"></script>
-    <script src="/js/shared/navbar.js"></script>
-    <script src="/js/shared/timezone-config.js"></script>
-    <script src="/js/shared/workout-presentation.js"></script>
-    <script src="/js/shared/session-cache.js"></script>
-    <script src="/js/shared/exercise-catalog.js"></script>
-    <script src="/js/features/exercises/exercise-library.js"></script>
-</body>
+        <script src="/js/shared/toast.js"></script>
+        <script src="/js/shared/navbar.js"></script>
+        <script src="/js/shared/timezone-config.js"></script>
+        <script src="/js/shared/workout-presentation.js"></script>
+        <script src="/js/shared/session-cache.js"></script>
+        <script src="/js/shared/exercise-catalog.js"></script>
+        <script src="/js/features/exercises/exercise-library.js"></script>
+    </body>
 </html>

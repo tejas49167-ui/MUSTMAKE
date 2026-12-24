@@ -66,7 +66,10 @@ function installControllerStubs(t, overrides = {}, options = {}) {
     const originals = Object.entries(models).map(([name, model]) => ({
         model,
         methods: Object.fromEntries(
-            Object.keys(overrides[name] || {}).map(method => [method, model[method]])
+            Object.keys(overrides[name] || {}).map(method => [
+                method,
+                model[method]
+            ])
         )
     }));
     const originalReadyState = mongoose.connection.readyState;
@@ -77,9 +80,12 @@ function installControllerStubs(t, overrides = {}, options = {}) {
         allowOtpSend: otpAbuseService.allowOtpSend,
         allowOtpVerification: otpAbuseService.allowOtpVerification,
         reserveOtpVerification: otpAbuseService.reserveOtpVerification,
-        recordOtpVerificationFailure: otpAbuseService.recordOtpVerificationFailure,
-        clearOtpVerificationSuccess: otpAbuseService.clearOtpVerificationSuccess,
-        resetRequesterVerificationLimits: otpAbuseService.resetRequesterVerificationLimits,
+        recordOtpVerificationFailure:
+            otpAbuseService.recordOtpVerificationFailure,
+        clearOtpVerificationSuccess:
+            otpAbuseService.clearOtpVerificationSuccess,
+        resetRequesterVerificationLimits:
+            otpAbuseService.resetRequesterVerificationLimits,
         ensureVerificationClientId: otpAbuseService.ensureVerificationClientId,
         applyVerificationFriction: otpAbuseService.applyVerificationFriction
     };
@@ -112,7 +118,8 @@ function installControllerStubs(t, overrides = {}, options = {}) {
     }
 
     t.after(() => {
-        for (const { model, methods } of originals) Object.assign(model, methods);
+        for (const { model, methods } of originals)
+            Object.assign(model, methods);
         mongoose.connection.readyState = originalReadyState;
         if (originalMongoUri === undefined) delete process.env.MONGO_URI;
         else process.env.MONGO_URI = originalMongoUri;
@@ -133,7 +140,10 @@ test("signup OTP requests notify users when the email is already registered", as
             findOne: async () => null,
             deleteMany: async () => ({ deletedCount: 0 }),
             create: async record => {
-                const created = { _id: `otp-${issuedRecords.length}`, ...record };
+                const created = {
+                    _id: `otp-${issuedRecords.length}`,
+                    ...record
+                };
                 issuedRecords.push(created);
                 return created;
             },
@@ -158,37 +168,46 @@ test("signup OTP requests notify users when the email is already registered", as
     });
 
     const newAddress = responseStub();
-    await authController.sendOtp({
-        body: {
-            email: "new@example.test",
-            purpose: "signup",
-            username: "new_person",
-            password: "a-secure-test-password"
+    await authController.sendOtp(
+        {
+            body: {
+                email: "new@example.test",
+                purpose: "signup",
+                username: "new_person",
+                password: "a-secure-test-password"
+            },
+            ip: "203.0.113.10"
         },
-        ip: "203.0.113.10"
-    }, newAddress);
+        newAddress
+    );
 
     const registeredAddress = responseStub();
-    await authController.sendOtp({
-        body: {
-            email: "registered@example.test",
-            purpose: "signup",
-            username: "registered_person",
-            password: "a-secure-test-password"
+    await authController.sendOtp(
+        {
+            body: {
+                email: "registered@example.test",
+                purpose: "signup",
+                username: "registered_person",
+                password: "a-secure-test-password"
+            },
+            ip: "203.0.113.10"
         },
-        ip: "203.0.113.10"
-    }, registeredAddress);
+        registeredAddress
+    );
 
     const takenUsername = responseStub();
-    await authController.sendOtp({
-        body: {
-            email: "another@example.test",
-            purpose: "signup",
-            username: "taken_name",
-            password: "a-secure-test-password"
+    await authController.sendOtp(
+        {
+            body: {
+                email: "another@example.test",
+                purpose: "signup",
+                username: "taken_name",
+                password: "a-secure-test-password"
+            },
+            ip: "203.0.113.10"
         },
-        ip: "203.0.113.10"
-    }, takenUsername);
+        takenUsername
+    );
 
     assert.equal(newAddress.statusCode, 202);
     assert.equal(registeredAddress.statusCode, 409);
@@ -200,7 +219,10 @@ test("signup OTP requests notify users when the email is already registered", as
     assert.equal(takenUsername.body.challengeToken, undefined);
     assert.equal(issuedRecords.length, 1);
     assert.equal(sentEmails.length, 1);
-    assert.equal(issuedRecords[0].challengeHash, authService.hashOTP(newAddress.body.challengeToken));
+    assert.equal(
+        issuedRecords[0].challengeHash,
+        authService.hashOTP(newAddress.body.challengeToken)
+    );
 });
 
 test("login OTP requests reject unknown users without issuing a code", async t => {
@@ -228,10 +250,13 @@ test("login OTP requests reject unknown users without issuing a code", async t =
     });
 
     const response = responseStub();
-    await authController.sendOtp({
-        body: { email: "missing@example.test", purpose: "login" },
-        ip: "203.0.113.11"
-    }, response);
+    await authController.sendOtp(
+        {
+            body: { email: "missing@example.test", purpose: "login" },
+            ip: "203.0.113.11"
+        },
+        response
+    );
 
     assert.equal(response.statusCode, 404);
     assert.match(response.body.message, /user does not exist/i);
@@ -251,19 +276,27 @@ test("password login reports when the user does not exist", async t => {
             findOne: () => ({ select: () => null })
         }
     });
-    loginRateLimitService.getRateLimitKeys = () => ({ device: "device", ip: "ip" });
+    loginRateLimitService.getRateLimitKeys = () => ({
+        device: "device",
+        ip: "ip"
+    });
     loginRateLimitService.getRestriction = async () => ({ restricted: false });
-    loginRateLimitService.reserveDeviceAttempt = async () => ({ restrictedUntil: null });
+    loginRateLimitService.reserveDeviceAttempt = async () => ({
+        restrictedUntil: null
+    });
     loginRateLimitService.recordIpFailure = async () => {};
     t.after(() => {
         Object.assign(loginRateLimitService, originalMethods);
     });
 
     const response = responseStub();
-    await authController.login({
-        body: { login: "missing@example.test", password: "password" },
-        ip: "203.0.113.12"
-    }, response);
+    await authController.login(
+        {
+            body: { login: "missing@example.test", password: "password" },
+            ip: "203.0.113.12"
+        },
+        response
+    );
 
     assert.equal(response.statusCode, 401);
     assert.match(response.body.message, /user does not exist/i);
@@ -303,15 +336,18 @@ test("signup details cannot be replaced while an issued OTP is in its resend coo
     };
 
     const response = responseStub();
-    await authController.sendOtp({
-        body: {
-            email: "victim@example.test",
-            purpose: "signup",
-            username: "attacker_user",
-            password: "attacker-controlled-password"
+    await authController.sendOtp(
+        {
+            body: {
+                email: "victim@example.test",
+                purpose: "signup",
+                username: "attacker_user",
+                password: "attacker-controlled-password"
+            },
+            ip: "203.0.113.11"
         },
-        ip: "203.0.113.11"
-    }, response);
+        response
+    );
 
     assert.equal(response.statusCode, 202);
     assert.equal(saved, false);
@@ -350,25 +386,33 @@ test("concurrent OTP send requests cannot both claim the email resend slot", asy
             }
         },
         User: {
-            findOne: async query => query.email ? null : null
+            findOne: async query => (query.email ? null : null)
         }
     });
 
     const makeRequest = () => {
         const response = responseStub();
-        return authController.sendOtp({
-            body: {
-                email: "racing@example.test",
-                purpose: "signup",
-                username: "racing_user",
-                password: "secure-racing-password"
-            },
-            ip: "203.0.113.14"
-        }, response).then(() => response);
+        return authController
+            .sendOtp(
+                {
+                    body: {
+                        email: "racing@example.test",
+                        purpose: "signup",
+                        username: "racing_user",
+                        password: "secure-racing-password"
+                    },
+                    ip: "203.0.113.14"
+                },
+                response
+            )
+            .then(() => response);
     };
 
     const responses = await Promise.all([makeRequest(), makeRequest()]);
-    assert.deepEqual(responses.map(response => response.statusCode).sort(), [202, 429]);
+    assert.deepEqual(
+        responses.map(response => response.statusCode).sort(),
+        [202, 429]
+    );
     assert.equal(created, 1);
     assert.equal(sentEmails.length, 1);
 });
@@ -412,15 +456,18 @@ test("email delivery failures fail closed without logging address or OTP", async
     });
 
     const response = responseStub();
-    await authController.sendOtp({
-        body: {
-            email: "private@example.test",
-            purpose: "signup",
-            username: "private_user",
-            password: "private-password"
+    await authController.sendOtp(
+        {
+            body: {
+                email: "private@example.test",
+                purpose: "signup",
+                username: "private_user",
+                password: "private-password"
+            },
+            ip: "203.0.113.15"
         },
-        ip: "203.0.113.15"
-    }, response);
+        response
+    );
 
     assert.equal(response.statusCode, 500);
     assert.deepEqual(response.body, {
@@ -434,7 +481,10 @@ test("email delivery failures fail closed without logging address or OTP", async
     });
     assert.ok(cooldownReleased?.[0].lastSentAt instanceof Date);
     assert.deepEqual(cooldownReleased?.[1], { $unset: { lastSentAt: 1 } });
-    assert.equal(JSON.stringify(logged).includes("private@example.test"), false);
+    assert.equal(
+        JSON.stringify(logged).includes("private@example.test"),
+        false
+    );
     assert.equal(JSON.stringify(logged).includes(sentEmails[0].otp), false);
 });
 
@@ -449,7 +499,9 @@ test("OTP verification is single-use even when two valid requests race", async t
         email: "person@example.test",
         profilePicture: null,
         age: null,
-        async save() { verificationSaved = true; }
+        async save() {
+            verificationSaved = true;
+        }
     };
     let otpRecord;
     let consumed = false;
@@ -484,20 +536,26 @@ test("OTP verification is single-use even when two valid requests race", async t
 
     const requests = Array.from({ length: 2 }, async () => {
         const response = responseStub();
-        await authController.verifyOtp({
-            body: {
-                email: user.email,
-                otp: code,
-                challengeToken: token,
-                purpose: "login"
+        await authController.verifyOtp(
+            {
+                body: {
+                    email: user.email,
+                    otp: code,
+                    challengeToken: token,
+                    purpose: "login"
+                },
+                ip: "203.0.113.12"
             },
-            ip: "203.0.113.12"
-        }, response);
+            response
+        );
         return response;
     });
     const responses = await Promise.all(requests);
 
-    assert.deepEqual(responses.map(response => response.statusCode).sort(), [200, 401]);
+    assert.deepEqual(
+        responses.map(response => response.statusCode).sort(),
+        [200, 401]
+    );
     assert.equal(user.emailVerifiedAt instanceof Date, true);
     assert.equal(verificationSaved, true);
 });
@@ -542,7 +600,9 @@ test("signup OTP verification defers account creation until profile completion",
             findOne: async () => null,
             create: async () => {
                 createdUser = true;
-                throw new Error("User must not be created during OTP verification.");
+                throw new Error(
+                    "User must not be created during OTP verification."
+                );
             }
         }
     });
@@ -550,15 +610,18 @@ test("signup OTP verification defers account creation until profile completion",
     signupRecord.challengeHash = authService.hashOTP(token);
 
     const response = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: signupRecord.email,
-            otp: code,
-            challengeToken: token,
-            purpose: "signup"
+    await authController.verifyOtp(
+        {
+            body: {
+                email: signupRecord.email,
+                otp: code,
+                challengeToken: token,
+                purpose: "signup"
+            },
+            ip: "203.0.113.16"
         },
-        ip: "203.0.113.16"
-    }, response);
+        response
+    );
 
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.pendingSignup, true);
@@ -610,15 +673,18 @@ test("signup OTP verification cannot create a pending signup for an existing acc
     signupRecord.challengeHash = authService.hashOTP(token);
 
     const response = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: signupRecord.email,
-            otp: code,
-            challengeToken: token,
-            purpose: "signup"
+    await authController.verifyOtp(
+        {
+            body: {
+                email: signupRecord.email,
+                otp: code,
+                challengeToken: token,
+                purpose: "signup"
+            },
+            ip: "203.0.113.17"
         },
-        ip: "203.0.113.17"
-    }, response);
+        response
+    );
 
     assert.equal(response.statusCode, 409);
     assert.match(response.body.message, /already exists/i);
@@ -651,15 +717,18 @@ test("first-details Continue creates the account only after required consent", a
     });
 
     const response = responseStub();
-    await profileController.completeSignup({
-        body: {
-            name: "New Person",
-            legalConsent: true
+    await profileController.completeSignup(
+        {
+            body: {
+                name: "New Person",
+                legalConsent: true
+            },
+            headers: {
+                cookie: "mustmake_pending_signup=verified-token"
+            }
         },
-        headers: {
-            cookie: "mustmake_pending_signup=verified-token"
-        }
-    }, response);
+        response
+    );
 
     assert.equal(response.statusCode, 200);
     assert.equal(savedUser.name, "New Person");
@@ -698,18 +767,24 @@ test("first-details Continue rejects an email that already has an account", asyn
     });
 
     const response = responseStub();
-    await profileController.completeSignup({
-        body: {
-            name: "Existing Person",
-            legalConsent: true
+    await profileController.completeSignup(
+        {
+            body: {
+                name: "Existing Person",
+                legalConsent: true
+            },
+            headers: {
+                cookie: "mustmake_pending_signup=verified-token"
+            }
         },
-        headers: {
-            cookie: "mustmake_pending_signup=verified-token"
-        }
-    }, response);
+        response
+    );
 
     assert.equal(response.statusCode, 409);
-    assert.match(response.body.message, /email already has an account.*log in instead/i);
+    assert.match(
+        response.body.message,
+        /email already has an account.*log in instead/i
+    );
     assert.equal(savedUser, false);
     assert.equal(pendingDeleted, true);
 });
@@ -727,9 +802,8 @@ test("first-details Continue identifies an existing username separately", async 
             findOne: async () => pendingSignup
         },
         User: {
-            findOne: async query => query.email
-                ? null
-                : { _id: "existing-user" }
+            findOne: async query =>
+                query.email ? null : { _id: "existing-user" }
         }
     });
     const originalSave = User.prototype.save;
@@ -742,15 +816,18 @@ test("first-details Continue identifies an existing username separately", async 
     });
 
     const response = responseStub();
-    await profileController.completeSignup({
-        body: {
-            name: "New Person",
-            legalConsent: true
+    await profileController.completeSignup(
+        {
+            body: {
+                name: "New Person",
+                legalConsent: true
+            },
+            headers: {
+                cookie: "mustmake_pending_signup=verified-token"
+            }
         },
-        headers: {
-            cookie: "mustmake_pending_signup=verified-token"
-        }
-    }, response);
+        response
+    );
 
     assert.equal(response.statusCode, 409);
     assert.match(response.body.message, /username is already taken/i);
@@ -766,9 +843,10 @@ test("OTP expires and the fifth wrong code locks and consumes the challenge", as
     installControllerStubs(t, {
         OTP: {
             init: async () => OTP,
-            findOne: async () => deleted ? null : otpRecord,
+            findOne: async () => (deleted ? null : otpRecord),
             findOneAndUpdate: async () => {
-                if (otpRecord.attempts >= authService.OTP_MAX_ATTEMPTS) return null;
+                if (otpRecord.attempts >= authService.OTP_MAX_ATTEMPTS)
+                    return null;
                 otpRecord.attempts += 1;
                 return { ...otpRecord };
             },
@@ -780,16 +858,15 @@ test("OTP expires and the fifth wrong code locks and consumes the challenge", as
         },
         OTPGuard: {
             init: async () => OTPGuard,
-            findOne: async () => guard.failedAttempts
-                ? guard
-                : null,
+            findOne: async () => (guard.failedAttempts ? guard : null),
             findOneAndUpdate: async (query, update, options) => {
                 if (query.attemptWindowStartedAt?.$gt) {
                     if (!guard.attemptWindowStartedAt) return null;
                     guard.failedAttempts += 1;
                 } else if (options?.upsert) {
                     guard.failedAttempts = 1;
-                    guard.attemptWindowStartedAt = update.$set.attemptWindowStartedAt;
+                    guard.attemptWindowStartedAt =
+                        update.$set.attemptWindowStartedAt;
                 } else {
                     return null;
                 }
@@ -809,30 +886,40 @@ test("OTP expires and the fifth wrong code locks and consumes the challenge", as
 
     otpRecord.expiresAt = new Date(Date.now() - 1000);
     const expired = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: "person@example.test",
-            otp: code,
-            challengeToken: token,
-            purpose: "login"
-        },
-        ip: "203.0.113.13"
-    }, expired);
-    assert.equal(expired.statusCode, 401);
-    otpRecord.expiresAt = new Date(Date.now() + 60_000);
-
-    const statuses = [];
-    for (let attempt = 0; attempt < authService.OTP_MAX_ATTEMPTS; attempt += 1) {
-        const response = responseStub();
-        await authController.verifyOtp({
+    await authController.verifyOtp(
+        {
             body: {
                 email: "person@example.test",
-                otp: "000000",
+                otp: code,
                 challengeToken: token,
                 purpose: "login"
             },
             ip: "203.0.113.13"
-        }, response);
+        },
+        expired
+    );
+    assert.equal(expired.statusCode, 401);
+    otpRecord.expiresAt = new Date(Date.now() + 60_000);
+
+    const statuses = [];
+    for (
+        let attempt = 0;
+        attempt < authService.OTP_MAX_ATTEMPTS;
+        attempt += 1
+    ) {
+        const response = responseStub();
+        await authController.verifyOtp(
+            {
+                body: {
+                    email: "person@example.test",
+                    otp: "000000",
+                    challengeToken: token,
+                    purpose: "login"
+                },
+                ip: "203.0.113.13"
+            },
+            response
+        );
         statuses.push(response.statusCode);
     }
 
@@ -848,192 +935,247 @@ function installStatefulOtpEnvironment(t, user) {
 
     const guardKey = (email, purpose) => `${email}:${purpose}`;
 
-    installControllerStubs(t, {
-        User: {
-            findOne: query => {
-                const matched = query.email === user.email ? user : null;
-                return {
-                    then: (resolve, reject) => Promise.resolve(matched).then(resolve, reject),
-                    select: async () => matched
-                };
-            }
-        },
-        OTP: {
-            init: async () => OTP,
-            findOne: async query => (
-                activeOtp &&
-                activeOtp.email === query.email &&
-                activeOtp.purpose === query.purpose
-                    ? activeOtp
-                    : null
-            ),
-            deleteMany: async query => {
-                if (activeOtp && activeOtp.email === query.email && activeOtp.purpose === query.purpose) {
-                    activeOtp = null;
-                    return { deletedCount: 1 };
+    installControllerStubs(
+        t,
+        {
+            User: {
+                findOne: query => {
+                    const matched = query.email === user.email ? user : null;
+                    return {
+                        then: (resolve, reject) =>
+                            Promise.resolve(matched).then(resolve, reject),
+                        select: async () => matched
+                    };
                 }
-                return { deletedCount: 0 };
             },
-            deleteOne: async query => {
-                if (activeOtp && (!query._id || activeOtp._id === query._id)) {
-                    activeOtp = null;
-                    return { deletedCount: 1 };
-                }
-                return { deletedCount: 0 };
-            },
-            create: async record => {
-                activeOtp = {
-                    _id: `otp-${++otpSeq}`,
-                    attempts: 0,
-                    createdAt: new Date(),
-                    ...record
-                };
-                return activeOtp;
-            },
-            findOneAndUpdate: async (query, update) => {
-                if (!activeOtp || activeOtp._id !== query._id) return null;
-                if (query.attempts?.$lt !== undefined && !(activeOtp.attempts < query.attempts.$lt)) {
-                    return null;
-                }
-                if (query.expiresAt?.$gt && !(activeOtp.expiresAt > query.expiresAt.$gt)) {
-                    return null;
-                }
-                activeOtp.attempts += update.$inc.attempts;
-                return { ...activeOtp };
-            },
-            findOneAndDelete: async query => {
-                if (
-                    !activeOtp ||
-                    activeOtp._id !== query._id ||
-                    activeOtp.otpHash !== query.otpHash ||
-                    activeOtp.challengeHash !== query.challengeHash ||
-                    !(activeOtp.expiresAt > query.expiresAt.$gt) ||
-                    !(activeOtp.attempts < query.attempts.$lt)
-                ) {
-                    return null;
-                }
-                const deleted = activeOtp;
-                activeOtp = null;
-                return deleted;
-            }
-        },
-        OTPGuard: {
-            init: async () => OTPGuard,
-            findOne: async query => guards.get(guardKey(query.email, query.purpose)) || null,
-            findOneAndUpdate: async (query, update, options) => {
-                const key = guardKey(query.email, query.purpose);
-                const existing = guards.get(key) || {
-                    email: query.email,
-                    purpose: query.purpose,
-                    failedAttempts: 0
-                };
-                if (query.$and) {
-                    const resendCutoff = query.$and[0].$or[1].lastSentAt.$lte;
-                    const attemptCutoff = query.$and[1].$or[1].attemptWindowStartedAt.$lte;
-                    const maxAttempts = query.$and[1].$or[2].failedAttempts.$lt;
-                    if (existing.lastSentAt && !(existing.lastSentAt <= resendCutoff)) return null;
+            OTP: {
+                init: async () => OTP,
+                findOne: async query =>
+                    activeOtp &&
+                    activeOtp.email === query.email &&
+                    activeOtp.purpose === query.purpose
+                        ? activeOtp
+                        : null,
+                deleteMany: async query => {
                     if (
-                        existing.attemptWindowStartedAt &&
-                        existing.attemptWindowStartedAt > attemptCutoff &&
-                        !(existing.failedAttempts < maxAttempts)
+                        activeOtp &&
+                        activeOtp.email === query.email &&
+                        activeOtp.purpose === query.purpose
+                    ) {
+                        activeOtp = null;
+                        return { deletedCount: 1 };
+                    }
+                    return { deletedCount: 0 };
+                },
+                deleteOne: async query => {
+                    if (
+                        activeOtp &&
+                        (!query._id || activeOtp._id === query._id)
+                    ) {
+                        activeOtp = null;
+                        return { deletedCount: 1 };
+                    }
+                    return { deletedCount: 0 };
+                },
+                create: async record => {
+                    activeOtp = {
+                        _id: `otp-${++otpSeq}`,
+                        attempts: 0,
+                        createdAt: new Date(),
+                        ...record
+                    };
+                    return activeOtp;
+                },
+                findOneAndUpdate: async (query, update) => {
+                    if (!activeOtp || activeOtp._id !== query._id) return null;
+                    if (
+                        query.attempts?.$lt !== undefined &&
+                        !(activeOtp.attempts < query.attempts.$lt)
                     ) {
                         return null;
                     }
-                    const next = { ...existing, lastSentAt: update.$set.lastSentAt };
-                    guards.set(key, next);
-                    return next;
-                }
-                if (query.attemptWindowStartedAt?.$gt) {
-                    if (!existing.attemptWindowStartedAt || !(existing.attemptWindowStartedAt > query.attemptWindowStartedAt.$gt)) {
+                    if (
+                        query.expiresAt?.$gt &&
+                        !(activeOtp.expiresAt > query.expiresAt.$gt)
+                    ) {
                         return null;
                     }
-                    existing.failedAttempts += update.$inc.failedAttempts;
-                    guards.set(key, existing);
-                    return { ...existing };
+                    activeOtp.attempts += update.$inc.attempts;
+                    return { ...activeOtp };
+                },
+                findOneAndDelete: async query => {
+                    if (
+                        !activeOtp ||
+                        activeOtp._id !== query._id ||
+                        activeOtp.otpHash !== query.otpHash ||
+                        activeOtp.challengeHash !== query.challengeHash ||
+                        !(activeOtp.expiresAt > query.expiresAt.$gt) ||
+                        !(activeOtp.attempts < query.attempts.$lt)
+                    ) {
+                        return null;
+                    }
+                    const deleted = activeOtp;
+                    activeOtp = null;
+                    return deleted;
                 }
-                if (options?.upsert) {
-                    const next = {
-                        ...existing,
-                        failedAttempts: update.$set.failedAttempts,
-                        attemptWindowStartedAt: update.$set.attemptWindowStartedAt
-                    };
-                    guards.set(key, next);
-                    return { ...next };
-                }
-                return null;
             },
-            updateOne: async (query, update) => {
-                const existing = guards.get(guardKey(query.email, query.purpose));
-                if (!existing) return { modifiedCount: 0 };
-                if (update.$set?.failedAttempts !== undefined) {
-                    existing.failedAttempts = update.$set.failedAttempts;
+            OTPGuard: {
+                init: async () => OTPGuard,
+                findOne: async query =>
+                    guards.get(guardKey(query.email, query.purpose)) || null,
+                findOneAndUpdate: async (query, update, options) => {
+                    const key = guardKey(query.email, query.purpose);
+                    const existing = guards.get(key) || {
+                        email: query.email,
+                        purpose: query.purpose,
+                        failedAttempts: 0
+                    };
+                    if (query.$and) {
+                        const resendCutoff =
+                            query.$and[0].$or[1].lastSentAt.$lte;
+                        const attemptCutoff =
+                            query.$and[1].$or[1].attemptWindowStartedAt.$lte;
+                        const maxAttempts =
+                            query.$and[1].$or[2].failedAttempts.$lt;
+                        if (
+                            existing.lastSentAt &&
+                            !(existing.lastSentAt <= resendCutoff)
+                        )
+                            return null;
+                        if (
+                            existing.attemptWindowStartedAt &&
+                            existing.attemptWindowStartedAt > attemptCutoff &&
+                            !(existing.failedAttempts < maxAttempts)
+                        ) {
+                            return null;
+                        }
+                        const next = {
+                            ...existing,
+                            lastSentAt: update.$set.lastSentAt
+                        };
+                        guards.set(key, next);
+                        return next;
+                    }
+                    if (query.attemptWindowStartedAt?.$gt) {
+                        if (
+                            !existing.attemptWindowStartedAt ||
+                            !(
+                                existing.attemptWindowStartedAt >
+                                query.attemptWindowStartedAt.$gt
+                            )
+                        ) {
+                            return null;
+                        }
+                        existing.failedAttempts += update.$inc.failedAttempts;
+                        guards.set(key, existing);
+                        return { ...existing };
+                    }
+                    if (options?.upsert) {
+                        const next = {
+                            ...existing,
+                            failedAttempts: update.$set.failedAttempts,
+                            attemptWindowStartedAt:
+                                update.$set.attemptWindowStartedAt
+                        };
+                        guards.set(key, next);
+                        return { ...next };
+                    }
+                    return null;
+                },
+                updateOne: async (query, update) => {
+                    const existing = guards.get(
+                        guardKey(query.email, query.purpose)
+                    );
+                    if (!existing) return { modifiedCount: 0 };
+                    if (update.$set?.failedAttempts !== undefined) {
+                        existing.failedAttempts = update.$set.failedAttempts;
+                    }
+                    if (update.$unset?.attemptWindowStartedAt) {
+                        delete existing.attemptWindowStartedAt;
+                    }
+                    if (update.$unset?.lastSentAt) {
+                        delete existing.lastSentAt;
+                    }
+                    return { modifiedCount: 1 };
                 }
-                if (update.$unset?.attemptWindowStartedAt) {
-                    delete existing.attemptWindowStartedAt;
+            },
+            OTPThrottle: {
+                init: async () => OTPThrottle,
+                findOne: filter => ({
+                    async lean() {
+                        const record = throttles.get(filter.keyHash);
+                        if (!record) return null;
+                        if (
+                            filter.windowStartedAt?.$gt &&
+                            !(
+                                record.windowStartedAt >
+                                filter.windowStartedAt.$gt
+                            )
+                        ) {
+                            return null;
+                        }
+                        return { ...record };
+                    }
+                }),
+                findOneAndUpdate: (filter, pipeline) => ({
+                    async lean() {
+                        const existing = throttles.get(filter.keyHash);
+                        const cutoff =
+                            pipeline[0].$set._resetWindow.$or[1].$lte[1];
+                        const expiresAt = pipeline[1].$set.expiresAt;
+                        const now = pipeline[1].$set.windowStartedAt.$cond[1];
+                        const resetWindow =
+                            !existing || existing.windowStartedAt <= cutoff;
+                        const nextCond = pipeline[1].$set.count.$cond[2];
+                        const maxCount = nextCond.$cond
+                            ? nextCond.$cond[0].$gte[1]
+                            : null;
+                        let count;
+                        if (resetWindow) {
+                            count = 1;
+                        } else if (
+                            maxCount != null &&
+                            existing.count >= maxCount
+                        ) {
+                            count = existing.count;
+                        } else {
+                            count = existing.count + 1;
+                        }
+                        const updated = {
+                            keyHash: filter.keyHash,
+                            count,
+                            windowStartedAt: resetWindow
+                                ? now
+                                : existing.windowStartedAt,
+                            expiresAt
+                        };
+                        throttles.set(filter.keyHash, updated);
+                        return { ...updated };
+                    }
+                }),
+                updateOne: async (filter, update) => {
+                    const record = throttles.get(filter.keyHash);
+                    if (!record) return { modifiedCount: 0 };
+                    if (
+                        filter.count?.$gt !== undefined &&
+                        !(record.count > filter.count.$gt)
+                    ) {
+                        return { modifiedCount: 0 };
+                    }
+                    record.count += update.$inc.count;
+                    return { modifiedCount: 1 };
+                },
+                deleteMany: async filter => {
+                    let deletedCount = 0;
+                    for (const key of filter.keyHash?.$in || []) {
+                        if (throttles.delete(key)) deletedCount += 1;
+                    }
+                    return { deletedCount };
                 }
-                if (update.$unset?.lastSentAt) {
-                    delete existing.lastSentAt;
-                }
-                return { modifiedCount: 1 };
             }
         },
-        OTPThrottle: {
-            init: async () => OTPThrottle,
-            findOne: filter => ({
-                async lean() {
-                    const record = throttles.get(filter.keyHash);
-                    if (!record) return null;
-                    if (filter.windowStartedAt?.$gt && !(record.windowStartedAt > filter.windowStartedAt.$gt)) {
-                        return null;
-                    }
-                    return { ...record };
-                }
-            }),
-            findOneAndUpdate: (filter, pipeline) => ({
-                async lean() {
-                    const existing = throttles.get(filter.keyHash);
-                    const cutoff = pipeline[0].$set._resetWindow.$or[1].$lte[1];
-                    const expiresAt = pipeline[1].$set.expiresAt;
-                    const now = pipeline[1].$set.windowStartedAt.$cond[1];
-                    const resetWindow = !existing || existing.windowStartedAt <= cutoff;
-                    const nextCond = pipeline[1].$set.count.$cond[2];
-                    const maxCount = nextCond.$cond ? nextCond.$cond[0].$gte[1] : null;
-                    let count;
-                    if (resetWindow) {
-                        count = 1;
-                    } else if (maxCount != null && existing.count >= maxCount) {
-                        count = existing.count;
-                    } else {
-                        count = existing.count + 1;
-                    }
-                    const updated = {
-                        keyHash: filter.keyHash,
-                        count,
-                        windowStartedAt: resetWindow ? now : existing.windowStartedAt,
-                        expiresAt
-                    };
-                    throttles.set(filter.keyHash, updated);
-                    return { ...updated };
-                }
-            }),
-            updateOne: async (filter, update) => {
-                const record = throttles.get(filter.keyHash);
-                if (!record) return { modifiedCount: 0 };
-                if (filter.count?.$gt !== undefined && !(record.count > filter.count.$gt)) {
-                    return { modifiedCount: 0 };
-                }
-                record.count += update.$inc.count;
-                return { modifiedCount: 1 };
-            },
-            deleteMany: async filter => {
-                let deletedCount = 0;
-                for (const key of filter.keyHash?.$in || []) {
-                    if (throttles.delete(key)) deletedCount += 1;
-                }
-                return { deletedCount };
-            }
-        }
-    }, { stubAbuseService: false });
+        { stubAbuseService: false }
+    );
 
     return {
         getActiveOtp: () => activeOtp,
@@ -1059,10 +1201,13 @@ test("unauthenticated attacker exhausting OTP verification from another IP canno
 
     // 1. Legitimate user requests an OTP from their IP.
     const sendRes = responseStub();
-    await authController.sendOtp({
-        body: { email: user.email, purpose: "login" },
-        ip: "203.0.113.50"
-    }, sendRes);
+    await authController.sendOtp(
+        {
+            body: { email: user.email, purpose: "login" },
+            ip: "203.0.113.50"
+        },
+        sendRes
+    );
     assert.equal(sendRes.statusCode, 202);
     const victimChallenge = sendRes.body.challengeToken;
     const victimOtp = sentEmails[0].otp;
@@ -1072,24 +1217,35 @@ test("unauthenticated attacker exhausting OTP verification from another IP canno
     const attackerStatuses = [];
     for (let i = 0; i < otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT + 5; i += 1) {
         const res = responseStub();
-        await authController.verifyOtp({
-            body: {
-                email: user.email,
-                otp: i === 0 ? victimOtp : "000000",
-                challengeToken: i % 2 === 0 ? "" : "attacker-wrong-challenge",
-                purpose: "login"
+        await authController.verifyOtp(
+            {
+                body: {
+                    email: user.email,
+                    otp: i === 0 ? victimOtp : "000000",
+                    challengeToken:
+                        i % 2 === 0 ? "" : "attacker-wrong-challenge",
+                    purpose: "login"
+                },
+                ip: "198.51.100.20"
             },
-            ip: "198.51.100.20"
-        }, res);
+            res
+        );
         attackerStatuses.push(res);
     }
 
     assert.equal(
-        attackerStatuses.slice(0, otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT).every(r => r.statusCode === 401),
+        attackerStatuses
+            .slice(0, otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT)
+            .every(r => r.statusCode === 401),
         true
     );
-    const blockedAttackerRes = attackerStatuses.slice(otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT);
-    assert.equal(blockedAttackerRes.every(r => r.statusCode === 429), true);
+    const blockedAttackerRes = attackerStatuses.slice(
+        otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT
+    );
+    assert.equal(
+        blockedAttackerRes.every(r => r.statusCode === 429),
+        true
+    );
     assert.equal(blockedAttackerRes[0].body.canRequestNewCode, true);
     assert.ok(blockedAttackerRes[0].body.retryAfterMs > 0);
     assert.ok(Number(blockedAttackerRes[0].headers["Retry-After"]) >= 1);
@@ -1101,16 +1257,19 @@ test("unauthenticated attacker exhausting OTP verification from another IP canno
 
     // 3. Legitimate user verifies from their IP and cookie without hitting 429.
     const verifyRes = responseStub();
-    await authController.verifyOtp({
-        headers: { cookie: victimCookie },
-        body: {
-            email: user.email,
-            otp: victimOtp,
-            challengeToken: victimChallenge,
-            purpose: "login"
+    await authController.verifyOtp(
+        {
+            headers: { cookie: victimCookie },
+            body: {
+                email: user.email,
+                otp: victimOtp,
+                challengeToken: victimChallenge,
+                purpose: "login"
+            },
+            ip: "203.0.113.50"
         },
-        ip: "203.0.113.50"
-    }, verifyRes);
+        verifyRes
+    );
     assert.equal(verifyRes.statusCode, 200);
     assert.equal(verifyRes.body.success, true);
     assert.equal(verifyRes.cookies[0][0], "mustmake_session");
@@ -1133,41 +1292,54 @@ test("distributed attackers without challengeToken induce progressive friction w
     };
 
     const sendRes = responseStub();
-    await authController.sendOtp({
-        body: { email: user.email, purpose: "login" },
-        ip: "203.0.113.60"
-    }, sendRes);
+    await authController.sendOtp(
+        {
+            body: { email: user.email, purpose: "login" },
+            ip: "203.0.113.60"
+        },
+        sendRes
+    );
     const victimChallenge = sendRes.body.challengeToken;
     const victimOtp = sentEmails[0].otp;
 
     // 25 distinct attacker IPs probe the email without the valid challengeToken.
     for (let i = 0; i < 25; i += 1) {
         const res = responseStub();
-        await authController.verifyOtp({
-            body: {
-                email: user.email,
-                otp: String(100000 + i),
-                challengeToken: `wrong-challenge-${i}`,
-                purpose: "login"
+        await authController.verifyOtp(
+            {
+                body: {
+                    email: user.email,
+                    otp: String(100000 + i),
+                    challengeToken: `wrong-challenge-${i}`,
+                    purpose: "login"
+                },
+                ip: `192.0.2.${i + 1}`
             },
-            ip: `192.0.2.${i + 1}`
-        }, res);
+            res
+        );
         assert.equal(res.statusCode, 401);
     }
 
-    assert.ok(frictionDelays.some(ms => ms >= otpAbuseService.OTP_VERIFY_FRICTION_BASE_MS));
+    assert.ok(
+        frictionDelays.some(
+            ms => ms >= otpAbuseService.OTP_VERIFY_FRICTION_BASE_MS
+        )
+    );
 
     // Legitimate user still succeeds cleanly with valid OTP + challengeToken.
     const victimRes = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: user.email,
-            otp: victimOtp,
-            challengeToken: victimChallenge,
-            purpose: "login"
+    await authController.verifyOtp(
+        {
+            body: {
+                email: user.email,
+                otp: victimOtp,
+                challengeToken: victimChallenge,
+                purpose: "login"
+            },
+            ip: "203.0.113.60"
         },
-        ip: "203.0.113.60"
-    }, victimRes);
+        victimRes
+    );
     assert.equal(victimRes.statusCode, 200);
     assert.equal(victimRes.body.success, true);
 });
@@ -1186,49 +1358,66 @@ test("distributed brute force sharing a challengeToken is still blocked across a
     otpAbuseService.applyVerificationFriction = async () => {};
 
     const sendRes = responseStub();
-    await authController.sendOtp({
-        body: { email: user.email, purpose: "login" },
-        ip: "198.51.100.1"
-    }, sendRes);
+    await authController.sendOtp(
+        {
+            body: { email: user.email, purpose: "login" },
+            ip: "198.51.100.1"
+        },
+        sendRes
+    );
     const issuedChallenge = sendRes.body.challengeToken;
     const realOtp = sentEmails[0].otp;
 
     const statuses = [];
-    for (let i = 0; i < otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT + 3; i += 1) {
+    for (
+        let i = 0;
+        i < otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT + 3;
+        i += 1
+    ) {
         const res = responseStub();
-        await authController.verifyOtp({
-            body: {
-                email: user.email,
-                otp: "000000",
-                challengeToken: issuedChallenge,
-                purpose: "login"
+        await authController.verifyOtp(
+            {
+                body: {
+                    email: user.email,
+                    otp: "000000",
+                    challengeToken: issuedChallenge,
+                    purpose: "login"
+                },
+                ip: `198.51.100.${i + 10}`
             },
-            ip: `198.51.100.${i + 10}`
-        }, res);
+            res
+        );
         statuses.push(res.statusCode);
     }
 
     assert.equal(state.getActiveOtp(), null);
     assert.deepEqual(
-        statuses.slice(0, otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT).every(s => s === 401),
+        statuses
+            .slice(0, otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT)
+            .every(s => s === 401),
         true
     );
     assert.deepEqual(
-        statuses.slice(otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT).every(s => s === 429),
+        statuses
+            .slice(otpAbuseService.OTP_VERIFY_CHALLENGE_LIMIT)
+            .every(s => s === 429),
         true
     );
 
     // Even guessing the real OTP later with the burned challengeToken is rejected.
     const replayRes = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: user.email,
-            otp: realOtp,
-            challengeToken: issuedChallenge,
-            purpose: "login"
+    await authController.verifyOtp(
+        {
+            body: {
+                email: user.email,
+                otp: realOtp,
+                challengeToken: issuedChallenge,
+                purpose: "login"
+            },
+            ip: "198.51.100.99"
         },
-        ip: "198.51.100.99"
-    }, replayRes);
+        replayRes
+    );
     assert.equal(replayRes.statusCode, 429);
 });
 
@@ -1247,10 +1436,13 @@ test("exhausted requester on a shared IP recovers by requesting a fresh OTP and 
 
     const sharedIp = "203.0.113.99";
     const firstSend = responseStub();
-    await authController.sendOtp({
-        body: { email: user.email, purpose: "login" },
-        ip: sharedIp
-    }, firstSend);
+    await authController.sendOtp(
+        {
+            body: { email: user.email, purpose: "login" },
+            ip: sharedIp
+        },
+        firstSend
+    );
     assert.equal(firstSend.statusCode, 202);
     const firstChallenge = firstSend.body.challengeToken;
     const firstOtp = sentEmails[0].otp;
@@ -1258,73 +1450,94 @@ test("exhausted requester on a shared IP recovers by requesting a fresh OTP and 
     // 9 wrong attempts (missing challengeToken) from sharedIp, followed by valid 10th attempt.
     for (let i = 0; i < otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT - 1; i += 1) {
         const res = responseStub();
-        await authController.verifyOtp({
-            body: { email: user.email, otp: "000000", purpose: "login" },
-            ip: sharedIp
-        }, res);
+        await authController.verifyOtp(
+            {
+                body: { email: user.email, otp: "000000", purpose: "login" },
+                ip: sharedIp
+            },
+            res
+        );
         assert.equal(res.statusCode, 401);
     }
     const boundarySuccess = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: user.email,
-            otp: firstOtp,
-            challengeToken: firstChallenge,
-            purpose: "login"
+    await authController.verifyOtp(
+        {
+            body: {
+                email: user.email,
+                otp: firstOtp,
+                challengeToken: firstChallenge,
+                purpose: "login"
+            },
+            ip: sharedIp
         },
-        ip: sharedIp
-    }, boundarySuccess);
+        boundarySuccess
+    );
     assert.equal(boundarySuccess.statusCode, 200);
 
     // Now exhaust the sharedIp bucket completely (10 wrong attempts -> 11th returns 429).
     const secondSend = responseStub();
     state.getGuard("login").lastSentAt = new Date(Date.now() - 120_000);
-    await authController.sendOtp({
-        body: { email: user.email, purpose: "login" },
-        ip: sharedIp
-    }, secondSend);
+    await authController.sendOtp(
+        {
+            body: { email: user.email, purpose: "login" },
+            ip: sharedIp
+        },
+        secondSend
+    );
     assert.equal(secondSend.statusCode, 202);
 
     for (let i = 0; i < otpAbuseService.OTP_VERIFY_IP_EMAIL_LIMIT; i += 1) {
         const res = responseStub();
-        await authController.verifyOtp({
-            body: { email: user.email, otp: "000000", purpose: "login" },
-            ip: sharedIp
-        }, res);
+        await authController.verifyOtp(
+            {
+                body: { email: user.email, otp: "000000", purpose: "login" },
+                ip: sharedIp
+            },
+            res
+        );
         assert.equal(res.statusCode, 401);
     }
     const blockedRes = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: user.email,
-            otp: sentEmails[1].otp,
-            challengeToken: secondSend.body.challengeToken,
-            purpose: "login"
+    await authController.verifyOtp(
+        {
+            body: {
+                email: user.email,
+                otp: sentEmails[1].otp,
+                challengeToken: secondSend.body.challengeToken,
+                purpose: "login"
+            },
+            ip: sharedIp
         },
-        ip: sharedIp
-    }, blockedRes);
+        blockedRes
+    );
     assert.equal(blockedRes.statusCode, 429);
     assert.equal(blockedRes.body.canRequestNewCode, true);
 
     // User requests a fresh OTP after cooldown -> recovers requester bucket and verifies new OTP.
     state.getGuard("login").lastSentAt = new Date(Date.now() - 120_000);
     const recoverySend = responseStub();
-    await authController.sendOtp({
-        body: { email: user.email, purpose: "login" },
-        ip: sharedIp
-    }, recoverySend);
+    await authController.sendOtp(
+        {
+            body: { email: user.email, purpose: "login" },
+            ip: sharedIp
+        },
+        recoverySend
+    );
     assert.equal(recoverySend.statusCode, 202);
 
     const recoveryVerify = responseStub();
-    await authController.verifyOtp({
-        body: {
-            email: user.email,
-            otp: sentEmails[2].otp,
-            challengeToken: recoverySend.body.challengeToken,
-            purpose: "login"
+    await authController.verifyOtp(
+        {
+            body: {
+                email: user.email,
+                otp: sentEmails[2].otp,
+                challengeToken: recoverySend.body.challengeToken,
+                purpose: "login"
+            },
+            ip: sharedIp
         },
-        ip: sharedIp
-    }, recoveryVerify);
+        recoveryVerify
+    );
     assert.equal(recoveryVerify.statusCode, 200);
     assert.equal(recoveryVerify.body.success, true);
 });
