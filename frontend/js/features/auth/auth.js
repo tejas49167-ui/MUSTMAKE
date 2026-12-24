@@ -237,8 +237,8 @@ function setOtpStatus(message, isError = false) {
             : "info";
 
     if (
-        otpRequestToast?.element.isConnected &&
-        !otpRequestToast.element.classList.contains("is-leaving")
+        otpRequestToast?.element?.isConnected &&
+        !otpRequestToast.element.classList?.contains?.("is-leaving")
     ) {
         otpRequestToast.update(message, { type });
     } else {
@@ -440,15 +440,10 @@ if (otpLoginVerifyForm) {
                     ? "Cannot reach the backend. Please try again shortly."
                     : error.message || "Could not verify your code.";
 
-            if (
-                /expired|not found|already used|too many incorrect attempts/i.test(
-                    message
-                )
-            ) {
-                resetOtpLogin(`${message} Request a new code.`, email, true);
-            } else {
-                setOtpStatus(message, true);
-            }
+            setOtpStatus(message, true);
+            const loginOtpInput = document.getElementById("loginOtp");
+            loginOtpInput?.select?.();
+            loginOtpInput?.focus?.();
         } finally {
             otpVerificationInFlight = false;
             submitButton.disabled = false;

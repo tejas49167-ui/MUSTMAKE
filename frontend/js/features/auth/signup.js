@@ -231,7 +231,8 @@ if (signupForm && signupOtpForm) {
                     : error.message || "Could not verify your code.";
 
             if (
-                /expired|restart signup|start signup again|signup details|too many incorrect attempts/i.test(
+                error.status === 409 ||
+                /restart signup|start signup again|signup details/i.test(
                     message
                 )
             ) {
@@ -241,6 +242,9 @@ if (signupForm && signupOtpForm) {
                 );
             } else {
                 setSignupMessage(message, true);
+                const signupOtpInput = document.getElementById("signupOtp");
+                signupOtpInput?.select?.();
+                signupOtpInput?.focus?.();
             }
         } finally {
             submitButton.disabled = false;

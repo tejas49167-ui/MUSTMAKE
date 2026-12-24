@@ -479,7 +479,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             const otp = (deleteOtpInput?.value || "").trim();
             if (!/^\d{6}$/.test(otp) || !otpChallengeToken) {
                 showVerifyError(
-                    "Not a quite correct 6-digit code. Please check your email and try again."
+                    "Please request and enter the 6-digit verification code sent to your email."
                 );
                 deleteOtpInput?.focus?.();
                 return null;
