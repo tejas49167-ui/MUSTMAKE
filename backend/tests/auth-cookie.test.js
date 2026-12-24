@@ -371,3 +371,80 @@ test("safe requests do not require a frontend origin", () => {
 
     assert.equal(nextCalled, true);
 });
+
+test("production origin allowlist excludes localhost origins even if configured, while development allows them", () => {
+    const { getFrontendOrigins } = require("../utils/auth-cookie");
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousFrontendUrl = process.env.FRONTEND_URL;
+    const previousFrontendOrigins = process.env.FRONTEND_ORIGINS;
+
+    try {
+        process.env.NODE_ENV = "production";
+        process.env.FRONTEND_URL = "http://localhost:5500";
+        process.env.FRONTEND_ORIGINS =
+            "http://127.0.0.1:5500,http://localhost:4000,https://custom.mustmake.site";
+
+        const prodOrigins = getFrontendOrigins();
+        assert.equal(prodOrigins.has("https://mustmake.site"), true);
+        assert.equal(prodOrigins.has("https://www.mustmake.site"), true);
+        assert.equal(prodOrigins.has("https://mustmake.vercel.app"), true);
+        assert.equal(prodOrigins.has("https://custom.mustmake.site"), true);
+        assert.equal(prodOrigins.has("http://localhost:5500"), false);
+        assert.equal(prodOrigins.has("http://127.0.0.1:5500"), false);
+        assert.equal(prodOrigins.has("http://localhost:4000"), false);
+        assert.equal(prodOrigins.has("http://127.0.0.1:4000"), false);
+
+        for (const localOrigin of [
+            "http://localhost:5500",
+            "http://127.0.0.1:5500",
+            "http://localhost:4000",
+            "http://127.0.0.1:4000"
+        ]) {
+            const res = responseStub();
+            let nextCalled = false;
+            csrfOrigin(
+                {
+                    method: "POST",
+                    get: header => (header === "Origin" ? localOrigin : null)
+                },
+                res,
+                () => {
+                    nextCalled = true;
+                }
+            );
+            assert.equal(nextCalled, false);
+            assert.equal(res.statusCode, 403);
+        }
+
+        // In development mode, localhost origins are allowed
+        process.env.NODE_ENV = "development";
+        delete process.env.FRONTEND_URL;
+        delete process.env.FRONTEND_ORIGINS;
+
+        const devOrigins = getFrontendOrigins();
+        assert.equal(devOrigins.has("http://localhost:5500"), true);
+        assert.equal(devOrigins.has("http://127.0.0.1:5500"), true);
+
+        let devNextCalled = false;
+        csrfOrigin(
+            {
+                method: "POST",
+                get: header =>
+                    header === "Origin" ? "http://localhost:5500" : null
+            },
+            responseStub(),
+            () => {
+                devNextCalled = true;
+            }
+        );
+        assert.equal(devNextCalled, true);
+    } finally {
+        if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previousNodeEnv;
+        if (previousFrontendUrl === undefined) delete process.env.FRONTEND_URL;
+        else process.env.FRONTEND_URL = previousFrontendUrl;
+        if (previousFrontendOrigins === undefined)
+            delete process.env.FRONTEND_ORIGINS;
+        else process.env.FRONTEND_ORIGINS = previousFrontendOrigins;
+    }
+});

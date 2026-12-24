@@ -10,6 +10,7 @@ mongoose.connection.on("disconnected", () => {
 
 function getModels() {
     return [
+        require("../models/AccountDeletionToken"),
         require("../models/Competition"),
         require("../models/EmailNotificationLog"),
         require("../models/GoogleOAuthState"),
@@ -18,8 +19,17 @@ function getModels() {
         require("../models/OTPGuard"),
         require("../models/OTPThrottle"),
         require("../models/PendingSignup"),
+        require("../models/ProfilePhotoAsset"),
+        require("../models/ProfilePhotoCleanup"),
         require("../models/Workout")
     ];
+}
+
+function getConnectOptions(nodeEnv = process.env.NODE_ENV) {
+    return {
+        serverSelectionTimeoutMS: 10000,
+        autoIndex: nodeEnv !== "production"
+    };
 }
 
 async function ensureUserIndexes() {
@@ -68,7 +78,10 @@ async function connectDB() {
     }
 
     if (mongoose.connection.readyState === 1) {
-        if (mongoose.connection.db) {
+        if (
+            mongoose.connection.db &&
+            process.env.SKIP_DB_INDEX_INIT !== "true"
+        ) {
             await ensureIndexes();
         }
         return;
@@ -76,9 +89,7 @@ async function connectDB() {
 
     if (!mongoConnection) {
         mongoConnection = mongoose
-            .connect(process.env.MONGO_URI, {
-                serverSelectionTimeoutMS: 10000
-            })
+            .connect(process.env.MONGO_URI, getConnectOptions())
             .catch(error => {
                 mongoConnection = null;
                 throw error;
@@ -86,10 +97,14 @@ async function connectDB() {
     }
 
     await mongoConnection;
-    await ensureIndexes();
+    if (process.env.SKIP_DB_INDEX_INIT !== "true") {
+        await ensureIndexes();
+    }
 }
 
 connectDB.ensureIndexes = ensureIndexes;
 connectDB.ensureUserIndexes = ensureUserIndexes;
+connectDB.getConnectOptions = getConnectOptions;
+connectDB.getModels = getModels;
 
 module.exports = connectDB;

@@ -42,8 +42,17 @@ test("production responses include secure headers and protected routes reject an
 
     const previousNodeEnv = process.env.NODE_ENV;
     const previousTrustProxy = process.env.TRUST_PROXY;
+    const previousMongoUri = process.env.MONGO_URI;
+    const previousJwtSecret = process.env.JWT_SECRET;
+    const previousGoogleClientId = process.env.GOOGLE_CLIENT_ID;
+    const previousGoogleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
     process.env.NODE_ENV = "production";
     process.env.TRUST_PROXY = "false";
+    process.env.MONGO_URI ||=
+        "mongodb://127.0.0.1:27017/mustmake-security-test";
+    process.env.JWT_SECRET ||= "test-only-security-headers-jwt-secret-32c";
+    process.env.GOOGLE_CLIENT_ID ||= "test-google-client-id";
+    process.env.GOOGLE_CLIENT_SECRET ||= "test-google-client-secret";
 
     const appPath = require.resolve("../app");
     delete require.cache[appPath];
@@ -57,6 +66,16 @@ test("production responses include secure headers and protected routes reject an
         else process.env.NODE_ENV = previousNodeEnv;
         if (previousTrustProxy === undefined) delete process.env.TRUST_PROXY;
         else process.env.TRUST_PROXY = previousTrustProxy;
+        if (previousMongoUri === undefined) delete process.env.MONGO_URI;
+        else process.env.MONGO_URI = previousMongoUri;
+        if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = previousJwtSecret;
+        if (previousGoogleClientId === undefined)
+            delete process.env.GOOGLE_CLIENT_ID;
+        else process.env.GOOGLE_CLIENT_ID = previousGoogleClientId;
+        if (previousGoogleClientSecret === undefined)
+            delete process.env.GOOGLE_CLIENT_SECRET;
+        else process.env.GOOGLE_CLIENT_SECRET = previousGoogleClientSecret;
     });
 
     await new Promise(resolve => server.once("listening", resolve));
@@ -151,9 +170,74 @@ test("production responses include secure headers and protected routes reject an
         headers: { Origin: "https://mustmake.site" }
     });
     assert.equal(anonymousDelete.status, 401);
+
+    // Production CORS: reject localhost origins and echo only trusted production origins
+    const localCorsPreflight = await fetch(`${baseUrl}/api/profile`, {
+        method: "OPTIONS",
+        headers: {
+            Origin: "http://localhost:5500",
+            "Access-Control-Request-Method": "GET"
+        }
+    });
+    assert.equal(
+        localCorsPreflight.headers.get("access-control-allow-origin"),
+        null
+    );
+
+    const localUnsafeOrigin = await fetch(`${baseUrl}/api/workouts`, {
+        method: "POST",
+        headers: {
+            Origin: "http://localhost:5500",
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ exercise: "Squats", reps: 10, sets: 2 })
+    });
+    assert.equal(localUnsafeOrigin.status, 403);
+    assert.equal(
+        localUnsafeOrigin.headers.get("access-control-allow-origin"),
+        null
+    );
+
+    const trustedCorsPreflight = await fetch(`${baseUrl}/api/profile`, {
+        method: "OPTIONS",
+        headers: {
+            Origin: "https://mustmake.site",
+            "Access-Control-Request-Method": "PUT"
+        }
+    });
+    assert.equal(
+        trustedCorsPreflight.headers.get("access-control-allow-origin"),
+        "https://mustmake.site"
+    );
+    assert.equal(
+        trustedCorsPreflight.headers.get("access-control-allow-credentials"),
+        "true"
+    );
 });
 
-test("backend serverless entry point and vercel routing are properly configured", () => {
+test("backend serverless entry point and vercel routing are properly configured", t => {
+    const previousMongoUri = process.env.MONGO_URI;
+    const previousJwtSecret = process.env.JWT_SECRET;
+    const previousGoogleClientId = process.env.GOOGLE_CLIENT_ID;
+    const previousGoogleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    process.env.MONGO_URI ||=
+        "mongodb://127.0.0.1:27017/mustmake-security-test";
+    process.env.JWT_SECRET ||= "test-only-security-headers-jwt-secret-32c";
+    process.env.GOOGLE_CLIENT_ID ||= "test-google-client-id";
+    process.env.GOOGLE_CLIENT_SECRET ||= "test-google-client-secret";
+    t.after(() => {
+        if (previousMongoUri === undefined) delete process.env.MONGO_URI;
+        else process.env.MONGO_URI = previousMongoUri;
+        if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = previousJwtSecret;
+        if (previousGoogleClientId === undefined)
+            delete process.env.GOOGLE_CLIENT_ID;
+        else process.env.GOOGLE_CLIENT_ID = previousGoogleClientId;
+        if (previousGoogleClientSecret === undefined)
+            delete process.env.GOOGLE_CLIENT_SECRET;
+        else process.env.GOOGLE_CLIENT_SECRET = previousGoogleClientSecret;
+    });
+
     const apiIndex = require("../api/index");
     const app = require("../app");
     assert.equal(apiIndex, app);
@@ -207,10 +291,30 @@ test("privacy route serves mobile-privacy.html with legal styles and frontend ro
         )
     );
 
+    const previousMongoUri = process.env.MONGO_URI;
+    const previousJwtSecret = process.env.JWT_SECRET;
+    const previousGoogleClientId = process.env.GOOGLE_CLIENT_ID;
+    const previousGoogleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    process.env.MONGO_URI ||=
+        "mongodb://127.0.0.1:27017/mustmake-security-test";
+    process.env.JWT_SECRET ||= "test-only-security-headers-jwt-secret-32c";
+    process.env.GOOGLE_CLIENT_ID ||= "test-google-client-id";
+    process.env.GOOGLE_CLIENT_SECRET ||= "test-google-client-secret";
+
     const app = require("../app");
     const server = app.listen(0);
     t.after(async () => {
         await new Promise(resolve => server.close(resolve));
+        if (previousMongoUri === undefined) delete process.env.MONGO_URI;
+        else process.env.MONGO_URI = previousMongoUri;
+        if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = previousJwtSecret;
+        if (previousGoogleClientId === undefined)
+            delete process.env.GOOGLE_CLIENT_ID;
+        else process.env.GOOGLE_CLIENT_ID = previousGoogleClientId;
+        if (previousGoogleClientSecret === undefined)
+            delete process.env.GOOGLE_CLIENT_SECRET;
+        else process.env.GOOGLE_CLIENT_SECRET = previousGoogleClientSecret;
     });
 
     await new Promise(resolve => server.once("listening", resolve));

@@ -132,7 +132,9 @@ async function sendOTPEmail(email, otp, purpose) {
     const action =
         purpose === "signup"
             ? "create your MUSTMAKE account"
-            : "sign in to your MUSTMAKE account";
+            : purpose === "delete_account"
+              ? "confirm deletion of your MUSTMAKE account"
+              : "sign in to your MUSTMAKE account";
 
     const cleanOtp = sanitizeOtpCode(otp);
     const safeOtp = escapeHtml(cleanOtp);

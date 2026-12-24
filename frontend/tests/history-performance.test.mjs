@@ -23,6 +23,10 @@ const profileDataSource = await readFile(
     new URL("../js/shared/profile-data.js", import.meta.url),
     "utf8"
 );
+const profileSharingSource = await readFile(
+    new URL("../js/shared/profile-sharing.js", import.meta.url),
+    "utf8"
+);
 
 class FakeElement {
     constructor(tagName = "div") {
@@ -312,6 +316,7 @@ test("public history appends thousands of dated records without rescanning the D
     const context = vm.createContext({
         URL,
         URLSearchParams,
+        encodeURIComponent,
         console,
         localStorage: {
             getItem: key =>
@@ -342,6 +347,7 @@ test("public history appends thousands of dated records without rescanning the D
     vm.runInContext(sessionSource, context);
     vm.runInContext(timeZoneConfigSource, context);
     vm.runInContext(presentationSource, context);
+    vm.runInContext(profileSharingSource, context);
     vm.runInContext(profileDataSource, context);
     vm.runInContext(source, context);
     for (let page = 0; page < 40; page += 1) {
@@ -409,6 +415,7 @@ test("public profile reuses add and remove competitor actions", async () => {
     const context = vm.createContext({
         URL,
         URLSearchParams,
+        encodeURIComponent,
         console,
         localStorage: {
             getItem: key =>
@@ -454,6 +461,7 @@ test("public profile reuses add and remove competitor actions", async () => {
         }
     });
 
+    vm.runInContext(profileSharingSource, context);
     vm.runInContext(profileDataSource, context);
     vm.runInContext(source, context);
     context.displayProfile({

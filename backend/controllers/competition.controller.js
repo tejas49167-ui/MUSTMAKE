@@ -4,10 +4,14 @@ const Workout = require("../models/Workout");
 const connectDB = require("../config/database");
 const { getDateString } = require("../utils/date");
 const {
+    MAX_WORKOUTS_PER_COMPETITOR,
     parseAddCompetitor,
-    parseRemoveCompetitorId
+    parseRemoveCompetitorId,
+    parseCompetitionPagination
 } = require("../schemas/competition.schemas");
 const { logFailure } = require("../utils/safe-log");
+
+const MAX_COMPETITORS_PER_USER = Competition.MAX_COMPETITORS_PER_USER || 50;
 
 const addCompetitor = async (req, res) => {
     if (!req.userId) {
@@ -43,6 +47,15 @@ const addCompetitor = async (req, res) => {
         if (existing) {
             return res.status(409).json({
                 message: "User is already in your competition."
+            });
+        }
+
+        const competitorCount = await Competition.countDocuments({
+            owner: req.userId
+        });
+        if (competitorCount >= MAX_COMPETITORS_PER_USER) {
+            return res.status(400).json({
+                message: `You can add up to ${MAX_COMPETITORS_PER_USER} competitors.`
             });
         }
 
@@ -106,45 +119,84 @@ const getCompetitors = async (req, res) => {
         return res.status(401).json({ message: "Authentication required." });
     }
 
+    const pagination = parseCompetitionPagination(req.query);
+    if (!pagination.valid) {
+        return res
+            .status(pagination.status)
+            .json({ message: pagination.message });
+    }
+    const { page, limit, skip } = pagination;
+
     try {
         await connectDB();
-        const competitions = await Competition.find({ owner: req.userId })
+        const total = await Competition.countDocuments({ owner: req.userId });
+
+        let competitionQuery = Competition.find({ owner: req.userId })
             .populate("competitor", "name username profilePicture isPrivate")
-            .sort({ createdAt: -1 });
-        const ids = competitions
-            .filter(item => item.competitor && !item.competitor.isPrivate)
+            .sort({ createdAt: -1, _id: -1 });
+        if (typeof competitionQuery.skip === "function") {
+            competitionQuery = competitionQuery.skip(skip);
+        }
+        if (typeof competitionQuery.limit === "function") {
+            competitionQuery = competitionQuery.limit(limit);
+        }
+        const competitions = await competitionQuery;
+
+        const visibleCompetitions = competitions.filter(
+            item => item.competitor && !item.competitor.isPrivate
+        );
+        const ids = visibleCompetitions
             .map(item => item.competitor._id)
             .filter(Boolean);
-        if (ids.length === 0) return res.json([]);
 
-        const today = getDateString();
-        const records = await Workout.find({ user: { $in: ids }, date: today })
-            .select(
-                "user exercise variant reps sets weight amount duration unit date createdAt"
-            )
-            .sort({ createdAt: 1 })
-            .lean();
+        const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+        const hasMore = skip + competitions.length < total;
 
-        const workoutsByUser = new Map();
-        for (const record of records) {
-            const id = record.user.toString();
-            const workouts = workoutsByUser.get(id) || [];
-            workouts.push(record);
-            workoutsByUser.set(id, workouts);
+        if (ids.length === 0) {
+            return res.json({
+                competitors: [],
+                pagination: { page, limit, total, totalPages, hasMore }
+            });
         }
 
-        const result = competitions
-            .filter(item => item.competitor && !item.competitor.isPrivate)
-            .map(item => ({
-                id: item.competitor._id,
-                name: item.competitor.name,
-                username: item.competitor.username,
-                profilePicture: item.competitor.profilePicture,
-                todayWorkouts:
-                    workoutsByUser.get(item.competitor._id.toString()) || []
-            }));
+        const today = getDateString();
+        const workoutResults = await Promise.all(
+            ids.map(id => {
+                let workoutQuery = Workout.find({ user: id, date: today })
+                    .select(
+                        "user exercise variant reps sets weight amount duration unit date createdAt"
+                    )
+                    .sort({ createdAt: -1, _id: -1 });
+                if (typeof workoutQuery.limit === "function") {
+                    workoutQuery = workoutQuery.limit(
+                        MAX_WORKOUTS_PER_COMPETITOR
+                    );
+                }
+                return workoutQuery.lean();
+            })
+        );
 
-        return res.json(result);
+        const workoutsByUser = new Map();
+        ids.forEach((id, index) => {
+            const records = Array.isArray(workoutResults[index])
+                ? workoutResults[index].slice(0, MAX_WORKOUTS_PER_COMPETITOR)
+                : [];
+            workoutsByUser.set(id.toString(), records);
+        });
+
+        const competitors = visibleCompetitions.map(item => ({
+            id: item.competitor._id,
+            name: item.competitor.name,
+            username: item.competitor.username,
+            profilePicture: item.competitor.profilePicture,
+            todayWorkouts:
+                workoutsByUser.get(item.competitor._id.toString()) || []
+        }));
+
+        return res.json({
+            competitors,
+            pagination: { page, limit, total, totalPages, hasMore }
+        });
     } catch (error) {
         logFailure("Load competition failed.", error);
         return res.status(500).json({ message: "Could not load competition." });

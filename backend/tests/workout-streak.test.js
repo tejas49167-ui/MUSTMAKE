@@ -797,6 +797,7 @@ test("workout and competition endpoints preserve and project push-up variants", 
     const originalUserFindById = User.findById;
     const originalUserUpdateOne = User.updateOne;
     const originalCompetitionFind = Competition.find;
+    const originalCompetitionCountDocuments = Competition.countDocuments;
 
     let createdDoc = null;
     let storedWorkout = null;
@@ -828,11 +829,18 @@ test("workout and competition endpoints preserve and project push-up variants", 
         })
     });
     User.updateOne = async () => {};
+    Competition.countDocuments = async () => 1;
     Competition.find = () => ({
         populate() {
             return this;
         },
-        sort: async () => [
+        sort() {
+            return this;
+        },
+        skip() {
+            return this;
+        },
+        limit: async () => [
             {
                 competitor: {
                     _id: "user-1",
@@ -853,6 +861,7 @@ test("workout and competition endpoints preserve and project push-up variants", 
         User.findById = originalUserFindById;
         User.updateOne = originalUserUpdateOne;
         Competition.find = originalCompetitionFind;
+        Competition.countDocuments = originalCompetitionCountDocuments;
     });
 
     const createResponseStub = () => ({
@@ -902,11 +911,192 @@ test("workout and competition endpoints preserve and project push-up variants", 
     assert.equal(updateRes.body.workout.variant, "Incline");
 
     const compRes = createResponseStub();
-    await competitionController.getCompetitors({ userId: "viewer-1" }, compRes);
+    await competitionController.getCompetitors(
+        { userId: "viewer-1", query: {} },
+        compRes
+    );
     assert.equal(compRes.statusCode, 200);
     assert.equal(
         selectedCompetitionFields,
         "user exercise variant reps sets weight amount duration unit date createdAt"
     );
-    assert.equal(compRes.body[0].todayWorkouts[0].variant, "Incline");
+    assert.equal(
+        compRes.body.competitors[0].todayWorkouts[0].variant,
+        "Incline"
+    );
+});
+
+test("future-dated workouts are rejected by addWorkout and ignored by streak calculations, while backdated workouts recalculate accurately", async t => {
+    const workoutController = require("../controllers/workout.controller");
+    const Workout = require("../models/Workout");
+    const { calculateStreak } = require("../utils/date");
+
+    const today = getDateString();
+    const yesterday = previousDateString(today);
+    const twoDaysAgo = previousDateString(yesterday);
+    const tomorrow = (() => {
+        const d = new Date(`${today}T00:00:00.000Z`);
+        d.setUTCDate(d.getUTCDate() + 1);
+        return d.toISOString().slice(0, 10);
+    })();
+
+    // 1. calculateStreak ignores future dates
+    assert.equal(
+        calculateStreak([twoDaysAgo, yesterday, today, tomorrow], today),
+        3
+    );
+
+    // 2. addWorkout rejects future-dated workout without saving
+    const originalCreate = Workout.create;
+    const originalFindOne = Workout.findOne;
+    const originalExists = Workout.exists;
+    const originalUserFindById = User.findById;
+    const originalUserUpdateOne = User.updateOne;
+
+    let userState = { _id: "user-1", streak: 0, lastWorkoutDate: null };
+    const workouts = [];
+
+    Workout.create = async doc => {
+        const created = { _id: new mongoose.Types.ObjectId(), ...doc };
+        workouts.push(created);
+        return created;
+    };
+    Workout.findOne = filter => {
+        const maxDate = filter.date?.$lte || null;
+        const query = {
+            select() {
+                return query;
+            },
+            sort() {
+                return query;
+            },
+            lean: async () => {
+                const matching = workouts
+                    .filter(
+                        w =>
+                            w.user === filter.user &&
+                            (!maxDate || w.date <= maxDate)
+                    )
+                    .sort((a, b) => b.date.localeCompare(a.date));
+                return matching[0] ? { date: matching[0].date } : null;
+            }
+        };
+        return query;
+    };
+    Workout.exists = async filter =>
+        workouts.some(w => w.user === filter.user && w.date === filter.date);
+    User.findById = () => ({
+        select: () => ({
+            lean: async () => ({ ...userState })
+        })
+    });
+    User.updateOne = async (_filter, update) => {
+        userState = { ...userState, ...update.$set };
+    };
+
+    t.after(() => {
+        Workout.create = originalCreate;
+        Workout.findOne = originalFindOne;
+        Workout.exists = originalExists;
+        User.findById = originalUserFindById;
+        User.updateOne = originalUserUpdateOne;
+    });
+
+    const createRes = () => ({
+        statusCode: 200,
+        body: null,
+        status(code) {
+            this.statusCode = code;
+            return this;
+        },
+        json(body) {
+            this.body = body;
+            return this;
+        }
+    });
+
+    const futureRes = createRes();
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: { exercise: "Push-ups", reps: 10, sets: 2, date: tomorrow }
+        },
+        futureRes
+    );
+    assert.equal(futureRes.statusCode, 400);
+    assert.equal(
+        futureRes.body.message,
+        "Workout date cannot be in the future."
+    );
+    assert.equal(workouts.length, 0);
+
+    // 3. Backdated workouts are accepted and build streak accurately
+    const resToday = createRes();
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: { exercise: "Squats", reps: 15, sets: 2, date: today }
+        },
+        resToday
+    );
+    assert.equal(resToday.statusCode, 201);
+    assert.equal(userState.streak, 1);
+
+    const resBackdated1 = createRes();
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: { exercise: "Squats", reps: 15, sets: 2, date: yesterday }
+        },
+        resBackdated1
+    );
+    assert.equal(resBackdated1.statusCode, 201);
+    assert.equal(userState.streak, 2);
+    assert.equal(userState.lastWorkoutDate, today);
+
+    const resBackdated2 = createRes();
+    await workoutController.addWorkout(
+        {
+            userId: "user-1",
+            body: { exercise: "Squats", reps: 15, sets: 2, date: twoDaysAgo }
+        },
+        resBackdated2
+    );
+    assert.equal(resBackdated2.statusCode, 201);
+    assert.equal(userState.streak, 3);
+    assert.equal(userState.lastWorkoutDate, today);
+
+    // 4. Legacy/corrupted future-dated DB workout records & lastWorkoutDate are ignored
+    workouts.push({
+        _id: new mongoose.Types.ObjectId(),
+        user: "user-1",
+        exercise: "Plank",
+        duration: 60,
+        date: tomorrow
+    });
+    userState.lastWorkoutDate = tomorrow;
+    userState.streak = 99;
+
+    const healedStreak = await getWorkoutStreak("user-1", today, {
+        userModel: User,
+        workoutModel: Workout
+    });
+    assert.equal(healedStreak, 3);
+    assert.equal(userState.streak, 3);
+    assert.equal(userState.lastWorkoutDate, today);
+
+    const recalculated = await recalculateUserStreak("user-1", today, {
+        userModel: User,
+        workoutModel: Workout
+    });
+    assert.deepEqual(recalculated, { streak: 3, lastWorkoutDate: today });
+
+    // Direct Workout distinct fallback ignores future records
+    const distinctStreak = await getWorkoutStreak("user-1", today, {
+        distinct: async (_field, filter) => {
+            assert.equal(filter.date.$lte, `${today}\uffff`);
+            return [twoDaysAgo, yesterday, today, tomorrow];
+        }
+    });
+    assert.equal(distinctStreak, 3);
 });

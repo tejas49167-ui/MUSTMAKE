@@ -58,7 +58,13 @@ function createStepElements() {
         stayMustmakeButton: createFakeElement(),
         leaveMustmakeButton: createFakeElement({
             textContent: "Leave MUSTMAKE"
-        })
+        }),
+        deletePasswordGroup: createFakeElement({ hidden: true }),
+        deletePasswordInput: createFakeElement(),
+        deleteOtpGroup: createFakeElement({ hidden: true }),
+        deleteOtpStatus: createFakeElement(),
+        deleteOtpInput: createFakeElement(),
+        deleteSendOtpButton: createFakeElement({ textContent: "Send code" })
     };
 }
 
@@ -210,7 +216,31 @@ test("delete-account flow completes feedback -> apology -> farewell before delet
             update: () => {}
         }),
         fetch: async (url, init = {}) => {
-            fetchCalls.push({ url, method: init.method || "GET" });
+            fetchCalls.push({
+                url,
+                method: init.method || "GET",
+                headers: init.headers
+            });
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        authMethod: "password",
+                        email: "tejas@example.test"
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        deletionToken: "t".repeat(43)
+                    })
+                };
+            }
             return {
                 ok: true,
                 status: 200,
@@ -247,19 +277,33 @@ test("delete-account flow completes feedback -> apology -> farewell before delet
     assert.equal(elements.deleteFarewellStep.hidden, true);
     assert.equal(fetchCalls.length, 0);
 
-    // Continue from apology moves to final farewell step with username.
+    // Continue from apology moves to final farewell step with username and loads challenge.
     await elements.deleteSorryContinue.emit("click");
+    await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(elements.deleteSorryStep.hidden, true);
     assert.equal(elements.deleteFarewellStep.hidden, false);
     assert.equal(elements.deleteFarewellMessage.textContent, "Bye tejas,");
     assert.equal(elements.stayMustmakeButton.focused, true);
-    assert.equal(fetchCalls.length, 0);
+    assert.equal(elements.deletePasswordGroup.hidden, false);
 
-    // Only clicking Leave MUSTMAKE performs DELETE /api/account.
+    // Enter password and click Leave MUSTMAKE -> confirms password then deletes account.
+    elements.deletePasswordInput.value = "my-secret-password";
     await elements.leaveMustmakeButton.emit("click");
-    assert.deepEqual(fetchCalls, [
-        { url: "https://api.example.test/api/account", method: "DELETE" }
-    ]);
+    assert.deepEqual(
+        fetchCalls.map(({ url, method }) => ({ url, method })),
+        [
+            {
+                url: "https://api.example.test/api/account/delete-challenge",
+                method: "GET"
+            },
+            {
+                url: "https://api.example.test/api/account/delete-confirmation",
+                method: "POST"
+            },
+            { url: "https://api.example.test/api/account", method: "DELETE" }
+        ]
+    );
+    assert.equal(fetchCalls[2].headers["X-Deletion-Token"], "t".repeat(43));
     assert.equal(cleared.length, 1);
     assert.deepEqual(removedKeys, ["user"]);
     assert.equal(dismissed, 1);
@@ -287,17 +331,40 @@ test("delete-account step surfaces errors cleanly and restores Leave MUSTMAKE bu
             dismiss: () => {},
             update: (message, opts) => toastUpdates.push({ message, ...opts })
         }),
-        fetch: async () => ({
-            ok: false,
-            status: 500,
-            json: async () => ({ message: "Database temporarily unavailable." })
-        })
+        fetch: async url => {
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ authMethod: "password" })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        deletionToken: "t".repeat(43)
+                    })
+                };
+            }
+            return {
+                ok: false,
+                status: 500,
+                json: async () => ({
+                    message: "Database temporarily unavailable."
+                })
+            };
+        }
     };
 
     const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
     elements.deleteFeedbackInput.value = "Need a break";
     controller.handleFeedbackSubmit();
     controller.goToFarewellStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    elements.deletePasswordInput.value = "my-secret-password";
 
     await controller.performDeleteAccount();
     assert.equal(elements.deleteAccountError.hidden, false);
@@ -336,22 +403,128 @@ test("delete-account clears session and redirects on 401 from DELETE /api/accoun
             },
             update: () => {}
         }),
-        fetch: async () => ({
-            ok: false,
-            status: 401,
-            json: async () => ({ message: "Unauthorized" })
-        })
+        fetch: async url => {
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ authMethod: "password" })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        deletionToken: "t".repeat(43)
+                    })
+                };
+            }
+            return {
+                ok: false,
+                status: 401,
+                json: async () => ({ message: "Unauthorized" })
+            };
+        }
     };
 
     const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
     elements.deleteFeedbackInput.value = "Testing expired session";
     controller.handleFeedbackSubmit();
     controller.goToFarewellStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    elements.deletePasswordInput.value = "my-secret-password";
 
     await controller.performDeleteAccount();
     assert.equal(cleared.length, 1);
     assert.deepEqual(removedKeys, ["user"]);
     assert.equal(dismissed, 1);
+    assert.deepEqual(replacements, ["/"]);
+});
+
+test("delete-account supports OTP confirmation flow for Google accounts", async () => {
+    const elements = createStepElements();
+    const fetchCalls = [];
+    const replacements = [];
+
+    const win = {
+        backend_url: "https://api.example.test",
+        location: { replace: url => replacements.push(url) },
+        MUSTMAKE: {
+            hasSignedInUser: () => true,
+            readCachedUser: () => ({ username: "googleuser" })
+        },
+        clearPrivateCaches: () => {},
+        localStorage: { removeItem: () => {} },
+        queueToast: () => {},
+        showToast: () => ({ dismiss: () => {}, update: () => {} }),
+        fetch: async (url, init = {}) => {
+            fetchCalls.push({
+                url,
+                method: init.method || "GET",
+                body: init.body
+            });
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        authMethod: "otp",
+                        email: "google@example.test"
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-otp")) {
+                return {
+                    ok: true,
+                    status: 202,
+                    json: async () => ({
+                        success: true,
+                        challengeToken: "c".repeat(43)
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        deletionToken: "d".repeat(43)
+                    })
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ success: true })
+            };
+        }
+    };
+
+    const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
+    elements.deleteFeedbackInput.value = "Leaving";
+    controller.handleFeedbackSubmit();
+    controller.goToFarewellStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    assert.equal(elements.deleteOtpGroup.hidden, false);
+    assert.equal(elements.deletePasswordGroup.hidden, true);
+
+    await elements.deleteSendOtpButton.emit("click");
+    elements.deleteOtpInput.value = "123456";
+    await controller.performDeleteAccount();
+
+    assert.deepEqual(
+        fetchCalls.map(c => c.url),
+        [
+            "https://api.example.test/api/account/delete-challenge",
+            "https://api.example.test/api/account/delete-otp",
+            "https://api.example.test/api/account/delete-confirmation",
+            "https://api.example.test/api/account"
+        ]
+    );
     assert.deepEqual(replacements, ["/"]);
 });
 
@@ -399,14 +572,36 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
             if (!stepListeners.has(type)) stepListeners.set(type, []);
             stepListeners.get(type).push(fn);
         },
-        fetch: async () => ({
-            ok: true,
-            status: 200,
-            json: async () => ({ success: true })
-        })
+        fetch: async url => {
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ authMethod: "password" })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        deletionToken: "t".repeat(43)
+                    })
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ success: true })
+            };
+        }
     };
 
     const controller = initDeleteAccountFlow(doc, stepWin);
+    controller.goToFarewellStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    elements.deletePasswordInput.value = "my-secret-password";
     await controller.performDeleteAccount();
     assert.equal(
         stepSessionStorage.getItem("mustmake_account_deleted"),

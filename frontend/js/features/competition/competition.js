@@ -269,14 +269,53 @@ async function removeCompetitor(competitorId, button) {
     }
 }
 
-async function loadCompetition({ renderCache = true } = {}) {
-    const cachedCompetition = renderCache ? readCompetitionCache() : null;
+const COMPETITORS_PAGE_SIZE = 20;
+let competitionItems = [];
+let competitionPage = 1;
+let competitionHasMore = false;
+let competitionLoadingMore = false;
+
+function normalizeCompetitionResponse(data) {
+    if (Array.isArray(data)) {
+        return {
+            competitors: data,
+            pagination: {
+                page: 1,
+                limit: data.length || COMPETITORS_PAGE_SIZE,
+                total: data.length,
+                hasMore: false
+            }
+        };
+    }
+    const competitors = Array.isArray(data?.competitors)
+        ? data.competitors
+        : [];
+    const pagination = data?.pagination || {
+        page: 1,
+        limit: COMPETITORS_PAGE_SIZE,
+        total: competitors.length,
+        hasMore: false
+    };
+    return { competitors, pagination };
+}
+
+async function loadCompetition({ renderCache = true, page = 1 } = {}) {
+    const isAppend = page > 1;
+    const cachedCompetition =
+        !isAppend && renderCache ? readCompetitionCache() : null;
     if (cachedCompetition) renderCompetition(cachedCompetition);
 
     try {
-        const response = await fetch(`${window.backend_url}/api/competition`, {
-            headers: authHeaders()
+        const query = new URLSearchParams({
+            page: String(page),
+            limit: String(COMPETITORS_PAGE_SIZE)
         });
+        const response = await fetch(
+            `${window.backend_url}/api/competition?${query}`,
+            {
+                headers: authHeaders()
+            }
+        );
 
         if (response.status === 401) {
             await window.MUSTMAKE.logout();
@@ -287,31 +326,69 @@ async function loadCompetition({ renderCache = true } = {}) {
             throw new Error("Could not load competition.");
         }
 
-        const competitions = await response.json();
-        addedCompetitorIds.clear();
-        competitions.forEach(competitor => {
+        const payload = await response.json();
+        const { competitors, pagination } =
+            normalizeCompetitionResponse(payload);
+
+        if (isAppend) {
+            const seen = new Set(competitionItems.map(getCompetitorId));
+            for (const item of competitors) {
+                const id = getCompetitorId(item);
+                if (id && !seen.has(id)) {
+                    seen.add(id);
+                    competitionItems.push(item);
+                }
+            }
+        } else {
+            competitionItems = competitors;
+            addedCompetitorIds.clear();
+        }
+
+        competitionPage = pagination.page || page;
+        competitionHasMore = Boolean(pagination.hasMore);
+
+        competitionItems.forEach(competitor => {
             const competitorId = getCompetitorId(competitor);
             if (competitorId) addedCompetitorIds.add(competitorId);
         });
-        writeCompetitionCache(competitions);
-        renderCompetition(competitions);
+        writeCompetitionCache(competitionItems);
+        renderCompetition(competitionItems, { hasMore: competitionHasMore });
     } catch (error) {
         console.error("Load competition error:", error);
-        if (!cachedCompetition) {
+        if (!isAppend && !cachedCompetition) {
             competitionList.replaceChildren();
             window.showToast(error.message || "Could not load competition.", {
                 type: "error"
             });
-        } else {
+        } else if (!isAppend) {
             window.showToast(
                 "Could not refresh the competition list. Showing saved data.",
                 { type: "warning" }
             );
+        } else {
+            window.showToast("Could not load more competitors.", {
+                type: "error"
+            });
         }
     }
 }
 
-function renderCompetition(competitions) {
+async function loadMoreCompetitors(button) {
+    if (competitionLoadingMore || !competitionHasMore) return;
+    competitionLoadingMore = true;
+    button.disabled = true;
+    button.textContent = "Loading…";
+    try {
+        await loadCompetition({
+            renderCache: false,
+            page: competitionPage + 1
+        });
+    } finally {
+        competitionLoadingMore = false;
+    }
+}
+
+function renderCompetition(competitions, { hasMore = false } = {}) {
     if (competitions.length === 0) {
         competitionList.innerHTML = `<p class="no-workout">It's you vs you </p>`;
         return;
@@ -361,6 +438,17 @@ function renderCompetition(competitions) {
         );
 
         competitionList.appendChild(card);
+    }
+
+    if (hasMore) {
+        const loadMoreButton = document.createElement("button");
+        loadMoreButton.type = "button";
+        loadMoreButton.className = "main-button competition-load-more";
+        loadMoreButton.textContent = "Load more competitors";
+        loadMoreButton.addEventListener("click", () => {
+            void loadMoreCompetitors(loadMoreButton);
+        });
+        competitionList.appendChild(loadMoreButton);
     }
 }
 

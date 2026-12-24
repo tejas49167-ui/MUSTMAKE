@@ -18,13 +18,14 @@ const { logFailure } = require("../utils/safe-log");
 
 const addWorkout = async (req, res) => {
     try {
-        const parsed = parseAddWorkout(req.body);
+        const today = getDateString();
+        const parsed = parseAddWorkout(req.body, { today });
         if (!parsed.valid) {
             return res.status(parsed.status).json({ message: parsed.message });
         }
 
         await connectDB();
-        const workoutDate = parsed.date || getDateString();
+        const workoutDate = parsed.date || today;
 
         const workout = await Workout.create({
             user: req.userId,
@@ -159,7 +160,7 @@ const updateWorkout = async (req, res) => {
         if (!target) return;
 
         const { existingWorkout, today } = target;
-        const parsed = parseUpdateWorkout(req.body, existingWorkout);
+        const parsed = parseUpdateWorkout(req.body, existingWorkout, { today });
         if (!parsed.valid) {
             return res.status(parsed.status).json({ message: parsed.message });
         }

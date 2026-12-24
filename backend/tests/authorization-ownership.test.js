@@ -208,6 +208,7 @@ test("competition creation and removal are scoped to the authenticated owner", a
         },
         Competition: {
             findOne: async () => null,
+            countDocuments: async () => 0,
             create: async record => {
                 createdRecord = record;
                 return record;
@@ -248,13 +249,22 @@ test("competition creation and removal are scoped to the authenticated owner", a
     });
 });
 
-test("Competition model defines secondary index on competitor", () => {
+test("Competition model defines secondary indexes on owner/createdAt and competitor", () => {
     const indexes = Competition.schema.indexes();
     const competitorIndex = indexes.find(
         ([fields]) =>
             fields.competitor === 1 && Object.keys(fields).length === 1
     );
+    const ownerPaginatedIndex = indexes.find(
+        ([fields]) =>
+            fields.owner === 1 && fields.createdAt === -1 && fields._id === -1
+    );
     assert.ok(competitorIndex, "Index on competitor: 1 should exist");
+    assert.ok(
+        ownerPaginatedIndex,
+        "Index on { owner: 1, createdAt: -1, _id: -1 } should exist"
+    );
+    assert.equal(Competition.MAX_COMPETITORS_PER_USER, 50);
 });
 
 test("private profiles enforce 401 for anonymous requests and 403 for non-owners while allowing owners", async t => {
@@ -415,4 +425,147 @@ test("competition creation rejects unauthenticated requests with 401 and private
     assert.equal(forbiddenRes.statusCode, 403);
     assert.equal(forbiddenRes.body.message, "This account is private.");
     assert.equal(createCalled, false);
+});
+
+test("competition endpoints enforce max competitors per user, pagination, and per-competitor workout caps", async t => {
+    const ownerId = new mongoose.Types.ObjectId().toString();
+    const extraCompetitorId = new mongoose.Types.ObjectId().toString();
+    let createCalled = false;
+
+    const competitorDocs = Array.from({ length: 25 }, (_, i) => ({
+        competitor: {
+            _id: new mongoose.Types.ObjectId(),
+            name: `Competitor ${i}`,
+            username: `comp_${i}`,
+            profilePicture: null,
+            isPrivate: false
+        }
+    }));
+
+    const workoutLimits = [];
+    installStubs(t, {
+        User: {
+            findById: async id =>
+                id === extraCompetitorId ? { _id: extraCompetitorId } : null
+        },
+        Competition: {
+            findOne: async () => null,
+            countDocuments: async () => 50,
+            create: async () => {
+                createCalled = true;
+                return {};
+            },
+            find: () => {
+                let skipCount = 0;
+                let limitCount = 20;
+                const query = {
+                    populate() {
+                        return query;
+                    },
+                    sort() {
+                        return query;
+                    },
+                    skip(value) {
+                        skipCount = value;
+                        return query;
+                    },
+                    limit(value) {
+                        limitCount = value;
+                        return Promise.resolve(
+                            competitorDocs.slice(
+                                skipCount,
+                                skipCount + limitCount
+                            )
+                        );
+                    }
+                };
+                return query;
+            }
+        },
+        Workout: {
+            find: filter => {
+                const records = Array.from({ length: 30 }, (_, idx) => ({
+                    user: filter.user,
+                    exercise: "Push-ups",
+                    reps: 10 + idx,
+                    sets: 1,
+                    date: filter.date
+                }));
+                let limitVal = records.length;
+                const query = {
+                    select() {
+                        return query;
+                    },
+                    sort() {
+                        return query;
+                    },
+                    limit(val) {
+                        limitVal = val;
+                        workoutLimits.push(val);
+                        return query;
+                    },
+                    lean: async () => records.slice(0, limitVal)
+                };
+                return query;
+            }
+        }
+    });
+
+    // 1. Adding beyond MAX_COMPETITORS_PER_USER (50) is rejected with 400
+    const limitRes = responseStub();
+    await competitionController.addCompetitor(
+        {
+            userId: ownerId,
+            body: { competitorId: extraCompetitorId }
+        },
+        limitRes
+    );
+    assert.equal(limitRes.statusCode, 400);
+    assert.equal(limitRes.body.message, "You can add up to 50 competitors.");
+    assert.equal(createCalled, false);
+
+    // 2. Listing returns bounded paginated slice & caps per-competitor workouts
+    Competition.countDocuments = async () => competitorDocs.length;
+    const page1Res = responseStub();
+    await competitionController.getCompetitors(
+        { userId: ownerId, query: { page: "1", limit: "100" } },
+        page1Res
+    );
+    assert.equal(page1Res.statusCode, 200);
+    assert.equal(page1Res.body.competitors.length, 25);
+    assert.deepEqual(page1Res.body.pagination, {
+        page: 1,
+        limit: 50,
+        total: 25,
+        totalPages: 1,
+        hasMore: false
+    });
+    assert.ok(workoutLimits.every(val => val === 20));
+    assert.ok(
+        page1Res.body.competitors.every(c => c.todayWorkouts.length === 20)
+    );
+
+    const page2Res = responseStub();
+    await competitionController.getCompetitors(
+        { userId: ownerId, query: { page: "2", limit: "10" } },
+        page2Res
+    );
+    assert.equal(page2Res.statusCode, 200);
+    assert.equal(page2Res.body.competitors.length, 10);
+    assert.equal(page2Res.body.competitors[0].name, "Competitor 10");
+    assert.deepEqual(page2Res.body.pagination, {
+        page: 2,
+        limit: 10,
+        total: 25,
+        totalPages: 3,
+        hasMore: true
+    });
+
+    // 3. Invalid pagination params rejected with 400
+    const badPageRes = responseStub();
+    await competitionController.getCompetitors(
+        { userId: ownerId, query: { page: "0" } },
+        badPageRes
+    );
+    assert.equal(badPageRes.statusCode, 400);
 });

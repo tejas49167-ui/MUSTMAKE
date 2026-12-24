@@ -2,7 +2,7 @@ const SESSION_COOKIE_NAME = "mustmake_session";
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const PENDING_SIGNUP_COOKIE_NAME = "mustmake_pending_signup";
 const PENDING_SIGNUP_MAX_AGE_MS = 30 * 60 * 1000;
-const { frontend_origins } = require("../config/urls");
+const { getFrontendOrigins } = require("../config/urls");
 
 function getCookieOptions(maxAge) {
     return {
@@ -38,15 +38,6 @@ function setPendingSignupCookie(res, token) {
 function clearPendingSignupCookie(res) {
     const { maxAge, ...options } = getCookieOptions(PENDING_SIGNUP_MAX_AGE_MS);
     res.clearCookie(PENDING_SIGNUP_COOKIE_NAME, options);
-}
-
-function getFrontendOrigins() {
-    const configuredOrigins = (process.env.FRONTEND_ORIGINS || "")
-        .split(",")
-        .map(origin => origin.trim())
-        .filter(Boolean);
-
-    return new Set([...frontend_origins, ...configuredOrigins]);
 }
 
 module.exports = {

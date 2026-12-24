@@ -3,10 +3,14 @@
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "test": "node --test tests/*.test.js",
     "lint": "eslint .",
     "format:check": "prettier --check .",
+    "db:indexes": "node scripts/ensure-indexes.js",
     "backfill:user-search": "node scripts/backfill-user-search-grams.js",
     "backfill:streaks": "node scripts/backfill-user-streaks.js",
     "backfill:profile-photo-ownership": "node scripts/backfill-profile-photo-ownership.js",

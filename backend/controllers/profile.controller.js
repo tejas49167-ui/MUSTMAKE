@@ -1,3 +1,5 @@
+const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
 const User = require("../models/User");
 const Workout = require("../models/Workout");
@@ -8,9 +10,15 @@ const PendingSignup = require("../models/PendingSignup");
 const EmailNotificationLog = require("../models/EmailNotificationLog");
 const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
 const ProfilePhotoCleanup = require("../models/ProfilePhotoCleanup");
+const AccountDeletionToken = require("../models/AccountDeletionToken");
 const connectDB = require("../config/database");
 const cloudinary = require("../config/cloudinary");
+const emailService = require("../services/email.service");
 const { hashOTP, createAuthSession } = require("../services/auth.service");
+const {
+    issueProtectedOtp,
+    verifyProtectedOtp
+} = require("../services/otp.service");
 const {
     ensureOwnedProfilePhotoAsset,
     processPendingProfilePhotoCleanups
@@ -24,6 +32,9 @@ const {
 const { getCookieValue } = require("../utils/cookie");
 const {
     MAX_PROFILE_IMAGE_SIZE,
+    parseAccountDeletionOtp,
+    parseAccountDeletionPassword,
+    extractDeletionToken,
     parsePrivacyUpdate,
     parseProfileFields,
     parseProfilePicture,
@@ -33,6 +44,10 @@ const {
 } = require("../schemas/profile.schemas");
 const { getDateString } = require("../utils/date");
 const { logFailure } = require("../utils/safe-log");
+
+const DELETE_ACCOUNT_OTP_PURPOSE = "delete_account";
+const DELETION_TOKEN_TTL_MS = 5 * 60 * 1000;
+const FRESH_AUTH_MAX_AGE_MS = 15 * 60 * 1000;
 
 function extractCloudinaryPublicId(url) {
     if (typeof url !== "string") return null;
@@ -62,6 +77,10 @@ const getUploadSignature = async (req, res) => {
                 .json({ message: "Authentication required." });
         }
 
+        // Client-reported fileSize is never trusted; it is checked only as an
+        // early validation hint. Cloudinary enforces the 2 MB limit via the
+        // upload preset (Cloudinary Dashboard -> Upload Settings -> Upload Presets),
+        // and verifyUploadedProfileImage verifies actual asset bytes server-side.
         const uploadValidation = validateProfileUploadRequest(req.body);
         if (!uploadValidation.valid) {
             return sendProfileValidationError(res, uploadValidation);
@@ -216,14 +235,15 @@ async function applyProfileData(user, body, requireName) {
                 message: "Invalid profile photo."
             };
         }
-        if (picture.value !== user.profilePicture) {
-            const verification = await verifyUploadedProfileImage(
-                publicId,
-                user._id
-            );
-            if (!verification.valid) {
-                return verification;
-            }
+        // Always verify actual asset size and format on Cloudinary (even if the
+        // submitted URL matches the previously stored URL, since overwrite:true
+        // reuses the same public_id).
+        const verification = await verifyUploadedProfileImage(
+            publicId,
+            user._id
+        );
+        if (!verification.valid) {
+            return verification;
         }
         const isOwned = await ensureOwnedProfilePhotoAsset(user._id, publicId);
         if (!isOwned) {
@@ -404,10 +424,177 @@ const updatePrivacy = async (req, res) => {
     }
 };
 
+const getDeleteChallenge = async (req, res) => {
+    res.set?.("Cache-Control", "no-store");
+    try {
+        await connectDB();
+        const user = await User.findById(req.userId)
+            .select("email passwordHash googleId")
+            .lean();
+        if (!user) {
+            return res.status(404).json({ message: "Account not found." });
+        }
+
+        const authMethod = user.passwordHash ? "password" : "otp";
+        const isFreshSession =
+            typeof req.authIssuedAt === "number" &&
+            Date.now() - req.authIssuedAt <= FRESH_AUTH_MAX_AGE_MS;
+
+        return res.json({
+            authMethod,
+            email: user.email,
+            isFreshSession,
+            freshAuthRequired: true
+        });
+    } catch (error) {
+        logFailure("Load account deletion challenge failed.", error);
+        return res.status(500).json({
+            message: "Could not prepare account deletion verification."
+        });
+    }
+};
+
+const sendDeleteAccountOtp = async (req, res) => {
+    res.set?.("Cache-Control", "no-store");
+    try {
+        await connectDB();
+        const user = await User.findById(req.userId)
+            .select("email passwordHash googleId")
+            .lean();
+        if (!user) {
+            return res.status(404).json({ message: "Account not found." });
+        }
+
+        if (user.passwordHash) {
+            return res.status(400).json({
+                message: "Password confirmation is required for this account."
+            });
+        }
+
+        if (!user.email) {
+            return res.status(400).json({
+                message: "No verified email is associated with this account."
+            });
+        }
+
+        const result = await issueProtectedOtp({
+            email: user.email,
+            purpose: DELETE_ACCOUNT_OTP_PURPOSE,
+            req,
+            res,
+            sendEmail: emailService.sendOTPEmail
+        });
+        return res.status(result.status).json(result.body);
+    } catch (error) {
+        logFailure("Send account deletion OTP failed.", error);
+        return res.status(500).json({
+            message: "Could not send deletion verification code."
+        });
+    }
+};
+
+const confirmAccountDeletion = async (req, res) => {
+    res.set?.("Cache-Control", "no-store");
+    try {
+        await connectDB();
+        const user = await User.findById(req.userId).select(
+            "email passwordHash googleId +ageReferenceYear +sessionVersion"
+        );
+        if (!user) {
+            return res.status(404).json({ message: "Account not found." });
+        }
+
+        const authMethod = user.passwordHash ? "password" : "otp";
+        if (authMethod === "password") {
+            const parsed = parseAccountDeletionPassword(req.body);
+            if (!parsed.valid) {
+                return res
+                    .status(parsed.status)
+                    .json({ message: parsed.message });
+            }
+            const passwordMatch = await bcrypt.compare(
+                parsed.password,
+                user.passwordHash
+            );
+            if (!passwordMatch) {
+                return res.status(403).json({ message: "Incorrect password." });
+            }
+        } else {
+            const parsed = parseAccountDeletionOtp(req.body);
+            if (!parsed.valid) {
+                return res
+                    .status(parsed.status)
+                    .json({ message: parsed.message });
+            }
+            const verification = await verifyProtectedOtp({
+                email: user.email,
+                purpose: DELETE_ACCOUNT_OTP_PURPOSE,
+                otp: parsed.otp,
+                challengeToken: parsed.challengeToken,
+                req,
+                res,
+                failureStatus: 403
+            });
+            if (!verification.verified) {
+                return res.status(verification.status).json(verification.body);
+            }
+        }
+
+        const deletionToken = crypto.randomBytes(32).toString("base64url");
+        const expiresAt = new Date(Date.now() + DELETION_TOKEN_TTL_MS);
+
+        await AccountDeletionToken.deleteMany({ userId: req.userId });
+        await AccountDeletionToken.create({
+            userId: req.userId,
+            tokenHash: hashOTP(deletionToken),
+            authMethod,
+            expiresAt
+        });
+
+        if (process.env.JWT_SECRET && typeof res.cookie === "function") {
+            const refreshedSession = createAuthSession(user);
+            setSessionCookie(res, refreshedSession.token);
+        }
+
+        return res.json({
+            success: true,
+            deletionToken,
+            authMethod,
+            expiresInMs: DELETION_TOKEN_TTL_MS
+        });
+    } catch (error) {
+        logFailure("Confirm account deletion failed.", error);
+        return res.status(500).json({
+            message: "Could not verify account deletion request."
+        });
+    }
+};
+
 const deleteAccount = async (req, res) => {
+    res.set?.("Cache-Control", "no-store");
+    const deletionToken = extractDeletionToken(req);
+    if (!deletionToken) {
+        return res.status(403).json({
+            message:
+                "Fresh account confirmation is required before deleting your account."
+        });
+    }
+
     let session;
     try {
         await connectDB();
+
+        const consumedToken = await AccountDeletionToken.findOneAndDelete({
+            userId: req.userId,
+            tokenHash: hashOTP(deletionToken),
+            expiresAt: { $gt: new Date() }
+        });
+        if (!consumedToken) {
+            return res.status(403).json({
+                message:
+                    "Account deletion confirmation is invalid or has expired."
+            });
+        }
 
         session = await mongoose.startSession();
         let user = null;
@@ -447,6 +634,10 @@ const deleteAccount = async (req, res) => {
                 { userId: req.userId },
                 { session }
             );
+            await AccountDeletionToken.deleteMany(
+                { userId: req.userId },
+                { session }
+            );
             await User.deleteOne({ _id: req.userId }, { session });
         });
 
@@ -482,5 +673,8 @@ module.exports = {
     completeFirstDetails,
     completeSignup,
     updatePrivacy,
+    getDeleteChallenge,
+    sendDeleteAccountOtp,
+    confirmAccountDeletion,
     deleteAccount
 };

@@ -29,12 +29,12 @@ async function backfillUserStreaks(dependencies = {}) {
     for await (const user of cursor) {
         const workoutDates = await workoutModel.distinct("date", {
             user: user._id,
-            date: { $regex: /^\d{4}-\d{2}-\d{2}/ }
+            date: { $lte: `${today}\uffff`, $regex: /^\d{4}-\d{2}-\d{2}/ }
         });
 
         const validDates = (workoutDates || [])
             .map(d => String(d).slice(0, 10))
-            .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+            .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today)
             .sort();
 
         const lastWorkoutDate =

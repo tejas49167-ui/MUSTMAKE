@@ -12,7 +12,8 @@ const {
 } = require("../schemas/profile.schemas");
 const {
     parseAddCompetitor,
-    parseRemoveCompetitorId
+    parseRemoveCompetitorId,
+    parseCompetitionPagination
 } = require("../schemas/competition.schemas");
 const {
     parseEmailPreferences
@@ -379,6 +380,20 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
     }
 
     assertInvalid(
+        parseAddWorkout(
+            { exercise: "Plank", duration: 30, date: "2026-12-25" },
+            { today: "2026-12-24" }
+        ),
+        "Workout date cannot be in the future."
+    );
+    const backdatedWorkout = parseAddWorkout(
+        { exercise: "Plank", duration: 30, date: "2026-12-20" },
+        { today: "2026-12-24" }
+    );
+    assert.equal(backdatedWorkout.valid, true);
+    assert.equal(backdatedWorkout.date, "2026-12-20");
+
+    assertInvalid(
         parseUpdateWorkout(null, {}),
         "Workout data must be an object."
     );
@@ -466,6 +481,12 @@ test("workout schema rejects invalid exercise-specific values and normalizes val
         parseUpdateWorkout({ date: null }, existingPushups),
         "Date must be in YYYY-MM-DD format."
     );
+    assertInvalid(
+        parseUpdateWorkout({ date: "2026-12-25" }, existingPushups, {
+            today: "2026-12-24"
+        }),
+        "Workout date cannot be in the future."
+    );
 });
 
 test("competition schemas reject malformed, self, and invalid path IDs", () => {
@@ -491,6 +512,27 @@ test("competition schemas reject malformed, self, and invalid path IDs", () => {
     );
     assertInvalid(parseRemoveCompetitorId("invalid"), "Invalid competitor ID.");
     assert.equal(parseRemoveCompetitorId(otherId.toString()).valid, true);
+
+    assert.deepEqual(parseCompetitionPagination({}), {
+        valid: true,
+        page: 1,
+        limit: 20,
+        skip: 0
+    });
+    assert.deepEqual(parseCompetitionPagination({ page: "3", limit: "200" }), {
+        valid: true,
+        page: 3,
+        limit: 50,
+        skip: 100
+    });
+    assertInvalid(
+        parseCompetitionPagination({ page: "-1" }),
+        "Page must be a positive whole number."
+    );
+    assertInvalid(
+        parseCompetitionPagination({ limit: "0" }),
+        "Limit must be a positive whole number."
+    );
 });
 
 test("email preference schema rejects unknown fields before invalid values", () => {
@@ -607,5 +649,16 @@ test("User and Workout Mongoose models enforce scientifically verified bounds", 
     await assert.rejects(
         invalidDateWorkout.validate(),
         /Date must be in YYYY-MM-DD format/
+    );
+
+    const futureWorkout = new Workout({
+        user: new mongoose.Types.ObjectId(),
+        exercise: "Plank",
+        duration: 30,
+        date: "2099-01-01"
+    });
+    await assert.rejects(
+        futureWorkout.validate(),
+        /Workout date cannot be in the future/
     );
 });

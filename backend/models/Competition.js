@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 
+const MAX_COMPETITORS_PER_USER = 50;
+
 const competitionSchema = new mongoose.Schema(
     {
         owner: {
@@ -30,6 +32,8 @@ competitionSchema.index(
     }
 );
 
+competitionSchema.index({ owner: 1, createdAt: -1, _id: -1 });
 competitionSchema.index({ competitor: 1 });
+competitionSchema.statics.MAX_COMPETITORS_PER_USER = MAX_COMPETITORS_PER_USER;
 
 module.exports = mongoose.model("Competition", competitionSchema);

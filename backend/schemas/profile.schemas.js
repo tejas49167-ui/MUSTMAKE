@@ -205,6 +205,12 @@ function parseProfilePicture(profilePicture, cloudName) {
     return invalid("Invalid profile photo.");
 }
 
+/**
+ * Advisory pre-upload validation of client-supplied metadata.
+ * Client-reported fileSize is never trusted as proof of uploaded size;
+ * Cloudinary upload preset limits and server-side resource metadata
+ * verification enforce the actual 2 MB cap.
+ */
 function validateProfileUploadRequest(body) {
     if (body === undefined || body === null) {
         return { valid: true };
@@ -304,8 +310,52 @@ function parsePrivacyUpdate(body) {
     return { valid: true, isPrivate: body.isPrivate };
 }
 
+function parseAccountDeletionPassword(body) {
+    if (
+        !isPlainObject(body) ||
+        typeof body.password !== "string" ||
+        !body.password
+    ) {
+        return invalid("Password confirmation is required.");
+    }
+    if (Buffer.byteLength(body.password, "utf8") > 72) {
+        return { valid: false, status: 403, message: "Incorrect password." };
+    }
+    return { valid: true, password: body.password };
+}
+
+function parseAccountDeletionOtp(body) {
+    if (!isPlainObject(body)) {
+        return invalid("Verification code and challenge token are required.");
+    }
+    const otp = typeof body.otp === "string" ? body.otp.trim() : "";
+    const challengeToken =
+        typeof body.challengeToken === "string"
+            ? body.challengeToken.trim()
+            : "";
+    if (!otp || !challengeToken) {
+        return invalid("Verification code and challenge token are required.");
+    }
+    return { valid: true, otp, challengeToken };
+}
+
+function extractDeletionToken(req) {
+    const headerToken =
+        typeof req?.get === "function"
+            ? req.get("x-deletion-token")
+            : req?.headers?.["x-deletion-token"];
+    const rawToken =
+        headerToken || req?.body?.deletionToken || req?.body?.confirmationToken;
+    if (typeof rawToken !== "string") return null;
+    const trimmed = rawToken.trim();
+    return /^[A-Za-z0-9_-]{43}$/.test(trimmed) ? trimmed : null;
+}
+
 module.exports = {
     MAX_PROFILE_IMAGE_SIZE,
+    parseAccountDeletionOtp,
+    parseAccountDeletionPassword,
+    extractDeletionToken,
     parsePrivacyUpdate,
     parseProfileFields,
     parseProfilePicture,

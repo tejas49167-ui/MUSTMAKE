@@ -477,3 +477,73 @@ test("profile update allows clearing photo with null", async t => {
     assert.equal(saved, true);
     assert.equal(user.profilePicture, null);
 });
+
+test("profile update verifies actual Cloudinary size even when client spoofed fileSize or reused the same URL", async t => {
+    const cloudName = cloudinary.config().cloud_name;
+    const sameUrl = `https://res.cloudinary.com/${cloudName}/image/upload/v1/just-do-it/profile-pictures/user_user-1.jpg`;
+    const previousPreset = process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
+    process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET = "mustmake_profile_uploads";
+
+    let saved = false;
+    const destroyed = [];
+    const user = {
+        _id: "user-1",
+        name: "Athlete",
+        email: "athlete@example.test",
+        profilePicture: sameUrl,
+        async save() {
+            saved = true;
+        }
+    };
+
+    const originalFindById = User.findById;
+    const originalResource = cloudinary.api.resource;
+    const originalDestroy = cloudinary.uploader.destroy;
+    User.findById = () => ({ select: async () => user });
+    cloudinary.api.resource = async () => ({
+        format: "jpg",
+        bytes: 2 * 1024 * 1024 + 512
+    });
+    cloudinary.uploader.destroy = async publicId => {
+        destroyed.push(publicId);
+        return { result: "ok" };
+    };
+
+    t.after(() => {
+        User.findById = originalFindById;
+        cloudinary.api.resource = originalResource;
+        cloudinary.uploader.destroy = originalDestroy;
+        if (previousPreset === undefined)
+            delete process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET;
+        else process.env.CLOUDINARY_PROFILE_UPLOAD_PRESET = previousPreset;
+    });
+
+    // Client reports tiny 100-byte size to obtain signature (not trusted as actual size)
+    const sigRes = responseStub();
+    await profileController.getUploadSignature(
+        {
+            userId: "user-1",
+            body: { fileType: "image/jpeg", fileSize: 100, fileName: "a.jpg" }
+        },
+        sigRes
+    );
+    assert.equal(sigRes.statusCode, 200);
+    assert.equal(sigRes.body.upload_preset, "mustmake_profile_uploads");
+
+    // Client uploads >2 MB file overwriting user_user-1 and submits the same URL
+    const updateRes = responseStub();
+    await profileController.updateProfile(
+        {
+            userId: "user-1",
+            body: { profilePicture: sameUrl }
+        },
+        updateRes
+    );
+    assert.equal(updateRes.statusCode, 400);
+    assert.equal(
+        updateRes.body.message,
+        "Profile photo must be 2 MB or smaller."
+    );
+    assert.equal(saved, false);
+    assert.deepEqual(destroyed, ["just-do-it/profile-pictures/user_user-1"]);
+});

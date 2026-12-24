@@ -55,10 +55,107 @@ export function initDeleteAccountFlow(doc = document, win = window) {
     const deleteAccountError = doc.getElementById("deleteAccountError");
     const stayMustmakeButton = doc.getElementById("stayMustmakeButton");
     const leaveMustmakeButton = doc.getElementById("leaveMustmakeButton");
+    const deletePasswordGroup = doc.getElementById("deletePasswordGroup");
+    const deletePasswordInput = doc.getElementById("deletePasswordInput");
+    const deleteOtpGroup = doc.getElementById("deleteOtpGroup");
+    const deleteOtpStatus = doc.getElementById("deleteOtpStatus");
+    const deleteOtpInput = doc.getElementById("deleteOtpInput");
+    const deleteSendOtpButton = doc.getElementById("deleteSendOtpButton");
     const defaultLeaveLabel =
         leaveMustmakeButton?.textContent?.trim() || "Leave MUSTMAKE";
 
     let deleting = false;
+    let sendingOtp = false;
+    let authMethod = null;
+    let otpChallengeToken = "";
+
+    function showError(message) {
+        if (deleteAccountError) {
+            deleteAccountError.textContent = message;
+            deleteAccountError.hidden = !message;
+        }
+    }
+
+    function applyAuthMethod(method, email) {
+        authMethod = method === "otp" ? "otp" : "password";
+        if (deletePasswordGroup) {
+            deletePasswordGroup.hidden = authMethod !== "password";
+        }
+        if (deleteOtpGroup) {
+            deleteOtpGroup.hidden = authMethod !== "otp";
+        }
+        if (authMethod === "otp" && deleteOtpStatus && email) {
+            deleteOtpStatus.textContent = `Send a 6-digit verification code to ${email}.`;
+        }
+    }
+
+    async function loadDeleteChallenge() {
+        const fetchFn =
+            typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
+        try {
+            const response = await fetchFn(
+                `${win.backend_url}/api/account/delete-challenge`
+            );
+            if (response.status === 401) {
+                finalizeDeletedExit(win, null, false);
+                return null;
+            }
+            const data = await response.json().catch(() => ({}));
+            if (response.ok && data.authMethod) {
+                applyAuthMethod(data.authMethod, data.email);
+                return data;
+            }
+        } catch {
+            // Keep default verification method hidden until user retries or confirms.
+        }
+        return null;
+    }
+
+    async function sendDeleteOtp() {
+        if (sendingOtp) return null;
+        sendingOtp = true;
+        showError("");
+        if (deleteSendOtpButton) {
+            deleteSendOtpButton.disabled = true;
+            deleteSendOtpButton.textContent = "Sending…";
+        }
+
+        try {
+            const fetchFn =
+                typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
+            const response = await fetchFn(
+                `${win.backend_url}/api/account/delete-otp`,
+                { method: "POST" }
+            );
+            if (response.status === 401) {
+                finalizeDeletedExit(win, null, false);
+                return { status: 401 };
+            }
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not send verification code."
+                );
+            }
+            if (data.challengeToken) {
+                otpChallengeToken = data.challengeToken;
+            }
+            if (deleteOtpStatus) {
+                deleteOtpStatus.textContent =
+                    data.message || "Verification code sent to your email.";
+            }
+            return data;
+        } catch (error) {
+            showError(error.message || "Could not send verification code.");
+            return { error: error.message };
+        } finally {
+            sendingOtp = false;
+            if (deleteSendOtpButton) {
+                deleteSendOtpButton.disabled = false;
+                deleteSendOtpButton.textContent = "Resend code";
+            }
+        }
+    }
 
     function showStep(activeStep) {
         if (feedbackStep) feedbackStep.hidden = activeStep !== feedbackStep;
@@ -99,26 +196,48 @@ export function initDeleteAccountFlow(doc = document, win = window) {
             farewellMessage.textContent =
                 formatFarewellMessage(displayUsername);
         }
-        if (deleteAccountError) {
-            deleteAccountError.textContent = "";
-            deleteAccountError.hidden = true;
-        }
+        showError("");
         showStep(farewellStep);
+        void loadDeleteChallenge();
         (stayMustmakeButton || leaveMustmakeButton)?.focus?.();
     }
 
     async function performDeleteAccount() {
         if (deleting) return null;
+
+        if (!authMethod) {
+            await loadDeleteChallenge();
+        }
+
+        const confirmPayload = {};
+        if (authMethod === "otp") {
+            const otp = (deleteOtpInput?.value || "").trim();
+            if (!/^\d{6}$/.test(otp) || !otpChallengeToken) {
+                showError(
+                    "Please request and enter the 6-digit verification code sent to your email."
+                );
+                deleteOtpInput?.focus?.();
+                return null;
+            }
+            confirmPayload.otp = otp;
+            confirmPayload.challengeToken = otpChallengeToken;
+        } else {
+            const password = deletePasswordInput?.value || "";
+            if (!password) {
+                showError("Please enter your password to confirm deletion.");
+                deletePasswordInput?.focus?.();
+                return null;
+            }
+            confirmPayload.password = password;
+        }
+
         deleting = true;
 
         if (leaveMustmakeButton) {
             leaveMustmakeButton.disabled = true;
             leaveMustmakeButton.textContent = "Leaving…";
         }
-        if (deleteAccountError) {
-            deleteAccountError.textContent = "";
-            deleteAccountError.hidden = true;
-        }
+        showError("");
 
         const deleteToast = win.showToast?.("Deleting account…", {
             type: "loading"
@@ -127,8 +246,36 @@ export function initDeleteAccountFlow(doc = document, win = window) {
         try {
             const fetchFn =
                 typeof win.fetch === "function" ? win.fetch.bind(win) : fetch;
+            const confirmResponse = await fetchFn(
+                `${win.backend_url}/api/account/delete-confirmation`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(confirmPayload)
+                }
+            );
+            const confirmData = await confirmResponse.json().catch(() => ({}));
+
+            if (confirmResponse.status === 401) {
+                finalizeDeletedExit(win, deleteToast, false);
+                return { status: 401 };
+            }
+
+            if (!confirmResponse.ok || !confirmData.deletionToken) {
+                throw new Error(
+                    confirmData.message || "Could not confirm account deletion."
+                );
+            }
+
             const response = await fetchFn(`${win.backend_url}/api/account`, {
-                method: "DELETE"
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Deletion-Token": confirmData.deletionToken
+                },
+                body: JSON.stringify({
+                    deletionToken: confirmData.deletionToken
+                })
             });
             const data = await response.json().catch(() => ({}));
 
@@ -151,10 +298,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
                 error instanceof TypeError
                     ? "Could not reach the server. Please try again."
                     : error.message || "Could not delete your account.";
-            if (deleteAccountError) {
-                deleteAccountError.textContent = message;
-                deleteAccountError.hidden = false;
-            }
+            showError(message);
             deleteToast?.update?.(message, { type: "error" });
             if (leaveMustmakeButton) {
                 leaveMustmakeButton.disabled = false;
@@ -181,6 +325,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
     });
     feedbackForm?.addEventListener("submit", handleFeedbackSubmit);
     sorryContinueButton?.addEventListener("click", goToFarewellStep);
+    deleteSendOtpButton?.addEventListener("click", () => sendDeleteOtp());
     leaveMustmakeButton?.addEventListener("click", () =>
         performDeleteAccount()
     );
@@ -191,6 +336,7 @@ export function initDeleteAccountFlow(doc = document, win = window) {
     return {
         handleFeedbackSubmit,
         goToFarewellStep,
+        sendDeleteOtp,
         performDeleteAccount
     };
 }

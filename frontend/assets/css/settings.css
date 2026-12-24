@@ -496,6 +496,49 @@
     gap: 1rem;
 }
 
+.settings-delete-verify {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.settings-delete-verify[hidden],
+.settings-delete-verify [hidden] {
+    display: none;
+}
+
+.settings-delete-verify-label {
+    display: block;
+    margin: 0 0 0.45rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.settings-delete-otp-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+:root body .settings-delete-verify-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    padding: 0.55rem 2px;
+    border: 0;
+    border-bottom: 1px solid var(--glass-border);
+    border-radius: 0;
+    color: var(--text-primary);
+    background: transparent;
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+:root body .settings-delete-verify-input:focus {
+    border-bottom: 1px solid var(--text-secondary);
+    outline: none;
+}
+
 .settings-delete-actions {
     display: flex;
     flex-wrap: wrap;

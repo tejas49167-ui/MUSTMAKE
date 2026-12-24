@@ -44,6 +44,7 @@ function calculateStreak(workouts, today = getDateString()) {
         return 0;
     }
 
+    const normalizedToday = today.trim();
     const dates = new Set(
         workouts
             .filter(workout => workout !== null && workout !== undefined)
@@ -56,11 +57,11 @@ function calculateStreak(workouts, today = getDateString()) {
                           : "";
                 return rawDate.trim().slice(0, 10);
             })
-            .filter(isValidDateString)
+            .filter(date => isValidDateString(date) && date <= normalizedToday)
     );
 
     let streak = 0;
-    let currentDate = today.trim();
+    let currentDate = normalizedToday;
 
     // Keep yesterday's streak alive until the current app-local day ends.
     if (!dates.has(currentDate)) {

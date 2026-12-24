@@ -66,6 +66,10 @@ async function auth(req, res, next) {
     }
 
     req.userId = decoded.userId;
+    req.authIssuedAt =
+        typeof decoded.iat === "number" && Number.isFinite(decoded.iat)
+            ? decoded.iat * 1000
+            : null;
     return next();
 }
 

@@ -3,7 +3,7 @@ const {
     isPlainObject,
     parseWorkoutNumber
 } = require("../utils/validation");
-const { isValidDateString } = require("../utils/date");
+const { getDateString, isValidDateString } = require("../utils/date");
 const exercises = require("../config/exercises.json");
 
 const exercisesByName = new Map(
@@ -242,7 +242,13 @@ function parseWorkoutFields(exercise, rawValues) {
     };
 }
 
-function parseAddWorkout(body) {
+function resolveToday(options) {
+    return isValidDateString(options?.today)
+        ? options.today.trim()
+        : getDateString();
+}
+
+function parseAddWorkout(body, options = {}) {
     if (!isPlainObject(body)) {
         return invalid("Workout data must be an object.");
     }
@@ -256,6 +262,9 @@ function parseAddWorkout(body) {
             return invalid("Date must be in YYYY-MM-DD format.");
         }
         date = body.date.trim();
+        if (date > resolveToday(options)) {
+            return invalid("Workout date cannot be in the future.");
+        }
     }
 
     return {
@@ -264,7 +273,7 @@ function parseAddWorkout(body) {
     };
 }
 
-function parseUpdateWorkout(body, existingWorkout = {}) {
+function parseUpdateWorkout(body, existingWorkout = {}, options = {}) {
     if (!isPlainObject(body)) {
         return invalid("Workout data must be an object.");
     }
@@ -295,6 +304,9 @@ function parseUpdateWorkout(body, existingWorkout = {}) {
             return invalid("Date must be in YYYY-MM-DD format.");
         }
         date = body.date.trim();
+        if (date > resolveToday(options)) {
+            return invalid("Workout date cannot be in the future.");
+        }
     }
 
     return {

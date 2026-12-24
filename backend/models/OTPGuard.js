@@ -11,7 +11,7 @@ const otpGuardSchema = new mongoose.Schema(
 
         purpose: {
             type: String,
-            enum: ["login", "signup"],
+            enum: ["login", "signup", "delete_account"],
             required: true
         },
 

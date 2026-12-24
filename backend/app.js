@@ -7,6 +7,9 @@ const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
 const passport = require("passport");
+const { validateStartupEnv } = require("./config/env");
+
+const { trustProxy: validatedTrustProxy } = validateStartupEnv();
 
 require("./config/passport");
 
@@ -23,32 +26,16 @@ const { backend_url, frontend_url } = require("./config/urls");
 const exercises = require("./config/exercises.json");
 const { getFrontendOrigins } = require("./utils/auth-cookie");
 const csrfOrigin = require("./middleware/csrf-origin");
+const { apiRateLimiter } = require("./middleware/rate-limit");
 
 const app = express();
-const configuredTrustProxy = process.env.TRUST_PROXY?.trim();
 // This backend runs behind Vercel in production; trust only its first proxy hop by default.
 let trustProxy =
     process.env.VERCEL === "1" || process.env.NODE_ENV === "production"
         ? 1
         : false;
-if (configuredTrustProxy) {
-    if (configuredTrustProxy === "true") {
-        trustProxy = 1;
-    } else if (configuredTrustProxy === "false") {
-        trustProxy = false;
-    } else if (/^\d+$/.test(configuredTrustProxy)) {
-        const proxyHops = Number(configuredTrustProxy);
-        if (!Number.isSafeInteger(proxyHops) || proxyHops > 5) {
-            throw new Error(
-                "TRUST_PROXY must be true, false, or a numeric hop count from 0 to 5."
-            );
-        }
-        trustProxy = proxyHops;
-    } else {
-        throw new Error(
-            "TRUST_PROXY must be true, false, or a numeric hop count from 0 to 5."
-        );
-    }
+if (validatedTrustProxy !== null) {
+    trustProxy = validatedTrustProxy;
 }
 app.set("trust proxy", trustProxy);
 
@@ -128,11 +115,13 @@ app.use((req, res, next) => {
     });
 });
 
-const frontendOrigins = getFrontendOrigins();
 app.use(
     cors({
         origin(origin, callback) {
-            if (!origin || frontendOrigins.has(origin)) {
+            if (!origin) {
+                return callback(null, false);
+            }
+            if (getFrontendOrigins().has(origin)) {
                 return callback(null, true);
             }
             return callback(null, false);
@@ -142,6 +131,7 @@ app.use(
 );
 
 app.use(csrfOrigin);
+app.use("/api", apiRateLimiter);
 
 app.use(passport.initialize());
 

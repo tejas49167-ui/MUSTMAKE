@@ -1,28 +1,50 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
 const User = require("../models/User");
 const Workout = require("../models/Workout");
 const Competition = require("../models/Competition");
 const OTP = require("../models/OTP");
 const OTPGuard = require("../models/OTPGuard");
+const OTPThrottle = require("../models/OTPThrottle");
 const EmailNotificationLog = require("../models/EmailNotificationLog");
 const ProfilePhotoAsset = require("../models/ProfilePhotoAsset");
 const ProfilePhotoCleanup = require("../models/ProfilePhotoCleanup");
+const AccountDeletionToken = require("../models/AccountDeletionToken");
 const cloudinary = require("../config/cloudinary");
-const { deleteAccount } = require("../controllers/profile.controller");
+const emailService = require("../services/email.service");
+const otpAbuseService = require("../services/otp-abuse.service");
+const { hashOTP } = require("../services/auth.service");
+const {
+    getDeleteChallenge,
+    sendDeleteAccountOtp,
+    confirmAccountDeletion,
+    deleteAccount
+} = require("../controllers/profile.controller");
 
 function responseStub() {
     return {
         statusCode: 200,
         body: null,
+        headers: {},
+        cookies: [],
         clearedCookies: [],
+        set(name, value) {
+            if (name !== undefined) this.headers[name] = value;
+            return this;
+        },
         status(code) {
             this.statusCode = code;
             return this;
         },
         json(body) {
             this.body = body;
+            return this;
+        },
+        cookie(...args) {
+            this.cookies.push(args);
             return this;
         },
         clearCookie(name, options) {
@@ -39,7 +61,11 @@ function stubAccountDeletion(
         accountExists = true,
         profilePicture = null,
         ownedAssets = [],
-        failDestroy = false
+        failDestroy = false,
+        passwordHash = "$2a$04$invalidplaceholder",
+        googleId = null,
+        email = "athlete@example.test",
+        preseedToken = true
     } = {}
 ) {
     const models = [
@@ -48,15 +74,21 @@ function stubAccountDeletion(
         Competition,
         OTP,
         OTPGuard,
+        OTPThrottle,
         EmailNotificationLog,
         ProfilePhotoAsset,
-        ProfilePhotoCleanup
+        ProfilePhotoCleanup,
+        AccountDeletionToken
     ];
     const originalMethods = models.map(model => ({
         model,
         methods: {
             findById: model.findById,
+            findOne: model.findOne,
+            findOneAndUpdate: model.findOneAndUpdate,
+            findOneAndDelete: model.findOneAndDelete,
             find: model.find,
+            create: model.create,
             deleteOne: model.deleteOne,
             deleteMany: model.deleteMany,
             insertMany: model.insertMany,
@@ -67,15 +99,64 @@ function stubAccountDeletion(
     const originalConnect = mongoose.connect;
     const originalReadyState = mongoose.connection.readyState;
     const originalMongoUri = process.env.MONGO_URI;
+    const originalJwtSecret = process.env.JWT_SECRET;
+    const originalOtpSecret = process.env.OTP_SECRET;
     const originalDestroy = cloudinary.uploader.destroy;
+    const originalSendOTPEmail = emailService.sendOTPEmail;
+    const originalAbuse = {
+        allowOtpSend: otpAbuseService.allowOtpSend,
+        reserveOtpVerification: otpAbuseService.reserveOtpVerification,
+        recordOtpVerificationFailure:
+            otpAbuseService.recordOtpVerificationFailure,
+        clearOtpVerificationSuccess:
+            otpAbuseService.clearOtpVerificationSuccess,
+        resetRequesterVerificationLimits:
+            otpAbuseService.resetRequesterVerificationLimits,
+        ensureVerificationClientId: otpAbuseService.ensureVerificationClientId,
+        getVerificationClientId: otpAbuseService.getVerificationClientId,
+        applyVerificationFriction: otpAbuseService.applyVerificationFriction
+    };
+
     const calls = [];
     const destroyedPublicIds = [];
     const cleanupRecords = [];
+    const deletionTokens = [];
+    const otpRecords = [];
+    const otpGuards = [];
+    const sentEmails = [];
+
+    process.env.MONGO_URI = "mongodb://127.0.0.1:27017/mustmake-test";
+    process.env.JWT_SECRET = "account-deletion-test-jwt-secret";
+    process.env.OTP_SECRET = "account-deletion-test-otp-secret";
+    mongoose.connection.readyState = 1;
+    mongoose.connect = async () => mongoose;
+    mongoose.startSession = async () => session;
+
     cloudinary.uploader.destroy = async (publicId, options) => {
         destroyedPublicIds.push({ publicId, options });
         if (failDestroy) throw new Error("Cloudinary unavailable");
         return { result: "ok" };
     };
+    emailService.sendOTPEmail = async (to, otp, purpose) => {
+        sentEmails.push({ to, otp, purpose });
+    };
+    otpAbuseService.allowOtpSend = async () => true;
+    otpAbuseService.reserveOtpVerification = async () => ({
+        allowed: true,
+        retryAfterMs: 0,
+        canRequestNewCode: false,
+        frictionDelayMs: 0,
+        requesterEmailKeys: [],
+        requesterGlobalKeys: [],
+        challengeKeyHash: null
+    });
+    otpAbuseService.recordOtpVerificationFailure = async () => {};
+    otpAbuseService.clearOtpVerificationSuccess = async () => {};
+    otpAbuseService.resetRequesterVerificationLimits = async () => {};
+    otpAbuseService.ensureVerificationClientId = () => null;
+    otpAbuseService.getVerificationClientId = () => null;
+    otpAbuseService.applyVerificationFriction = async () => {};
+
     const session = {
         async withTransaction(callback) {
             try {
@@ -90,39 +171,181 @@ function stubAccountDeletion(
             this.ended = true;
         }
     };
+
+    const userId = new mongoose.Types.ObjectId().toString();
     const account = {
-        email: "athlete@example.test",
+        _id: userId,
+        email,
+        passwordHash,
+        googleId,
         profilePicture
     };
+
+    const validDeletionToken = crypto.randomBytes(32).toString("base64url");
+    if (preseedToken) {
+        deletionTokens.push({
+            userId,
+            tokenHash: hashOTP(validDeletionToken),
+            authMethod: passwordHash ? "password" : "otp",
+            expiresAt: new Date(Date.now() + 5 * 60 * 1000)
+        });
+    }
+
     const deleteMany = modelName => async (filter, options) => {
         calls.push({ modelName, filter, options });
-        if (failAt === modelName)
+        if (failAt === modelName) {
             throw new Error(`delete failure: ${modelName}`);
+        }
         return { deletedCount: 1 };
     };
 
-    mongoose.connection.readyState = 1;
-    process.env.MONGO_URI = "mongodb://127.0.0.1:27017/mustmake-test";
-    mongoose.connect = async () => mongoose;
-    mongoose.startSession = async () => session;
-    User.findById = () => ({
-        select(fields) {
-            assert.equal(fields, "email");
-            return this;
-        },
-        session(value) {
-            assert.equal(value, session);
-            return Promise.resolve(accountExists ? account : null);
+    User.findById = () => {
+        const result = accountExists ? account : null;
+        return {
+            select(fields) {
+                this._selected = fields;
+                return this;
+            },
+            lean() {
+                return Promise.resolve(result ? { ...result } : null);
+            },
+            session(value) {
+                assert.equal(value, session);
+                return Promise.resolve(result);
+            },
+            then(onFulfilled, onRejected) {
+                return Promise.resolve(result).then(onFulfilled, onRejected);
+            }
+        };
+    };
+
+    AccountDeletionToken.create = async doc => {
+        const created = { ...doc };
+        deletionTokens.push(created);
+        return created;
+    };
+    AccountDeletionToken.deleteMany = async (filter, options) => {
+        if (options?.session) {
+            calls.push({ modelName: "AccountDeletionToken", filter, options });
         }
-    });
+        for (let i = deletionTokens.length - 1; i >= 0; i -= 1) {
+            if (String(deletionTokens[i].userId) === String(filter.userId)) {
+                deletionTokens.splice(i, 1);
+            }
+        }
+        return { deletedCount: 1 };
+    };
+    AccountDeletionToken.findOneAndDelete = async filter => {
+        const idx = deletionTokens.findIndex(
+            entry =>
+                String(entry.userId) === String(filter.userId) &&
+                entry.tokenHash === filter.tokenHash &&
+                entry.expiresAt > filter.expiresAt.$gt
+        );
+        if (idx === -1) return null;
+        return deletionTokens.splice(idx, 1)[0];
+    };
+
+    OTP.findOne = async filter =>
+        otpRecords.find(
+            r => r.email === filter.email && r.purpose === filter.purpose
+        ) || null;
+    OTP.deleteMany = async (filter, options) => {
+        if (options?.session) {
+            calls.push({ modelName: "OTP", filter, options });
+        }
+        for (let i = otpRecords.length - 1; i >= 0; i -= 1) {
+            const r = otpRecords[i];
+            if (
+                r.email === filter.email &&
+                (!filter.purpose || r.purpose === filter.purpose)
+            ) {
+                otpRecords.splice(i, 1);
+            }
+        }
+        return { deletedCount: 1 };
+    };
+    OTP.create = async doc => {
+        const created = {
+            _id: `otp-${otpRecords.length + 1}`,
+            attempts: 0,
+            createdAt: new Date(),
+            ...doc
+        };
+        otpRecords.push(created);
+        return created;
+    };
+    OTP.deleteOne = async filter => {
+        const idx = otpRecords.findIndex(r => r._id === filter._id);
+        if (idx >= 0) otpRecords.splice(idx, 1);
+        return { deletedCount: idx >= 0 ? 1 : 0 };
+    };
+    OTP.findOneAndUpdate = async (filter, update) => {
+        const rec = otpRecords.find(
+            r =>
+                r._id === filter._id &&
+                r.attempts < filter.attempts.$lt &&
+                r.expiresAt > filter.expiresAt.$gt
+        );
+        if (!rec) return null;
+        rec.attempts += update.$inc.attempts;
+        return rec;
+    };
+    OTP.findOneAndDelete = async filter => {
+        const idx = otpRecords.findIndex(
+            r =>
+                r._id === filter._id &&
+                r.otpHash === filter.otpHash &&
+                r.challengeHash === filter.challengeHash &&
+                r.expiresAt > filter.expiresAt.$gt &&
+                r.attempts < filter.attempts.$lt
+        );
+        if (idx === -1) return null;
+        return otpRecords.splice(idx, 1)[0];
+    };
+
+    OTPGuard.findOne = async filter =>
+        otpGuards.find(
+            g => g.email === filter.email && g.purpose === filter.purpose
+        ) || null;
+    OTPGuard.findOneAndUpdate = async (filter, update, options) => {
+        let guard = otpGuards.find(
+            g => g.email === filter.email && g.purpose === filter.purpose
+        );
+        if (!guard && options?.upsert) {
+            guard = {
+                email: filter.email,
+                purpose: filter.purpose,
+                failedAttempts: 0
+            };
+            otpGuards.push(guard);
+        }
+        if (!guard) return null;
+        if (update.$set) Object.assign(guard, update.$set);
+        if (update.$inc) {
+            guard.failedAttempts =
+                (guard.failedAttempts || 0) + update.$inc.failedAttempts;
+        }
+        return guard;
+    };
+    OTPGuard.updateOne = async (filter, update) => {
+        const guard = otpGuards.find(
+            g => g.email === filter.email && g.purpose === filter.purpose
+        );
+        if (guard && update.$set) Object.assign(guard, update.$set);
+        if (guard && update.$unset) {
+            for (const key of Object.keys(update.$unset)) delete guard[key];
+        }
+        return { modifiedCount: guard ? 1 : 0 };
+    };
+    OTPGuard.deleteMany = deleteMany("OTPGuard");
+
     Workout.deleteMany = deleteMany("Workout");
     Competition.deleteMany = deleteMany("Competition");
-    OTP.deleteMany = deleteMany("OTP");
-    OTPGuard.deleteMany = deleteMany("OTPGuard");
     EmailNotificationLog.deleteMany = deleteMany("EmailNotificationLog");
     ProfilePhotoAsset.find = filter => ({
         session(value) {
-            assert.deepEqual(filter, { userId: "user-1" });
+            assert.deepEqual(filter, { userId });
             assert.equal(value, session);
             return Promise.resolve(ownedAssets);
         }
@@ -184,21 +407,271 @@ function stubAccountDeletion(
             Object.assign(model, methods);
         });
         cloudinary.uploader.destroy = originalDestroy;
+        emailService.sendOTPEmail = originalSendOTPEmail;
+        Object.assign(otpAbuseService, originalAbuse);
         mongoose.startSession = originalStartSession;
         mongoose.connect = originalConnect;
         mongoose.connection.readyState = originalReadyState;
         if (originalMongoUri === undefined) delete process.env.MONGO_URI;
         else process.env.MONGO_URI = originalMongoUri;
+        if (originalJwtSecret === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = originalJwtSecret;
+        if (originalOtpSecret === undefined) delete process.env.OTP_SECRET;
+        else process.env.OTP_SECRET = originalOtpSecret;
     });
 
-    return { calls, session, destroyedPublicIds, cleanupRecords };
+    return {
+        userId,
+        validDeletionToken,
+        deletionTokens,
+        sentEmails,
+        calls,
+        session,
+        destroyedPublicIds,
+        cleanupRecords
+    };
 }
 
+test("account deletion rejects missing, invalid, expired, cross-user, and replayed confirmation tokens", async t => {
+    const { userId, validDeletionToken, deletionTokens, calls } =
+        stubAccountDeletion(t);
+
+    // 1. Missing token -> 403
+    const missingRes = responseStub();
+    await deleteAccount({ userId, headers: {} }, missingRes);
+    assert.equal(missingRes.statusCode, 403);
+    assert.equal(calls.length, 0);
+
+    // 2. Wrong format / unknown token -> 403
+    const invalidRes = responseStub();
+    await deleteAccount(
+        {
+            userId,
+            headers: { "x-deletion-token": "a".repeat(43) }
+        },
+        invalidRes
+    );
+    assert.equal(invalidRes.statusCode, 403);
+    assert.equal(calls.length, 0);
+
+    // 3. Token belonging to another user -> 403
+    const otherUserId = new mongoose.Types.ObjectId().toString();
+    const otherUserRes = responseStub();
+    await deleteAccount(
+        {
+            userId: otherUserId,
+            headers: { "x-deletion-token": validDeletionToken }
+        },
+        otherUserRes
+    );
+    assert.equal(otherUserRes.statusCode, 403);
+    assert.equal(calls.length, 0);
+
+    // 4. Expired token -> 403
+    const expiredToken = crypto.randomBytes(32).toString("base64url");
+    deletionTokens.push({
+        userId,
+        tokenHash: hashOTP(expiredToken),
+        authMethod: "password",
+        expiresAt: new Date(Date.now() - 1000)
+    });
+    const expiredRes = responseStub();
+    await deleteAccount(
+        {
+            userId,
+            headers: { "x-deletion-token": expiredToken }
+        },
+        expiredRes
+    );
+    assert.equal(expiredRes.statusCode, 403);
+    assert.equal(calls.length, 0);
+
+    // 5. Valid token succeeds once, and replay is rejected (single-use)
+    const firstRes = responseStub();
+    await deleteAccount(
+        {
+            userId,
+            headers: { "x-deletion-token": validDeletionToken }
+        },
+        firstRes
+    );
+    assert.equal(firstRes.statusCode, 200);
+
+    const replayRes = responseStub();
+    await deleteAccount(
+        {
+            userId,
+            headers: { "x-deletion-token": validDeletionToken }
+        },
+        replayRes
+    );
+    assert.equal(replayRes.statusCode, 403);
+});
+
+test("password-based account deletion requires valid password confirmation and rejects OTP endpoint", async t => {
+    const passwordHash = await bcrypt.hash("CorrectHorseBatteryStaple", 4);
+    const { userId, deletionTokens, calls } = stubAccountDeletion(t, {
+        passwordHash,
+        preseedToken: false
+    });
+
+    const challengeRes = responseStub();
+    await getDeleteChallenge(
+        { userId, authIssuedAt: Date.now() - 30 * 60 * 1000 },
+        challengeRes
+    );
+    assert.equal(challengeRes.statusCode, 200);
+    assert.equal(challengeRes.body.authMethod, "password");
+    assert.equal(challengeRes.body.isFreshSession, false);
+    assert.equal(challengeRes.body.freshAuthRequired, true);
+
+    // Password-based account cannot bypass via OTP endpoint
+    const otpReqRes = responseStub();
+    await sendDeleteAccountOtp({ userId }, otpReqRes);
+    assert.equal(otpReqRes.statusCode, 400);
+
+    // Missing password
+    const emptyRes = responseStub();
+    await confirmAccountDeletion({ userId, body: {} }, emptyRes);
+    assert.equal(emptyRes.statusCode, 400);
+
+    // Wrong password -> 403
+    const wrongRes = responseStub();
+    await confirmAccountDeletion(
+        { userId, body: { password: "WrongPassword" } },
+        wrongRes
+    );
+    assert.equal(wrongRes.statusCode, 403);
+    assert.equal(deletionTokens.length, 0);
+
+    // Valid password -> issues short-lived single-use deletionToken
+    const okRes = responseStub();
+    await confirmAccountDeletion(
+        { userId, body: { password: "CorrectHorseBatteryStaple" } },
+        okRes
+    );
+    assert.equal(okRes.statusCode, 200);
+    assert.equal(okRes.body.success, true);
+    assert.equal(okRes.body.authMethod, "password");
+    assert.match(okRes.body.deletionToken, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(okRes.body.expiresInMs, 5 * 60 * 1000);
+    assert.equal(deletionTokens.length, 1);
+
+    // Delete with issued token succeeds; reuse fails
+    const delRes = responseStub();
+    await deleteAccount(
+        { userId, body: { deletionToken: okRes.body.deletionToken } },
+        delRes
+    );
+    assert.equal(delRes.statusCode, 200);
+    assert.ok(calls.some(call => call.modelName === "User"));
+});
+
+test("Google account deletion requires OTP confirmation and consumes OTP + deletion token single-use", async t => {
+    const { userId, sentEmails, deletionTokens, calls } = stubAccountDeletion(
+        t,
+        {
+            passwordHash: null,
+            googleId: "google-sub-123",
+            preseedToken: false
+        }
+    );
+
+    const challengeRes = responseStub();
+    await getDeleteChallenge(
+        { userId, authIssuedAt: Date.now() },
+        challengeRes
+    );
+    assert.equal(challengeRes.statusCode, 200);
+    assert.equal(challengeRes.body.authMethod, "otp");
+    assert.equal(challengeRes.body.isFreshSession, true);
+
+    // Password confirmation fails without OTP
+    const noOtpRes = responseStub();
+    await confirmAccountDeletion(
+        { userId, body: { password: "any" } },
+        noOtpRes
+    );
+    assert.equal(noOtpRes.statusCode, 400);
+
+    // Send OTP
+    const sendOtpRes = responseStub();
+    await sendDeleteAccountOtp({ userId, ip: "203.0.113.10" }, sendOtpRes);
+    assert.equal(sendOtpRes.statusCode, 202);
+    assert.equal(sendOtpRes.body.success, true);
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].purpose, "delete_account");
+
+    // Wrong OTP -> 403
+    const wrongOtpRes = responseStub();
+    await confirmAccountDeletion(
+        {
+            userId,
+            ip: "203.0.113.10",
+            body: {
+                otp: "000000",
+                challengeToken: sendOtpRes.body.challengeToken
+            }
+        },
+        wrongOtpRes
+    );
+    assert.equal(wrongOtpRes.statusCode, 403);
+    assert.equal(deletionTokens.length, 0);
+
+    // Valid OTP -> issues short-lived single-use deletionToken
+    const validOtpRes = responseStub();
+    await confirmAccountDeletion(
+        {
+            userId,
+            ip: "203.0.113.10",
+            body: {
+                otp: sentEmails[0].otp,
+                challengeToken: sendOtpRes.body.challengeToken
+            }
+        },
+        validOtpRes
+    );
+    assert.equal(validOtpRes.statusCode, 200);
+    assert.equal(validOtpRes.body.authMethod, "otp");
+    assert.match(validOtpRes.body.deletionToken, /^[A-Za-z0-9_-]{43}$/);
+
+    // Replaying the same OTP fails
+    const replayOtpRes = responseStub();
+    await confirmAccountDeletion(
+        {
+            userId,
+            ip: "203.0.113.10",
+            body: {
+                otp: sentEmails[0].otp,
+                challengeToken: sendOtpRes.body.challengeToken
+            }
+        },
+        replayOtpRes
+    );
+    assert.equal(replayOtpRes.statusCode, 403);
+
+    // Complete deletion with token
+    const delRes = responseStub();
+    await deleteAccount(
+        {
+            userId,
+            headers: { "x-deletion-token": validOtpRes.body.deletionToken }
+        },
+        delRes
+    );
+    assert.equal(delRes.statusCode, 200);
+    assert.ok(calls.some(call => call.modelName === "User"));
+});
+
 test("account deletion transaction removes owned records, relationships and OTP state", async t => {
-    const { calls, session } = stubAccountDeletion(t);
+    const { userId, validDeletionToken, calls, session } =
+        stubAccountDeletion(t);
     const res = responseStub();
 
-    await deleteAccount({ userId: "user-1" }, res);
+    await deleteAccount(
+        { userId, headers: { "x-deletion-token": validDeletionToken } },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, { success: true });
@@ -216,23 +689,31 @@ test("account deletion transaction removes owned records, relationships and OTP 
             "OTPGuard",
             "EmailNotificationLog",
             "ProfilePhotoAsset",
+            "AccountDeletionToken",
             "User"
         ]
     );
     assert.ok(calls.every(call => call.options.session === session));
-    assert.deepEqual(calls[0].filter, { user: "user-1" });
+    assert.deepEqual(calls[0].filter, { user: userId });
     assert.deepEqual(calls[2].filter, { email: "athlete@example.test" });
     assert.deepEqual(calls[3].filter, { email: "athlete@example.test" });
-    assert.deepEqual(calls[4].filter, { user: "user-1" });
-    assert.deepEqual(calls[5].filter, { userId: "user-1" });
-    assert.deepEqual(calls[6].filter, { _id: "user-1" });
+    assert.deepEqual(calls[4].filter, { user: userId });
+    assert.deepEqual(calls[5].filter, { userId });
+    assert.deepEqual(calls[6].filter, { userId });
+    assert.deepEqual(calls[7].filter, { _id: userId });
 });
 
 test("account deletion aborts on dependent-data failure and leaves the account record untouched", async t => {
-    const { calls, session } = stubAccountDeletion(t, { failAt: "OTPGuard" });
+    const { userId, validDeletionToken, calls, session } = stubAccountDeletion(
+        t,
+        { failAt: "OTPGuard" }
+    );
     const res = responseStub();
 
-    await deleteAccount({ userId: "user-1" }, res);
+    await deleteAccount(
+        { userId, headers: { "x-deletion-token": validDeletionToken } },
+        res
+    );
 
     assert.equal(res.statusCode, 500);
     assert.deepEqual(res.body, { message: "Could not delete your account." });
@@ -246,10 +727,16 @@ test("account deletion aborts on dependent-data failure and leaves the account r
 });
 
 test("account deletion returns 404 without deleting records for an unknown account", async t => {
-    const { calls, session } = stubAccountDeletion(t, { accountExists: false });
+    const { userId, validDeletionToken, calls, session } = stubAccountDeletion(
+        t,
+        { accountExists: false }
+    );
     const res = responseStub();
 
-    await deleteAccount({ userId: "missing-user" }, res);
+    await deleteAccount(
+        { userId, headers: { "x-deletion-token": validDeletionToken } },
+        res
+    );
 
     assert.equal(res.statusCode, 404);
     assert.deepEqual(res.body, { message: "Account not found." });
@@ -259,13 +746,17 @@ test("account deletion returns 404 without deleting records for an unknown accou
 });
 
 test("account deletion does not destroy an unowned Cloudinary asset from the stored URL", async t => {
-    const { session, destroyedPublicIds } = stubAccountDeletion(t, {
-        profilePicture:
-            "https://res.cloudinary.com/demo/image/upload/v12345/just-do-it/profile-pictures/another-users-photo.png"
-    });
+    const { userId, validDeletionToken, session, destroyedPublicIds } =
+        stubAccountDeletion(t, {
+            profilePicture:
+                "https://res.cloudinary.com/demo/image/upload/v12345/just-do-it/profile-pictures/another-users-photo.png"
+        });
     const res = responseStub();
 
-    await deleteAccount({ userId: "user-1" }, res);
+    await deleteAccount(
+        { userId, headers: { "x-deletion-token": validDeletionToken } },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.equal(session.committed, true);
@@ -274,15 +765,21 @@ test("account deletion does not destroy an unowned Cloudinary asset from the sto
 
 test("account deletion destroys only explicitly owned profile photo IDs", async t => {
     const publicId = "just-do-it/profile-pictures/user_user-1";
-    const { session, destroyedPublicIds, cleanupRecords } = stubAccountDeletion(
-        t,
-        {
-            ownedAssets: [{ publicId, userId: "user-1" }]
-        }
-    );
+    const {
+        userId,
+        validDeletionToken,
+        session,
+        destroyedPublicIds,
+        cleanupRecords
+    } = stubAccountDeletion(t, {
+        ownedAssets: [{ publicId, userId: "user-1" }]
+    });
     const res = responseStub();
 
-    await deleteAccount({ userId: "user-1" }, res);
+    await deleteAccount(
+        { userId, headers: { "x-deletion-token": validDeletionToken } },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.equal(session.committed, true);
@@ -297,13 +794,17 @@ test("account deletion destroys only explicitly owned profile photo IDs", async 
 
 test("account deletion cleans up a legacy random public ID only when ownership is recorded", async t => {
     const publicId = "just-do-it/profile-pictures/a8f10b2c3d4e";
-    const { destroyedPublicIds } = stubAccountDeletion(t, {
-        profilePicture: `https://res.cloudinary.com/demo/image/upload/v12345/${publicId}.png`,
-        ownedAssets: [{ publicId, userId: "user-1" }]
-    });
+    const { userId, validDeletionToken, destroyedPublicIds } =
+        stubAccountDeletion(t, {
+            profilePicture: `https://res.cloudinary.com/demo/image/upload/v12345/${publicId}.png`,
+            ownedAssets: [{ publicId, userId: "user-1" }]
+        });
     const res = responseStub();
 
-    await deleteAccount({ userId: "user-1" }, res);
+    await deleteAccount(
+        { userId, headers: { "x-deletion-token": validDeletionToken } },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(
@@ -314,16 +815,22 @@ test("account deletion cleans up a legacy random public ID only when ownership i
 
 test("account deletion keeps a durable retry record when Cloudinary destroy fails", async t => {
     const publicId = "just-do-it/profile-pictures/user_user-1";
-    const { calls, cleanupRecords, destroyedPublicIds } = stubAccountDeletion(
-        t,
-        {
-            ownedAssets: [{ publicId, userId: "user-1" }],
-            failDestroy: true
-        }
-    );
+    const {
+        userId,
+        validDeletionToken,
+        calls,
+        cleanupRecords,
+        destroyedPublicIds
+    } = stubAccountDeletion(t, {
+        ownedAssets: [{ publicId, userId: "user-1" }],
+        failDestroy: true
+    });
     const res = responseStub();
 
-    await deleteAccount({ userId: "user-1" }, res);
+    await deleteAccount(
+        { userId, headers: { "x-deletion-token": validDeletionToken } },
+        res
+    );
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, { success: true });

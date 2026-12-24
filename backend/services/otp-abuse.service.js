@@ -125,7 +125,7 @@ async function allowRequest(scope, value, limit, windowMs, now) {
     return result.count <= limit;
 }
 
-async function reserveScope(scope, value, limit, windowMs, now) {
+async function reserveScope(scope, value, limit, windowMs, now = new Date()) {
     const keyHash = hashKey(scope, value);
     const result = await increment(keyHash, windowMs, now, limit + 1);
     const allowed = result.count <= limit;
@@ -162,7 +162,7 @@ async function deleteKeyHashes(keyHashes) {
     await OTPThrottle.deleteMany({ keyHash: { $in: uniqueKeys } });
 }
 
-function computeRetryAfterMs(buckets, windowMs, now) {
+function computeRetryAfterMs(buckets, windowMs, now = new Date()) {
     let maxRemainingMs = 0;
     for (const bucket of buckets) {
         if (bucket.allowed) continue;
@@ -441,6 +441,8 @@ module.exports = {
     allowRequest,
     allowOtpSend,
     allowOtpVerification,
+    computeRetryAfterMs,
+    reserveScope,
     reserveOtpVerification,
     recordOtpVerificationFailure,
     clearOtpVerificationSuccess,
