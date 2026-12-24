@@ -424,6 +424,8 @@ function stubAccountDeletion(
         userId,
         validDeletionToken,
         deletionTokens,
+        otpRecords,
+        otpGuards,
         sentEmails,
         calls,
         session,
@@ -508,12 +510,15 @@ test("account deletion rejects missing, invalid, expired, cross-user, and replay
     assert.equal(replayRes.statusCode, 403);
 });
 
-test("password-based account deletion requires valid password confirmation and rejects OTP endpoint", async t => {
+test("password-based account deletion supports password confirmation and optional OTP verification", async t => {
     const passwordHash = await bcrypt.hash("CorrectHorseBatteryStaple", 4);
-    const { userId, deletionTokens, calls } = stubAccountDeletion(t, {
-        passwordHash,
-        preseedToken: false
-    });
+    const { userId, deletionTokens, sentEmails, calls } = stubAccountDeletion(
+        t,
+        {
+            passwordHash,
+            preseedToken: false
+        }
+    );
 
     const challengeRes = responseStub();
     await getDeleteChallenge(
@@ -521,14 +526,32 @@ test("password-based account deletion requires valid password confirmation and r
         challengeRes
     );
     assert.equal(challengeRes.statusCode, 200);
-    assert.equal(challengeRes.body.authMethod, "password");
+    assert.equal(challengeRes.body.authMethod, "otp");
+    assert.deepEqual(challengeRes.body.availableMethods, ["otp", "password"]);
     assert.equal(challengeRes.body.isFreshSession, false);
     assert.equal(challengeRes.body.freshAuthRequired, true);
 
-    // Password-based account cannot bypass via OTP endpoint
+    // Password-based account can also request an OTP and confirm with it
     const otpReqRes = responseStub();
-    await sendDeleteAccountOtp({ userId }, otpReqRes);
-    assert.equal(otpReqRes.statusCode, 400);
+    await sendDeleteAccountOtp({ userId, ip: "203.0.113.10" }, otpReqRes);
+    assert.equal(otpReqRes.statusCode, 202);
+    assert.equal(sentEmails.length, 1);
+
+    const otpConfirmRes = responseStub();
+    await confirmAccountDeletion(
+        {
+            userId,
+            ip: "203.0.113.10",
+            body: {
+                otp: sentEmails[0].otp,
+                challengeToken: otpReqRes.body.challengeToken
+            }
+        },
+        otpConfirmRes
+    );
+    assert.equal(otpConfirmRes.statusCode, 200);
+    assert.equal(otpConfirmRes.body.authMethod, "otp");
+    assert.match(otpConfirmRes.body.deletionToken, /^[A-Za-z0-9_-]{43}$/);
 
     // Missing password
     const emptyRes = responseStub();
@@ -542,7 +565,8 @@ test("password-based account deletion requires valid password confirmation and r
         wrongRes
     );
     assert.equal(wrongRes.statusCode, 403);
-    assert.equal(deletionTokens.length, 0);
+    assert.equal(deletionTokens.length, 1);
+    assert.equal(calls.filter(call => call.modelName === "User").length, 0);
 
     // Valid password -> issues short-lived single-use deletionToken
     const okRes = responseStub();
@@ -846,4 +870,55 @@ test("account deletion keeps a durable retry record when Cloudinary destroy fail
         calls.findIndex(call => call.modelName === "ProfilePhotoCleanup") <
             calls.findIndex(call => call.modelName === "User")
     );
+});
+
+test("account deletion OTP enforces 30-second cooldown and reports remaining cooldown in challenge", async t => {
+    const { userId, sentEmails, otpRecords, otpGuards } = stubAccountDeletion(
+        t,
+        {
+            passwordHash: null,
+            googleId: "google-sub-cooldown",
+            preseedToken: false
+        }
+    );
+
+    const firstRes = responseStub();
+    await sendDeleteAccountOtp({ userId, ip: "203.0.113.10" }, firstRes);
+    assert.equal(firstRes.statusCode, 202);
+    assert.equal(firstRes.body.cooldownMs, 30 * 1000);
+    assert.equal(sentEmails.length, 1);
+
+    const challengeRes = responseStub();
+    await getDeleteChallenge(
+        { userId, authIssuedAt: Date.now() },
+        challengeRes
+    );
+    assert.equal(challengeRes.statusCode, 200);
+    assert.equal(challengeRes.body.otpCooldownMs, 30 * 1000);
+    assert.ok(challengeRes.body.otpCooldownRemainingMs > 0);
+    assert.ok(challengeRes.body.otpCooldownRemainingMs <= 30 * 1000);
+    assert.equal(typeof challengeRes.body.otpSentAt, "number");
+
+    const throttledRes = responseStub();
+    await sendDeleteAccountOtp({ userId, ip: "203.0.113.10" }, throttledRes);
+    assert.equal(throttledRes.statusCode, 429);
+    assert.ok(Number(throttledRes.headers["Retry-After"]) >= 1);
+    assert.ok(Number(throttledRes.headers["Retry-After"]) <= 30);
+    assert.ok(throttledRes.body.retryAfterMs > 0);
+    assert.match(throttledRes.body.message, /wait \d+ seconds/i);
+    assert.equal(sentEmails.length, 1);
+
+    // Simulate 31 seconds elapsing so resend succeeds again
+    const past = new Date(Date.now() - 31 * 1000);
+    otpGuards.forEach(guard => {
+        guard.lastSentAt = past;
+    });
+    otpRecords.forEach(record => {
+        record.createdAt = past;
+    });
+
+    const retryRes = responseStub();
+    await sendDeleteAccountOtp({ userId, ip: "203.0.113.10" }, retryRes);
+    assert.equal(retryRes.statusCode, 202);
+    assert.equal(sentEmails.length, 2);
 });

@@ -16,6 +16,7 @@ const cloudinary = require("../config/cloudinary");
 const emailService = require("../services/email.service");
 const { hashOTP, createAuthSession } = require("../services/auth.service");
 const {
+    getOtpCooldownState,
     issueProtectedOtp,
     verifyProtectedOtp
 } = require("../services/otp.service");
@@ -46,6 +47,7 @@ const { getDateString } = require("../utils/date");
 const { logFailure } = require("../utils/safe-log");
 
 const DELETE_ACCOUNT_OTP_PURPOSE = "delete_account";
+const DELETE_ACCOUNT_OTP_COOLDOWN_MS = 30 * 1000;
 const DELETION_TOKEN_TTL_MS = 5 * 60 * 1000;
 const FRESH_AUTH_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -435,16 +437,35 @@ const getDeleteChallenge = async (req, res) => {
             return res.status(404).json({ message: "Account not found." });
         }
 
-        const authMethod = user.passwordHash ? "password" : "otp";
+        const hasPassword = Boolean(user.passwordHash);
+        const authMethod = "otp";
+        const availableMethods = hasPassword ? ["otp", "password"] : ["otp"];
         const isFreshSession =
             typeof req.authIssuedAt === "number" &&
             Date.now() - req.authIssuedAt <= FRESH_AUTH_MAX_AGE_MS;
+        const otpCooldown = user.email
+            ? await getOtpCooldownState({
+                  email: user.email,
+                  purpose: DELETE_ACCOUNT_OTP_PURPOSE,
+                  cooldownMs: DELETE_ACCOUNT_OTP_COOLDOWN_MS
+              })
+            : null;
 
         return res.json({
             authMethod,
+            availableMethods,
             email: user.email,
             isFreshSession,
-            freshAuthRequired: true
+            freshAuthRequired: true,
+            ...(otpCooldown
+                ? {
+                      otpCooldownMs: otpCooldown.cooldownMs,
+                      otpCooldownRemainingMs: otpCooldown.retryAfterMs,
+                      ...(otpCooldown.retryAfterMs > 0 && otpCooldown.sentAt
+                          ? { otpSentAt: otpCooldown.sentAt }
+                          : {})
+                  }
+                : {})
         });
     } catch (error) {
         logFailure("Load account deletion challenge failed.", error);
@@ -465,12 +486,6 @@ const sendDeleteAccountOtp = async (req, res) => {
             return res.status(404).json({ message: "Account not found." });
         }
 
-        if (user.passwordHash) {
-            return res.status(400).json({
-                message: "Password confirmation is required for this account."
-            });
-        }
-
         if (!user.email) {
             return res.status(400).json({
                 message: "No verified email is associated with this account."
@@ -482,6 +497,8 @@ const sendDeleteAccountOtp = async (req, res) => {
             purpose: DELETE_ACCOUNT_OTP_PURPOSE,
             req,
             res,
+            cooldownMs: DELETE_ACCOUNT_OTP_COOLDOWN_MS,
+            cooldownStatus: 429,
             sendEmail: emailService.sendOTPEmail
         });
         return res.status(result.status).json(result.body);
@@ -504,7 +521,13 @@ const confirmAccountDeletion = async (req, res) => {
             return res.status(404).json({ message: "Account not found." });
         }
 
-        const authMethod = user.passwordHash ? "password" : "otp";
+        const hasPassword = Boolean(user.passwordHash);
+        const requestedOtp =
+            req.body &&
+            (req.body.otp !== undefined ||
+                req.body.challengeToken !== undefined) &&
+            req.body.password === undefined;
+        const authMethod = hasPassword && !requestedOtp ? "password" : "otp";
         if (authMethod === "password") {
             const parsed = parseAccountDeletionPassword(req.body);
             if (!parsed.valid) {

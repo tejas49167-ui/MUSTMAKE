@@ -48,19 +48,29 @@ function isOtpLocked(guard, now = new Date()) {
     );
 }
 
-function isWithinCooldown(guard, previousOTP, now = new Date()) {
+function isWithinCooldown(
+    guard,
+    previousOTP,
+    now = new Date(),
+    cooldownMs = OTP_RESEND_COOLDOWN_MS
+) {
     const cooldownStartedAt = guard?.lastSentAt || previousOTP?.createdAt;
     if (
         cooldownStartedAt &&
-        cooldownStartedAt.getTime() > now.getTime() - OTP_RESEND_COOLDOWN_MS
+        cooldownStartedAt.getTime() > now.getTime() - cooldownMs
     ) {
         return cooldownStartedAt.getTime();
     }
     return null;
 }
 
-function buildSendClaimFilter(email, purpose, now) {
-    const resendCutoff = new Date(now.getTime() - OTP_RESEND_COOLDOWN_MS);
+function buildSendClaimFilter(
+    email,
+    purpose,
+    now,
+    cooldownMs = OTP_RESEND_COOLDOWN_MS
+) {
+    const resendCutoff = new Date(now.getTime() - cooldownMs);
     const attemptCutoff = new Date(now.getTime() - OTP_ATTEMPT_WINDOW_MS);
 
     return {
@@ -109,10 +119,15 @@ function buildExpiredAttemptWindowFilter(email, purpose, now) {
     };
 }
 
-async function claimOtpSend(email, purpose, now = new Date()) {
+async function claimOtpSend(
+    email,
+    purpose,
+    now = new Date(),
+    cooldownMs = OTP_RESEND_COOLDOWN_MS
+) {
     try {
         return await OTPGuard.findOneAndUpdate(
-            buildSendClaimFilter(email, purpose, now),
+            buildSendClaimFilter(email, purpose, now, cooldownMs),
             {
                 $set: { lastSentAt: now },
                 $setOnInsert: { email, purpose }
@@ -238,13 +253,36 @@ async function recordFailedVerification(
     }
 }
 
+async function getOtpCooldownState({
+    email,
+    purpose,
+    now = new Date(),
+    cooldownMs = OTP_RESEND_COOLDOWN_MS
+}) {
+    const [guard, previousOTP] = await Promise.all([
+        OTPGuard.findOne({ email, purpose }),
+        OTP.findOne({ email, purpose })
+    ]);
+    const recentSentAt = isWithinCooldown(guard, previousOTP, now, cooldownMs);
+    if (!recentSentAt) {
+        return { sentAt: null, retryAfterMs: 0, cooldownMs };
+    }
+    return {
+        sentAt: recentSentAt,
+        retryAfterMs: Math.max(0, recentSentAt + cooldownMs - now.getTime()),
+        cooldownMs
+    };
+}
+
 async function issueProtectedOtp({
     email,
     purpose,
     req,
     res,
     now = new Date(),
-    sendEmail = sendOTPEmail
+    sendEmail = sendOTPEmail,
+    cooldownMs = OTP_RESEND_COOLDOWN_MS,
+    cooldownStatus = 202
 }) {
     const ip = getClientIp(req);
     const previousOTP = await OTP.findOne({ email, purpose });
@@ -260,8 +298,28 @@ async function issueProtectedOtp({
         };
     }
 
-    const recentSentAt = isWithinCooldown(guard, previousOTP, now);
+    const recentSentAt = isWithinCooldown(guard, previousOTP, now, cooldownMs);
     if (recentSentAt) {
+        const retryAfterMs = Math.max(
+            0,
+            recentSentAt + cooldownMs - now.getTime()
+        );
+        if (cooldownStatus === 429) {
+            const retryAfterSeconds = Math.max(
+                1,
+                Math.ceil(retryAfterMs / 1000)
+            );
+            res?.set?.("Retry-After", String(retryAfterSeconds));
+            return {
+                status: 429,
+                body: {
+                    message: `Please wait ${retryAfterSeconds} seconds before requesting another code.`,
+                    retryAfterMs,
+                    sentAt: recentSentAt,
+                    cooldownMs
+                }
+            };
+        }
         return {
             status: 202,
             body: {
@@ -282,12 +340,16 @@ async function issueProtectedOtp({
         };
     }
 
-    if (!(await claimOtpSend(email, purpose, now))) {
+    if (!(await claimOtpSend(email, purpose, now, cooldownMs))) {
+        const retryAfterSeconds = Math.max(1, Math.ceil(cooldownMs / 1000));
+        res?.set?.("Retry-After", String(retryAfterSeconds));
         return {
             status: 429,
             body: {
                 message:
-                    "Too many code requests. Please wait before trying again."
+                    "Too many code requests. Please wait before trying again.",
+                retryAfterMs: cooldownMs,
+                cooldownMs
             }
         };
     }
@@ -312,6 +374,7 @@ async function issueProtectedOtp({
             success: true,
             challengeToken,
             sentAt: now.getTime(),
+            cooldownMs,
             message: "Verification code sent."
         }
     };
@@ -455,6 +518,7 @@ module.exports = {
     verifyHashesTimingSafe,
     isOtpLocked,
     isWithinCooldown,
+    getOtpCooldownState,
     claimOtpSend,
     incrementOtpFailures,
     resetOtpGuard,

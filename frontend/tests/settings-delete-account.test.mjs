@@ -9,6 +9,8 @@ import {
 
 function createFakeElement(attrs = {}) {
     const listeners = new Map();
+    const classes = new Set(attrs.classes || []);
+    const attributes = new Map();
     return {
         hidden: Boolean(attrs.hidden),
         disabled: Boolean(attrs.disabled),
@@ -16,6 +18,23 @@ function createFakeElement(attrs = {}) {
         textContent: attrs.textContent || "",
         listeners,
         focused: false,
+        classList: {
+            toggle(name, force) {
+                if (force === undefined) {
+                    if (classes.has(name)) classes.delete(name);
+                    else classes.add(name);
+                    return classes.has(name);
+                }
+                if (force) classes.add(name);
+                else classes.delete(name);
+                return Boolean(force);
+            },
+            contains: name => classes.has(name)
+        },
+        setAttribute(name, value) {
+            attributes.set(name, String(value));
+        },
+        getAttribute: name => attributes.get(name) ?? null,
         addEventListener(type, fn) {
             if (!listeners.has(type)) listeners.set(type, []);
             listeners.get(type).push(fn);
@@ -52,6 +71,11 @@ function createStepElements() {
         deleteFeedbackError: createFakeElement({ hidden: true }),
         deleteSorryStep: createFakeElement({ hidden: true }),
         deleteSorryContinue: createFakeElement(),
+        deleteVerifyStep: createFakeElement({ hidden: true }),
+        deleteVerifyForm: createFakeElement(),
+        deleteVerifyError: createFakeElement({ hidden: true }),
+        deleteVerifyContinue: createFakeElement({ textContent: "Verify" }),
+        stayVerifyButton: createFakeElement(),
         deleteFarewellStep: createFakeElement({ hidden: true }),
         deleteFarewellMessage: createFakeElement(),
         deleteAccountError: createFakeElement({ hidden: true }),
@@ -60,11 +84,16 @@ function createStepElements() {
             textContent: "Leave MUSTMAKE"
         }),
         deletePasswordGroup: createFakeElement({ hidden: true }),
+        deletePasswordFieldWrap: createFakeElement({ hidden: false }),
+        deleteGooglePasswordNotice: createFakeElement({ hidden: true }),
         deletePasswordInput: createFakeElement(),
         deleteOtpGroup: createFakeElement({ hidden: true }),
         deleteOtpStatus: createFakeElement(),
         deleteOtpInput: createFakeElement(),
-        deleteSendOtpButton: createFakeElement({ textContent: "Send code" })
+        deleteSendOtpButton: createFakeElement({ textContent: "Send code" }),
+        deleteMethodToggle: createFakeElement({ hidden: false }),
+        deleteModePasswordButton: createFakeElement(),
+        deleteModeOtpButton: createFakeElement({ classes: ["is-active"] })
     };
 }
 
@@ -111,6 +140,18 @@ test("settings page links Delete account to /settings/delete-account without inl
     assert.match(deleteAccountHtml, /We will try to improve MUSTMAKE\./);
     assert.match(
         deleteAccountHtml,
+        /<button[^>]*id="deleteSorryContinue"[^>]*>\s*Verify its you\s*<\/button>/
+    );
+    assert.match(
+        deleteAccountHtml,
+        /<section[^>]*id="deleteVerifyStep"[\s\S]*?<form[^>]*id="deleteVerifyForm"[\s\S]*?<div[^>]*id="deleteVerifyBlock"[\s\S]*?<div[^>]*id="deleteMethodToggle"[^>]*login-method-toggle[\s\S]*?<button[^>]*id="deleteModeOtpButton"[^>]*>\s*Email code\s*<\/button>[\s\S]*?<button[^>]*id="deleteModePasswordButton"[^>]*>\s*Password\s*<\/button>[\s\S]*?<div id="deleteOtpGroup">[\s\S]*?<div id="deletePasswordGroup" hidden>[\s\S]*?<button[^>]*id="deleteVerifyContinue"[^>]*type="submit"[^>]*>\s*Verify\s*<\/button>[\s\S]*?<\/section>\s*<section[^>]*id="deleteFarewellStep"/
+    );
+    assert.doesNotMatch(
+        deleteAccountHtml,
+        /<section[^>]*id="deleteFarewellStep"[\s\S]*?id="deleteVerifyBlock"/
+    );
+    assert.match(
+        deleteAccountHtml,
         /id="deleteFarewellMessage"[^>]*settings-delete-lead/
     );
     assert.match(
@@ -122,7 +163,7 @@ test("settings page links Delete account to /settings/delete-account without inl
         deleteAccountHtml.match(
             /class="settings-flow-button settings-stay-button"[^>]*href="\/index\.html"[^>]*>\s*Stay\s*<\/a>/g
         ) || [];
-    assert.equal(stayMatches.length, 3);
+    assert.equal(stayMatches.length, 4);
     assert.match(
         deleteAccountHtml,
         /<a[^>]*id="stayMustmakeButton"[^>]*href="\/index\.html"[^>]*>\s*Stay\s*<\/a>/
@@ -160,11 +201,15 @@ test("settings page links Delete account to /settings/delete-account without inl
     );
     assert.match(
         settingsCss,
-        /\.settings-delete-flow \.settings-flow-button:not\(\.settings-stay-button\)[^}]*border:\s*0;[^}]*background:\s*transparent;/s
+        /\.settings-delete-flow\s+\.settings-flow-button:not\(\.settings-stay-button\)[^}]*border:\s*0;[^}]*background:\s*transparent;/s
     );
     assert.match(
         settingsCss,
-        /\.settings-delete-flow a\.settings-flow-button\.settings-stay-button[^}]*display:\s*inline-block;[^}]*border:\s*0;[^}]*background:\s*linear-gradient\(135deg,\s*#ffe066 0%,\s*#d4af37 50%,\s*#aa771c 100%\);[^}]*background-clip:\s*text;/s
+        /\.settings-delete-flow\s+a\.settings-flow-button\.settings-stay-button[^}]*display:\s*inline-block;[^}]*border:\s*0;[^}]*background:\s*linear-gradient\(135deg,\s*#ffe066 0%,\s*#d4af37 50%,\s*#aa771c 100%\);[^}]*background-clip:\s*text;/s
+    );
+    assert.match(
+        settingsCss,
+        /\.settings-delete-verify\s*\{[^}]*margin:\s*0 0 0\.25rem;/s
     );
     assert.match(
         settingsCss,
@@ -277,17 +322,23 @@ test("delete-account flow completes feedback -> apology -> farewell before delet
     assert.equal(elements.deleteFarewellStep.hidden, true);
     assert.equal(fetchCalls.length, 0);
 
-    // Continue from apology moves to final farewell step with username and loads challenge.
+    // Clicking "Verify its you" opens the verification step (farewell stays hidden until verified).
     await elements.deleteSorryContinue.emit("click");
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(elements.deleteSorryStep.hidden, true);
+    assert.equal(elements.deleteVerifyStep.hidden, false);
+    assert.equal(elements.deleteFarewellStep.hidden, true);
+    assert.equal(elements.deletePasswordGroup.hidden, false);
+
+    // Enter password and submit Verify -> reveals farewell + delete message.
+    elements.deletePasswordInput.value = "my-secret-password";
+    await elements.deleteVerifyForm.emit("submit");
+    assert.equal(elements.deleteVerifyStep.hidden, true);
     assert.equal(elements.deleteFarewellStep.hidden, false);
     assert.equal(elements.deleteFarewellMessage.textContent, "Bye tejas,");
     assert.equal(elements.stayMustmakeButton.focused, true);
-    assert.equal(elements.deletePasswordGroup.hidden, false);
 
-    // Enter password and click Leave MUSTMAKE -> confirms password then deletes account.
-    elements.deletePasswordInput.value = "my-secret-password";
+    // Click Leave MUSTMAKE -> deletes account using the confirmed token.
     await elements.leaveMustmakeButton.emit("click");
     assert.deepEqual(
         fetchCalls.map(({ url, method }) => ({ url, method })),
@@ -362,9 +413,10 @@ test("delete-account step surfaces errors cleanly and restores Leave MUSTMAKE bu
     const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
     elements.deleteFeedbackInput.value = "Need a break";
     controller.handleFeedbackSubmit();
-    controller.goToFarewellStep();
+    controller.goToVerifyStep();
     await new Promise(resolve => setTimeout(resolve, 0));
     elements.deletePasswordInput.value = "my-secret-password";
+    await controller.confirmVerification();
 
     await controller.performDeleteAccount();
     assert.equal(elements.deleteAccountError.hidden, false);
@@ -432,9 +484,10 @@ test("delete-account clears session and redirects on 401 from DELETE /api/accoun
     const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
     elements.deleteFeedbackInput.value = "Testing expired session";
     controller.handleFeedbackSubmit();
-    controller.goToFarewellStep();
+    controller.goToVerifyStep();
     await new Promise(resolve => setTimeout(resolve, 0));
     elements.deletePasswordInput.value = "my-secret-password";
+    await controller.confirmVerification();
 
     await controller.performDeleteAccount();
     assert.equal(cleared.length, 1);
@@ -506,14 +559,39 @@ test("delete-account supports OTP confirmation flow for Google accounts", async 
     const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
     elements.deleteFeedbackInput.value = "Leaving";
     controller.handleFeedbackSubmit();
-    controller.goToFarewellStep();
+    controller.goToVerifyStep();
     await new Promise(resolve => setTimeout(resolve, 0));
 
+    assert.equal(elements.deleteVerifyStep.hidden, false);
+    assert.equal(elements.deleteFarewellStep.hidden, true);
+    assert.equal(elements.deleteMethodToggle.hidden, false);
     assert.equal(elements.deleteOtpGroup.hidden, false);
     assert.equal(elements.deletePasswordGroup.hidden, true);
+    // OTP is automatically sent when entering verification from "Verify its you".
+    assert.equal(elements.deleteSendOtpButton.disabled, true);
+    assert.equal(elements.deleteSendOtpButton.textContent, "Resend in 30s");
 
-    await elements.deleteSendOtpButton.emit("click");
+    // Switching to Password tab on a Google account shows the Google sign-in notice.
+    await elements.deleteModePasswordButton.emit("click");
+    assert.equal(elements.deletePasswordGroup.hidden, false);
+    assert.equal(elements.deletePasswordFieldWrap.hidden, true);
+    assert.equal(elements.deleteGooglePasswordNotice.hidden, false);
+    assert.equal(elements.deleteVerifyContinue.disabled, true);
+    assert.equal(await controller.confirmVerification(), null);
+
+    // Switching back to Email code restores OTP verification.
+    await elements.deleteModeOtpButton.emit("click");
+    assert.equal(elements.deletePasswordGroup.hidden, true);
+    assert.equal(elements.deleteOtpGroup.hidden, false);
+    assert.equal(elements.deleteVerifyContinue.disabled, false);
+
     elements.deleteOtpInput.value = "123456";
+    await controller.confirmVerification();
+
+    assert.equal(elements.deleteVerifyStep.hidden, true);
+    assert.equal(elements.deleteFarewellStep.hidden, false);
+    assert.equal(elements.deleteFarewellMessage.textContent, "Bye googleuser,");
+
     await controller.performDeleteAccount();
 
     assert.deepEqual(
@@ -599,9 +677,10 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
     };
 
     const controller = initDeleteAccountFlow(doc, stepWin);
-    controller.goToFarewellStep();
+    controller.goToVerifyStep();
     await new Promise(resolve => setTimeout(resolve, 0));
     elements.deletePasswordInput.value = "my-secret-password";
+    await controller.confirmVerification();
     await controller.performDeleteAccount();
     assert.equal(
         stepSessionStorage.getItem("mustmake_account_deleted"),
@@ -704,4 +783,354 @@ test("post-delete account guard marks session, blocks pageshow BFCache, and hold
     });
     assert.deepEqual(signupReplacements, []);
     assert.equal(signupStorage.getItem("mustmake_account_deleted"), null);
+});
+
+test("delete-account shows password verification immediately and keeps it visible if challenge fails", async () => {
+    const elements = createStepElements();
+    const win = {
+        backend_url: "https://api.example.test",
+        location: { replace: () => {} },
+        MUSTMAKE: {
+            hasSignedInUser: () => true,
+            readCachedUser: () => ({ username: "tejas" })
+        },
+        fetch: async () => {
+            throw new Error("Network failure");
+        }
+    };
+
+    const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
+    elements.deleteFeedbackInput.value = "Switching routines";
+    controller.handleFeedbackSubmit();
+    controller.goToVerifyStep();
+
+    // Immediately visible synchronously before challenge fetch settles (Email code opens by default).
+    assert.equal(elements.deleteVerifyStep.hidden, false);
+    assert.equal(elements.deleteFarewellStep.hidden, true);
+    assert.equal(elements.deleteOtpGroup.hidden, false);
+    assert.equal(elements.deletePasswordGroup.hidden, true);
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Stays visible after failed challenge load instead of hiding both groups.
+    assert.equal(elements.deleteOtpGroup.hidden, false);
+    assert.equal(elements.deletePasswordGroup.hidden, true);
+});
+
+test("delete-account OTP sending enforces a 30-second countdown, persists across reload, and handles 429", async () => {
+    const elements = createStepElements();
+    let currentTimeMs = 1_700_000_000_000;
+    const intervals = [];
+    let sendCalls = 0;
+    const sessionStore = new Map();
+    const sessionStorage = {
+        getItem: key => (sessionStore.has(key) ? sessionStore.get(key) : null),
+        setItem: (key, val) => sessionStore.set(key, String(val)),
+        removeItem: key => sessionStore.delete(key)
+    };
+
+    const win = {
+        backend_url: "https://api.example.test",
+        location: { replace: () => {} },
+        MUSTMAKE: {
+            hasSignedInUser: () => true,
+            readCachedUser: () => ({ id: "u-otp", username: "googleuser" })
+        },
+        sessionStorage,
+        now: () => currentTimeMs,
+        setInterval: fn => {
+            const token = { fn, cleared: false };
+            intervals.push(token);
+            return token;
+        },
+        clearInterval: token => {
+            if (token) token.cleared = true;
+        },
+        fetch: async url => {
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        authMethod: "otp",
+                        email: "google@example.test",
+                        otpCooldownMs: 30_000,
+                        otpCooldownRemainingMs: 0
+                    })
+                };
+            }
+            sendCalls += 1;
+            if (sendCalls === 2) {
+                return {
+                    ok: false,
+                    status: 429,
+                    headers: {
+                        get: name => (name === "Retry-After" ? "18" : null)
+                    },
+                    json: async () => ({
+                        message:
+                            "Please wait 18 seconds before requesting another code.",
+                        retryAfterMs: 18_000
+                    })
+                };
+            }
+            return {
+                ok: true,
+                status: 202,
+                json: async () => ({
+                    success: true,
+                    challengeToken: "c".repeat(43),
+                    cooldownMs: 30_000,
+                    message: "Verification code sent."
+                })
+            };
+        }
+    };
+
+    const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
+    elements.deleteFeedbackInput.value = "Leaving";
+    controller.handleFeedbackSubmit();
+    controller.goToVerifyStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Auto-sent on entering verification and started the 30s rest timer.
+    assert.equal(sendCalls, 1);
+    assert.equal(elements.deleteSendOtpButton.disabled, true);
+    assert.equal(elements.deleteSendOtpButton.textContent, "Resend in 30s");
+
+    // Additional clicks during the 30s rest do not call the backend.
+    const blockedResult = await controller.sendDeleteOtp();
+    assert.equal(sendCalls, 1);
+    assert.equal(blockedResult.rateLimited, true);
+    assert.equal(elements.deleteVerifyError.hidden, false);
+
+    // Ticks down cleanly over the 30s interval and re-enables at 30s.
+    currentTimeMs += 15_000;
+    intervals[intervals.length - 1].fn();
+    assert.equal(elements.deleteSendOtpButton.disabled, true);
+    assert.equal(elements.deleteSendOtpButton.textContent, "Resend in 15s");
+
+    currentTimeMs += 15_000;
+    intervals[intervals.length - 1].fn();
+    assert.equal(elements.deleteSendOtpButton.disabled, false);
+    assert.equal(elements.deleteSendOtpButton.textContent, "Resend code");
+    assert.equal(intervals[intervals.length - 1].cleared, true);
+
+    // Reloading while server still has active cooldown restores the countdown.
+    const reloadedElements = createStepElements();
+    const reloadController = initDeleteAccountFlow(
+        createFakeDoc(reloadedElements),
+        {
+            ...win,
+            fetch: async url => {
+                if (url.endsWith("/api/account/delete-challenge")) {
+                    return {
+                        ok: true,
+                        status: 200,
+                        json: async () => ({
+                            authMethod: "otp",
+                            email: "google@example.test",
+                            otpCooldownMs: 30_000,
+                            otpCooldownRemainingMs: 12_000
+                        })
+                    };
+                }
+                return win.fetch(url);
+            }
+        }
+    );
+    reloadedElements.deleteFeedbackInput.value = "Leaving";
+    reloadController.handleFeedbackSubmit();
+    reloadController.goToVerifyStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(reloadedElements.deleteSendOtpButton.disabled, true);
+    assert.equal(
+        reloadedElements.deleteSendOtpButton.textContent,
+        "Resend in 12s"
+    );
+    reloadController.stopOtpCooldownTimer();
+
+    // Advance past the restored cooldown, then test backend 429 enforcement.
+    currentTimeMs += 12_000;
+    await controller.sendDeleteOtp();
+    assert.equal(sendCalls, 2);
+    assert.equal(elements.deleteSendOtpButton.disabled, true);
+    assert.equal(elements.deleteSendOtpButton.textContent, "Resend in 18s");
+    assert.equal(elements.deleteVerifyError.hidden, false);
+    controller.stopOtpCooldownTimer();
+});
+
+test("delete-account blocks farewell/delete until OTP verification succeeds", async () => {
+    const elements = createStepElements();
+    let deleteCalled = false;
+
+    const win = {
+        backend_url: "https://api.example.test",
+        location: { replace: () => {} },
+        MUSTMAKE: {
+            hasSignedInUser: () => true,
+            readCachedUser: () => ({ username: "googleuser" })
+        },
+        fetch: async url => {
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        authMethod: "otp",
+                        email: "google@example.test"
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-otp")) {
+                return {
+                    ok: true,
+                    status: 202,
+                    json: async () => ({
+                        success: true,
+                        challengeToken: "c".repeat(43)
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                return {
+                    ok: false,
+                    status: 403,
+                    json: async () => ({
+                        message: "Invalid or expired code."
+                    })
+                };
+            }
+            deleteCalled = true;
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ success: true })
+            };
+        }
+    };
+
+    const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
+    elements.deleteFeedbackInput.value = "Leaving";
+    controller.handleFeedbackSubmit();
+    controller.goToVerifyStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    elements.deleteOtpInput.value = "000000";
+    await controller.confirmVerification();
+
+    // Invalid OTP stays on verify step and never reveals farewell step.
+    assert.equal(elements.deleteVerifyStep.hidden, false);
+    assert.equal(elements.deleteFarewellStep.hidden, true);
+    assert.equal(elements.deleteVerifyError.hidden, false);
+    assert.equal(
+        elements.deleteVerifyError.textContent,
+        "Invalid or expired code."
+    );
+
+    // Calling performDeleteAccount without a confirmed token bounces back cleanly.
+    const skipped = await controller.performDeleteAccount();
+    assert.equal(skipped, null);
+    assert.equal(deleteCalled, false);
+    assert.equal(elements.deleteVerifyStep.hidden, false);
+    assert.equal(elements.deleteFarewellStep.hidden, true);
+    controller.stopOtpCooldownTimer();
+});
+
+test("delete-account lets password users switch between Password and Email code tabs", async () => {
+    const elements = createStepElements();
+    const sentBodies = [];
+
+    const win = {
+        backend_url: "https://api.example.test",
+        location: { replace: () => {} },
+        MUSTMAKE: {
+            hasSignedInUser: () => true,
+            readCachedUser: () => ({ username: "tejas" })
+        },
+        fetch: async (url, init = {}) => {
+            if (url.endsWith("/api/account/delete-challenge")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        authMethod: "otp",
+                        availableMethods: ["otp", "password"],
+                        email: "tejas@example.test"
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-otp")) {
+                return {
+                    ok: true,
+                    status: 202,
+                    json: async () => ({
+                        success: true,
+                        challengeToken: "c".repeat(43)
+                    })
+                };
+            }
+            if (url.endsWith("/api/account/delete-confirmation")) {
+                sentBodies.push(JSON.parse(init.body));
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        authMethod: "otp",
+                        deletionToken: "d".repeat(43)
+                    })
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ success: true })
+            };
+        }
+    };
+
+    const controller = initDeleteAccountFlow(createFakeDoc(elements), win);
+    elements.deleteFeedbackInput.value = "Switching to Email code";
+    controller.handleFeedbackSubmit();
+    controller.goToVerifyStep();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Opens Email code by default with toggle visible; user can switch to Password.
+    assert.equal(elements.deleteMethodToggle.hidden, false);
+    assert.equal(elements.deleteOtpGroup.hidden, false);
+    assert.equal(elements.deletePasswordGroup.hidden, true);
+    assert.equal(
+        elements.deleteModeOtpButton.classList.contains("is-active"),
+        true
+    );
+    assert.equal(
+        elements.deleteModePasswordButton.classList.contains("is-active"),
+        false
+    );
+
+    // Clicking "Password" switches to Password tab cleanly.
+    await elements.deleteModePasswordButton.emit("click");
+    assert.equal(elements.deletePasswordGroup.hidden, false);
+    assert.equal(elements.deleteOtpGroup.hidden, true);
+    assert.equal(
+        elements.deleteModePasswordButton.classList.contains("is-active"),
+        true
+    );
+    assert.equal(
+        elements.deleteModePasswordButton.getAttribute("aria-pressed"),
+        "true"
+    );
+
+    // Can also switch back to Email code and confirm deletion via the auto-sent OTP.
+    await elements.deleteModeOtpButton.emit("click");
+    elements.deleteOtpInput.value = "654321";
+    await controller.confirmVerification();
+
+    assert.deepEqual(sentBodies, [
+        { otp: "654321", challengeToken: "c".repeat(43) }
+    ]);
+    assert.equal(elements.deleteVerifyStep.hidden, true);
+    assert.equal(elements.deleteFarewellStep.hidden, false);
+    controller.stopOtpCooldownTimer();
 });

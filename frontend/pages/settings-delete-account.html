@@ -100,9 +100,125 @@
                         class="settings-flow-button"
                         type="button"
                     >
-                        Continue
+                        Verify its you
                     </button>
                 </div>
+            </section>
+
+            <section
+                id="deleteVerifyStep"
+                class="settings-delete-step settings-delete-verify-step"
+                aria-labelledby="deleteVerifyHeading"
+                hidden
+            >
+                <h2 id="deleteVerifyHeading" class="settings-delete-title">
+                    Confirm your identity
+                </h2>
+                <form
+                    id="deleteVerifyForm"
+                    class="settings-delete-verify-form"
+                    novalidate
+                >
+                    <div id="deleteVerifyBlock" class="settings-delete-verify">
+                        <div
+                            id="deleteMethodToggle"
+                            class="login-method-toggle settings-delete-method-toggle"
+                            role="group"
+                            aria-label="Verification method"
+                        >
+                            <button
+                                id="deleteModeOtpButton"
+                                type="button"
+                                class="is-active"
+                                data-delete-auth-mode="otp"
+                                aria-pressed="true"
+                            >
+                                Email code
+                            </button>
+                            <button
+                                id="deleteModePasswordButton"
+                                type="button"
+                                data-delete-auth-mode="password"
+                                aria-pressed="false"
+                            >
+                                Password
+                            </button>
+                        </div>
+                        <div id="deleteOtpGroup">
+                            <p
+                                id="deleteOtpStatus"
+                                class="settings-delete-verify-label"
+                            >
+                                Verify your email code to confirm deletion
+                            </p>
+                            <div class="settings-delete-otp-row">
+                                <input
+                                    id="deleteOtpInput"
+                                    class="settings-delete-verify-input"
+                                    type="text"
+                                    inputmode="numeric"
+                                    pattern="[0-9]{6}"
+                                    maxlength="6"
+                                    autocomplete="one-time-code"
+                                    placeholder="6-digit code"
+                                />
+                                <button
+                                    id="deleteSendOtpButton"
+                                    class="settings-flow-button settings-delete-otp-button"
+                                    type="button"
+                                >
+                                    Send code
+                                </button>
+                            </div>
+                        </div>
+                        <div id="deletePasswordGroup" hidden>
+                            <div id="deletePasswordFieldWrap">
+                                <label
+                                    for="deletePasswordInput"
+                                    class="settings-delete-verify-label"
+                                    >Enter your password to confirm
+                                    deletion</label
+                                >
+                                <input
+                                    id="deletePasswordInput"
+                                    class="settings-delete-verify-input"
+                                    type="password"
+                                    autocomplete="current-password"
+                                    placeholder="Password"
+                                />
+                            </div>
+                            <p
+                                id="deleteGooglePasswordNotice"
+                                class="settings-delete-verify-label"
+                                hidden
+                            >
+                                You used Google sign-in for this account.
+                            </p>
+                        </div>
+                    </div>
+                    <p
+                        id="deleteVerifyError"
+                        class="settings-delete-error"
+                        role="alert"
+                        hidden
+                    ></p>
+                    <div class="settings-delete-actions">
+                        <a
+                            id="stayVerifyButton"
+                            class="settings-flow-button settings-stay-button"
+                            href="/index.html"
+                        >
+                            Stay
+                        </a>
+                        <button
+                            id="deleteVerifyContinue"
+                            class="settings-flow-button"
+                            type="submit"
+                        >
+                            Verify
+                        </button>
+                    </div>
+                </form>
             </section>
 
             <section
@@ -122,50 +238,6 @@
                     <p class="settings-delete-line">
                         All the best for your life!
                     </p>
-                </div>
-
-                <div id="deleteVerifyBlock" class="settings-delete-verify">
-                    <div id="deletePasswordGroup" hidden>
-                        <label
-                            for="deletePasswordInput"
-                            class="settings-delete-verify-label"
-                            >Enter your password to confirm deletion</label
-                        >
-                        <input
-                            id="deletePasswordInput"
-                            class="settings-delete-verify-input"
-                            type="password"
-                            autocomplete="current-password"
-                            placeholder="Password"
-                        />
-                    </div>
-                    <div id="deleteOtpGroup" hidden>
-                        <p
-                            id="deleteOtpStatus"
-                            class="settings-delete-verify-label"
-                        >
-                            Verify your email code to confirm deletion
-                        </p>
-                        <div class="settings-delete-otp-row">
-                            <input
-                                id="deleteOtpInput"
-                                class="settings-delete-verify-input"
-                                type="text"
-                                inputmode="numeric"
-                                pattern="[0-9]{6}"
-                                maxlength="6"
-                                autocomplete="one-time-code"
-                                placeholder="6-digit code"
-                            />
-                            <button
-                                id="deleteSendOtpButton"
-                                class="settings-flow-button settings-delete-otp-button"
-                                type="button"
-                            >
-                                Send code
-                            </button>
-                        </div>
-                    </div>
                 </div>
 
                 <p

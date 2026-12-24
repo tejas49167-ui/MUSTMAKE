@@ -322,7 +322,9 @@
     border: 1px solid var(--glass-border);
     border-radius: 999px;
     background: var(--glass-subtle);
-    transition: background-color 160ms ease, border-color 160ms ease;
+    transition:
+        background-color 160ms ease,
+        border-color 160ms ease;
 }
 
 .settings-switch-track::after {
@@ -334,7 +336,9 @@
     border-radius: 50%;
     background: var(--text-secondary);
     content: "";
-    transition: transform 160ms ease, background-color 160ms ease;
+    transition:
+        transform 160ms ease,
+        background-color 160ms ease;
 }
 
 .settings-switch input:checked + .settings-switch-track {
@@ -496,10 +500,33 @@
     gap: 1rem;
 }
 
+.settings-delete-verify-form {
+    display: grid;
+    gap: 0.9rem;
+    margin-top: clamp(2rem, 8vh, 4.5rem);
+}
+
 .settings-delete-verify {
     display: grid;
     gap: 0.75rem;
-    margin-top: 1.5rem;
+    margin: 0 0 0.25rem;
+}
+
+.settings-delete-method-toggle[hidden] {
+    display: none;
+}
+
+.settings-delete-flow .settings-delete-method-toggle {
+    margin-bottom: 0.35rem;
+}
+
+.settings-delete-flow .settings-delete-method-toggle button {
+    background: transparent;
+    cursor: pointer;
+}
+
+.settings-delete-flow .settings-delete-method-toggle button.is-active {
+    background: var(--glass-panel);
 }
 
 .settings-delete-verify[hidden],
@@ -520,6 +547,17 @@
     gap: 1rem;
 }
 
+.settings-delete-otp-button {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.settings-delete-flow button.settings-delete-otp-button:disabled {
+    color: var(--text-secondary);
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
 :root body .settings-delete-verify-input {
     box-sizing: border-box;
     width: 100%;
@@ -532,11 +570,21 @@
     background: transparent;
     font: inherit;
     font-size: 0.95rem;
+    box-shadow: none;
 }
 
-:root body .settings-delete-verify-input:focus {
+:root body .settings-delete-verify-input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+:root body .settings-delete-verify-input:focus,
+:root body .settings-delete-verify-input:focus-visible {
+    border: 0;
     border-bottom: 1px solid var(--text-secondary);
+    background: transparent;
     outline: none;
+    box-shadow: none;
 }
 
 .settings-delete-actions {
@@ -566,7 +614,9 @@
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
 }
 
 :root body a.settings-flow-button:hover,
@@ -590,12 +640,30 @@
     opacity: 0.65;
 }
 
-:root body .settings-delete-flow a.settings-flow-button:not(.settings-stay-button),
-:root body .settings-delete-flow button.settings-flow-button:not(.settings-stay-button),
-:root body .settings-delete-flow .settings-flow-button:not(.settings-stay-button),
-:root body .settings-delete-flow a.settings-flow-button:not(.settings-stay-button):hover,
-:root body .settings-delete-flow button.settings-flow-button:not(.settings-stay-button):hover,
-:root body .settings-delete-flow .settings-flow-button:not(.settings-stay-button):hover {
+:root
+    body
+    .settings-delete-flow
+    a.settings-flow-button:not(.settings-stay-button),
+:root
+    body
+    .settings-delete-flow
+    button.settings-flow-button:not(.settings-stay-button),
+:root
+    body
+    .settings-delete-flow
+    .settings-flow-button:not(.settings-stay-button),
+:root
+    body
+    .settings-delete-flow
+    a.settings-flow-button:not(.settings-stay-button):hover,
+:root
+    body
+    .settings-delete-flow
+    button.settings-flow-button:not(.settings-stay-button):hover,
+:root
+    body
+    .settings-delete-flow
+    .settings-flow-button:not(.settings-stay-button):hover {
     min-height: 44px;
     padding: 0 6px;
     border: 0;
@@ -614,7 +682,10 @@
 :root body a.settings-stay-button,
 :root body a#stayMustmakeButton,
 :root body .settings-stay-button,
-:root body .settings-delete-flow a.settings-flow-button.settings-stay-button:hover,
+:root
+    body
+    .settings-delete-flow
+    a.settings-flow-button.settings-stay-button:hover,
 :root body .settings-delete-flow a.settings-stay-button:hover,
 :root body .settings-delete-flow .settings-stay-button:hover,
 :root body a.settings-stay-button:hover,
@@ -651,7 +722,10 @@
 :root body .settings-delete-flow .settings-leave-button,
 :root body button#leaveMustmakeButton,
 :root body .settings-leave-button,
-:root body .settings-delete-flow button#leaveMustmakeButton:hover:not(:disabled),
+:root
+    body
+    .settings-delete-flow
+    button#leaveMustmakeButton:hover:not(:disabled),
 :root body .settings-delete-flow .settings-leave-button:hover:not(:disabled),
 :root body button#leaveMustmakeButton:hover:not(:disabled),
 :root body .settings-leave-button:hover:not(:disabled) {
