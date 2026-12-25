@@ -121,6 +121,109 @@
     pointer-events: none;
 }
 
+.monitor-direction-hint {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 12px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+}
+
+.monitor-direction-hint[hidden] {
+    display: none;
+}
+
+.monitor-direction-hint-pill {
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #ffffff;
+    font-size: clamp(13px, 3.2vw, 15px);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+.monitor-direction-hint.is-animating {
+    animation: monitor-direction-hint-travel 4s linear both;
+    will-change: transform, opacity;
+}
+
+@keyframes monitor-direction-hint-travel {
+    0% {
+        opacity: 0;
+        transform: translateY(45%);
+    }
+
+    15% {
+        opacity: 1;
+        transform: translateY(10%);
+    }
+
+    45% {
+        opacity: 1;
+        transform: translateY(2%);
+    }
+
+    65% {
+        opacity: 1;
+        transform: translateY(-2%);
+    }
+
+    85% {
+        opacity: 1;
+        transform: translateY(-34%);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-45%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .monitor-direction-hint.is-animating {
+        animation: monitor-direction-hint-fade 4s ease both;
+    }
+}
+
+@keyframes monitor-direction-hint-fade {
+    0% {
+        opacity: 0;
+        transform: translateY(0);
+    }
+
+    15% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    75% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(0);
+    }
+}
+
 .monitor-preview-placeholder {
     position: relative;
     z-index: 4;

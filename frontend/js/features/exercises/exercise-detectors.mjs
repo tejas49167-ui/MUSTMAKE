@@ -1,14 +1,14 @@
 import {
     EXERCISE_THRESHOLDS,
+    JUMPING_JACK_THRESHOLDS,
     PLANK_THRESHOLDS,
     PUSH_UP_THRESHOLDS,
+    SKIPPING_ROPE_THRESHOLDS,
     SQUAT_THRESHOLDS
 } from "./detectors/base.mjs";
 import { ExerciseArmDetector, FrontPullUpDetector } from "./detectors/arms.mjs";
 import {
     JumpingJackDetector,
-    JUMPING_JACK_THRESHOLDS,
-    SKIPPING_ROPE_THRESHOLDS,
     SkippingRopeDetector
 } from "./detectors/cardio.mjs";
 import { PlankTimerDetector } from "./detectors/plank.mjs";

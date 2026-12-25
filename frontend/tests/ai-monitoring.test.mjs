@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { register } from "node:module";
 
 // ---------------------------------------------------------------------------
@@ -332,8 +333,24 @@ function createMonitorDom() {
     const smartOverlay = new FakeElement("div", {
         classes: ["monitor-smart-overlay"]
     });
+    const directionHint = new FakeElement("div", {
+        id: "monitorDirectionHint",
+        classes: ["monitor-direction-hint"]
+    });
+    directionHint.hidden = true;
+    const directionHintPill = new FakeElement("span", {
+        classes: ["monitor-direction-hint-pill"]
+    });
+    directionHint.append(directionHintPill);
 
-    preview.append(video, canvas, placeholder, smartCameraPrompt, smartOverlay);
+    preview.append(
+        video,
+        canvas,
+        placeholder,
+        smartCameraPrompt,
+        smartOverlay,
+        directionHint
+    );
     previewSlot.append(preview);
 
     const monitorControls = new FakeElement("div", {
@@ -390,6 +407,8 @@ function createMonitorDom() {
         placeholder,
         smartCameraPrompt,
         smartOverlay,
+        directionHint,
+        directionHintPill,
         monitorControls,
         finishButton,
         summary,
@@ -737,7 +756,7 @@ const {
     saveReviewedWorkout
 } = await import("../js/features/exercises/workout-save-flow.js");
 
-const { mountAiMonitor } =
+const { getCameraDirectionHint, mountAiMonitor } =
     await import("../js/features/exercises/ai-monitor.js");
 
 const {
@@ -746,6 +765,7 @@ const {
     SMART_CAMERA_MODE_CHANGE_EVENT,
     setCameraMirrorPreference,
     setExerciseSoundPreference,
+    setFrontViewPreference,
     setSmartCameraModePreference
 } = await import("../js/features/exercises/camera-preference.js");
 
@@ -1687,8 +1707,25 @@ test("mountAiMonitor runs lifecycle, processes pose reps, handles GPU->CPU fallb
         assert.equal(dom.status.textContent, "Monitoring");
         assert.equal(dom.cameraStatus.textContent, "Camera connected");
         assert.equal(dom.feedback.textContent, "Get set.");
+        assert.equal(dom.directionHint.hidden, false);
+        assert.equal(
+            dom.directionHintPill.textContent,
+            "Turn side-on to the camera"
+        );
+        assert.equal(
+            dom.directionHint.classList.contains("is-animating"),
+            true
+        );
         assert.equal(controller.canSwitch(), true);
         assert.deepEqual(sessionStates, [false, true]);
+
+        // Direction hint hides once animation finishes and does not restart per frame/rep
+        dom.directionHint.dispatchEvent(new Event("animationend"));
+        assert.equal(dom.directionHint.hidden, true);
+        assert.equal(
+            dom.directionHint.classList.contains("is-animating"),
+            false
+        );
 
         const pumpFrames = count => {
             for (let i = 0; i < count; i += 1) {
@@ -1702,6 +1739,7 @@ test("mountAiMonitor runs lifecycle, processes pose reps, handles GPU->CPU fallb
 
         assert.equal(dom.countOutput.textContent, "1");
         assert.equal(env.audioInstances[0].playCalls, 1);
+        assert.equal(dom.directionHint.hidden, true);
 
         // Preference change events update preview & smart camera mode
         setCameraMirrorPreference(false);
@@ -1724,18 +1762,24 @@ test("mountAiMonitor runs lifecycle, processes pose reps, handles GPU->CPU fallb
         assert.equal(dom.countOutput.textContent, "2");
         assert.equal(env.audioInstances[0].playCalls, 1);
 
-        // Background pause via visibilitychange stops stream and updates feedback
+        // Background pause via visibilitychange stops stream, hides hint, and updates feedback
         env.document.hidden = true;
         env.document.dispatchEvent(new Event("visibilitychange"));
         assert.equal(activeTrack.stopped, true);
         assert.equal(dom.feedback.textContent, "Paused in background.");
+        assert.equal(dom.directionHint.hidden, true);
 
-        // Resume when visible again reacquires camera and sets "Welcome back."
+        // Resume when visible again reacquires camera, replays hint once, and sets "Welcome back."
         env.document.hidden = false;
         env.document.dispatchEvent(new Event("visibilitychange"));
         await flushMicrotasks(15);
         assert.equal(dom.cameraStatus.textContent, "Camera connected");
         assert.equal(dom.feedback.textContent, "Welcome back.");
+        assert.equal(dom.directionHint.hidden, false);
+        assert.equal(
+            dom.directionHint.classList.contains("is-animating"),
+            true
+        );
 
         // Snapshot reflects live session state
         assert.deepEqual(controller.snapshot(), {
@@ -1747,11 +1791,12 @@ test("mountAiMonitor runs lifecycle, processes pose reps, handles GPU->CPU fallb
             reviewedCount: "0"
         });
 
-        // Disconnecting active track moves lifecycle to error with finish button still enabled
+        // Disconnecting active track moves lifecycle to error, stops camera, and hides hint
         activeTrack.onended();
         assert.equal(dom.status.dataset.state, "error");
         assert.equal(dom.status.textContent, "Camera disconnected.");
         assert.equal(dom.finishButton.disabled, false);
+        assert.equal(dom.directionHint.hidden, true);
 
         const disposedSnapshot = controller.dispose();
         assert.equal(cpuClosed, true);
@@ -1871,6 +1916,151 @@ test("mountAiMonitor handles insecure context, unsupported mediaDevices, camera 
         assert.deepEqual(env.replacedUrls, ["/today"]);
         c4.dispose();
     } finally {
+        env.restore();
+    }
+});
+
+test("getCameraDirectionHint matches every exercise and frontView preference", () => {
+    for (const slug of [
+        "squats",
+        "plank",
+        "biceps-curls",
+        "triceps-extension"
+    ]) {
+        assert.equal(
+            getCameraDirectionHint(slug, false),
+            "Turn side-on to the camera"
+        );
+        assert.equal(
+            getCameraDirectionHint(slug, true),
+            "Turn side-on to the camera"
+        );
+    }
+
+    for (const slug of [
+        "shoulder-press",
+        "lateral-raises",
+        "jumping-jacks",
+        "skipping-rope"
+    ]) {
+        assert.equal(getCameraDirectionHint(slug, false), "Face the camera");
+        assert.equal(getCameraDirectionHint(slug, true), "Face the camera");
+    }
+
+    for (const slug of ["push-ups", "pull-ups"]) {
+        assert.equal(
+            getCameraDirectionHint(slug, false),
+            "Turn side-on to the camera"
+        );
+        assert.equal(getCameraDirectionHint(slug, true), "Face the camera");
+    }
+
+    assert.equal(getCameraDirectionHint("running", false), null);
+});
+
+test("mountAiMonitor shows front-view hint when enabled and processes every frame for skipping-rope", async () => {
+    const env = setupBrowserEnv();
+    const originalPerfNow = performance.now.bind(performance);
+    let fakeNow = 1000;
+    performance.now = () => fakeNow;
+    try {
+        const track = {
+            stopped: false,
+            onended: null,
+            getCapabilities: () => ({}),
+            stop() {
+                this.stopped = true;
+            }
+        };
+        env.navigator.mediaDevices.getUserMedia = async () => ({
+            getTracks: () => [track],
+            getVideoTracks: () => [track]
+        });
+
+        let detectCalls = 0;
+        globalThis.__mediapipeMock = {
+            async forVisionTasks() {
+                return { wasm: true };
+            },
+            async createFromOptions() {
+                return {
+                    close() {},
+                    detectForVideo() {
+                        detectCalls += 1;
+                        return { landmarks: [] };
+                    }
+                };
+            }
+        };
+
+        // 1. Front View push-ups shows "Face the camera" inside .monitor-preview (outside video & canvas)
+        setFrontViewPreference(true);
+        const pushUpDom = createMonitorDom();
+        const pushUpMonitor = mountAiMonitor(pushUpDom.root, {
+            slug: "push-ups",
+            name: "Push-ups",
+            fields: []
+        });
+        await flushMicrotasks(15);
+        assert.equal(pushUpDom.directionHint.parentNode, pushUpDom.preview);
+        assert.notEqual(pushUpDom.directionHint.parentNode, pushUpDom.video);
+        assert.notEqual(pushUpDom.directionHint.parentNode, pushUpDom.canvas);
+        assert.equal(
+            pushUpDom.directionHintPill.textContent,
+            "Face the camera"
+        );
+        assert.equal(pushUpDom.directionHint.hidden, false);
+
+        // Non-skipping exercise still throttles frames < 110ms apart
+        detectCalls = 0;
+        for (let i = 0; i < 4; i += 1) {
+            fakeNow += 16;
+            env.flushRaf(fakeNow);
+        }
+        assert.equal(detectCalls, 1);
+        pushUpMonitor.dispose();
+        assert.equal(pushUpDom.directionHint.hidden, true);
+
+        // 2. Skipping rope shows "Face the camera" and processes every RAF frame (even 16ms apart)
+        setFrontViewPreference(false);
+        const skipDom = createMonitorDom();
+        const skipMonitor = mountAiMonitor(skipDom.root, {
+            slug: "skipping-rope",
+            name: "Skipping Rope",
+            fields: []
+        });
+        await flushMicrotasks(15);
+        assert.equal(skipDom.directionHintPill.textContent, "Face the camera");
+
+        detectCalls = 0;
+        for (let i = 0; i < 4; i += 1) {
+            fakeNow += 16;
+            env.flushRaf(fakeNow);
+        }
+        assert.equal(detectCalls, 4);
+        skipMonitor.dispose();
+
+        // 3. Verify exercise-detail.js renders the direction hint inside .monitor-preview with role="status"
+        const detailSource = await readFile(
+            new URL(
+                "../js/features/exercises/exercise-detail.js",
+                import.meta.url
+            ),
+            "utf8"
+        );
+        const previewBlock = detailSource.match(
+            /<div class="monitor-preview">([\s\S]*?)<p class="monitor-privacy-note">/
+        )?.[1];
+        assert.ok(previewBlock);
+        assert.match(previewBlock, /id="monitorDirectionHint"/);
+        assert.match(previewBlock, /role="status"/);
+        assert.ok(
+            previewBlock.indexOf('id="monitorDirectionHint"') >
+                previewBlock.indexOf("</canvas>")
+        );
+    } finally {
+        performance.now = originalPerfNow;
+        delete globalThis.__mediapipeMock;
         env.restore();
     }
 });

@@ -19,6 +19,7 @@ import {
 export function createCameraPoseController({
     video,
     isPlank,
+    processEveryFrame = false,
     smartCameraPreview,
     renderer,
     setCameraStatus,
@@ -30,6 +31,8 @@ export function createCameraPoseController({
     isPageInactive,
     clearBackgroundPause,
     onStarted,
+    onResumed,
+    onCameraStopped,
     onPoseFrame,
     onFatalError,
     onTrackDisconnected
@@ -62,6 +65,7 @@ export function createCameraPoseController({
         detachCameraStream(video);
         smartCameraPreview.refresh();
         setCameraStatus("Camera off");
+        onCameraStopped?.();
 
         renderer.clear();
     }
@@ -156,7 +160,8 @@ export function createCameraPoseController({
         }
 
         if (
-            now - lastInferenceAt >= INFERENCE_INTERVAL_MS &&
+            (processEveryFrame ||
+                now - lastInferenceAt >= INFERENCE_INTERVAL_MS) &&
             video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
         ) {
             lastInferenceAt = now;
@@ -257,6 +262,7 @@ export function createCameraPoseController({
                 lastTimestamp = 0;
                 renderer.resize();
                 setFeedback("Welcome back.");
+                onResumed?.();
                 animationFrame = requestAnimationFrame(processFrames);
             } catch (error) {
                 if (

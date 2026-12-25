@@ -10,6 +10,40 @@ import {
 } from "../camera-preference.js";
 import { formatTime, roundedDuration } from "../ai-monitor-feedback.js";
 
+const DIRECTION_HINT_DURATION_MS = 4200;
+
+const SIDE_VIEW_EXERCISES = new Set([
+    "squats",
+    "plank",
+    "biceps-curls",
+    "triceps-extension"
+]);
+
+const FRONT_VIEW_EXERCISES = new Set([
+    "shoulder-press",
+    "lateral-raises",
+    "jumping-jacks",
+    "skipping-rope"
+]);
+
+const TOGGLEABLE_VIEW_EXERCISES = new Set(["push-ups", "pull-ups"]);
+
+/**
+ * Returns the camera orientation instruction for an AI exercise.
+ */
+export function getCameraDirectionHint(slug, frontView = false) {
+    if (SIDE_VIEW_EXERCISES.has(slug)) {
+        return "Turn side-on to the camera";
+    }
+    if (FRONT_VIEW_EXERCISES.has(slug)) {
+        return "Face the camera";
+    }
+    if (TOGGLEABLE_VIEW_EXERCISES.has(slug)) {
+        return frontView ? "Face the camera" : "Turn side-on to the camera";
+    }
+    return null;
+}
+
 /**
  * Queries all DOM elements required by the AI exercise monitor.
  */
@@ -24,6 +58,7 @@ export function getMonitorElements(root) {
         previewSlot: root.querySelector(".monitor-preview-slot"),
         smartCameraPrompt: root.querySelector("#monitorSmartScrollPrompt"),
         smartOverlay: root.querySelector(".monitor-smart-overlay"),
+        directionHint: root.querySelector("#monitorDirectionHint"),
         monitor: root.querySelector(".exercise-monitor"),
         placeholder: root.querySelector(".monitor-preview-placeholder"),
         status,
@@ -56,6 +91,9 @@ export function createMonitorUi({
     setLifecycle,
     getReview
 }) {
+    let hintTimeout = null;
+    let hintCleanup = null;
+
     function applyCameraMirrorPreference() {
         elements.preview.dataset.mirrored = String(getCameraMirrorPreference());
     }
@@ -76,6 +114,58 @@ export function createMonitorUi({
                 roundedDuration(elapsedMs)
             );
         }
+    }
+
+    function hideDirectionHint() {
+        if (hintTimeout != null) {
+            clearTimeout(hintTimeout);
+            hintTimeout = null;
+        }
+        if (hintCleanup) {
+            hintCleanup();
+            hintCleanup = null;
+        }
+
+        const hint = elements.directionHint;
+        if (!hint) return;
+
+        hint.classList.remove("is-animating");
+        hint.hidden = true;
+        const pill = hint.querySelector(".monitor-direction-hint-pill");
+        if (pill) {
+            pill.textContent = "";
+        } else {
+            hint.textContent = "";
+        }
+    }
+
+    function showDirectionHint(message) {
+        hideDirectionHint();
+
+        const hint = elements.directionHint;
+        if (!hint || !message) return;
+
+        const pill = hint.querySelector(".monitor-direction-hint-pill");
+        if (pill) {
+            pill.textContent = message;
+        } else {
+            hint.textContent = message;
+        }
+
+        hint.hidden = false;
+        hint.classList.remove("is-animating");
+        void hint.offsetWidth;
+        hint.classList.add("is-animating");
+
+        const onAnimationEnd = () => hideDirectionHint();
+        hint.addEventListener("animationend", onAnimationEnd);
+        hintCleanup = () => {
+            hint.removeEventListener("animationend", onAnimationEnd);
+        };
+        hintTimeout = window.setTimeout(
+            hideDirectionHint,
+            DIRECTION_HINT_DURATION_MS
+        );
     }
 
     function setStatus(state, message) {
@@ -158,6 +248,8 @@ export function createMonitorUi({
         setCameraStatus,
         renderCount,
         renderTime,
+        showDirectionHint,
+        hideDirectionHint,
         setStatus,
         bindEvents
     };

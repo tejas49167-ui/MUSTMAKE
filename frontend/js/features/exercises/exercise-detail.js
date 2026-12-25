@@ -182,6 +182,9 @@
                             <strong id="monitorSmartScrollPrompt" hidden>Scroll ↓</strong>
                         </div>
                         <div class="monitor-smart-overlay"></div>
+                        <div id="monitorDirectionHint" class="monitor-direction-hint" role="status" aria-live="polite" hidden>
+                            <span class="monitor-direction-hint-pill"></span>
+                        </div>
                     </div>
                 </div>
 

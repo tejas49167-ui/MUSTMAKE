@@ -21,11 +21,15 @@ import {
     getStrictAiPreference
 } from "./camera-preference.js";
 import { createAudioCues } from "./monitor/audio-cues.js";
-import { createMonitorUi, getMonitorElements } from "./monitor/monitor-ui.js";
+import {
+    createMonitorUi,
+    getCameraDirectionHint,
+    getMonitorElements
+} from "./monitor/monitor-ui.js";
 import { createCameraPoseController } from "./monitor/camera-pose-lifecycle.js";
 import { createMonitorSessionState } from "./monitor/session-state.js";
 
-export { getSmartCameraPromptState };
+export { getCameraDirectionHint, getSmartCameraPromptState };
 
 /**
  * Mounts and orchestrates the AI exercise monitor for the given exercise root element.
@@ -54,10 +58,12 @@ export function mountAiMonitor(
             ? Math.min(MAX_REPETITIONS, getReviewedField(exercise).max)
             : MAX_REPETITIONS;
 
+    const frontView = getFrontViewPreference();
+    const directionHint = getCameraDirectionHint(exercise.slug, frontView);
     const elements = getMonitorElements(root);
     const detector = createExerciseDetector(exercise.slug, {
         mode: getStrictAiPreference() ? "strict" : "forgiving",
-        frontView: getFrontViewPreference()
+        frontView
     });
     const { setFeedback, setExerciseFeedback, updateClock } =
         createMonitorFeedback({
@@ -194,7 +200,11 @@ export function mountAiMonitor(
         renderer.draw(landmarks);
 
         const previousCount = sessionState.getRawCount();
-        const result = detector.update(landmarks, now);
+        const videoSize = {
+            width: elements.video.videoWidth || 1,
+            height: elements.video.videoHeight || 1
+        };
+        const result = detector.update(landmarks, now, videoSize);
 
         if (isPlank) {
             sessionState.setElapsedMs(result.elapsedMs);
@@ -214,6 +224,7 @@ export function mountAiMonitor(
     cameraPose = createCameraPoseController({
         video: elements.video,
         isPlank,
+        processEveryFrame: isJumpCount,
         smartCameraPreview,
         renderer,
         setCameraStatus: ui.setCameraStatus,
@@ -233,7 +244,12 @@ export function mountAiMonitor(
             sessionState.markSessionStarted();
             ui.setStatus("running", "Monitoring");
             setFeedback("Get set.");
+            ui.showDirectionHint(directionHint);
         },
+        onResumed: () => {
+            ui.showDirectionHint(directionHint);
+        },
+        onCameraStopped: ui.hideDirectionHint,
         onPoseFrame: updateCurrentPose,
         onTrackDisconnected: () => {
             sessionState.endActiveInterval();
@@ -267,6 +283,7 @@ export function mountAiMonitor(
 
         review.dispose();
         cameraPose.releaseMonitoring();
+        ui.hideDirectionHint();
 
         listeners.abort();
         renderer.destroy();

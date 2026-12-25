@@ -1,23 +1,15 @@
 import {
     RepDetector,
     EXERCISE_LANDMARK_REQUIREMENTS,
+    JUMPING_JACK_THRESHOLDS,
+    SKIPPING_ROPE_THRESHOLDS,
     detectionThresholds,
     getDetectionMode,
     visibleRequirement
 } from "./base.mjs";
-import { MIN_SEGMENT_LENGTH, angleAt, distance2d } from "./geometry.mjs";
+import { HEAD_LANDMARKS, angleAt, distance2d, visible } from "./geometry.mjs";
 
-export const JUMPING_JACK_THRESHOLDS = Object.freeze({
-    visibility: 0.35,
-    armsDownMax: 0.48,
-    armsUpMin: 0.58,
-    feetClosedMax: 0.85,
-    feetOpenMin: 0.92,
-    settleMs: 0,
-    establishMs: 120,
-    returnMs: 0,
-    minRepIntervalMs: 320
-});
+export { JUMPING_JACK_THRESHOLDS, SKIPPING_ROPE_THRESHOLDS };
 
 export class JumpingJackDetector extends RepDetector {
     constructor(thresholds = JUMPING_JACK_THRESHOLDS, options = {}) {
@@ -25,37 +17,44 @@ export class JumpingJackDetector extends RepDetector {
         super(
             detectionThresholds(thresholds, mode),
             "Get set.",
-            "Can't see hands/legs."
+            "Can't see hands/legs.",
+            options
         );
     }
 
-    update(landmarks, now = performance.now()) {
-        const t = this.thresholds;
-        const required = EXERCISE_LANDMARK_REQUIREMENTS["jumping-jacks"].any;
-        if (!visibleRequirement(landmarks, required, t.visibility)) {
+    update(landmarks, now = performance.now(), videoSize = null) {
+        const { points, scale } = this.scalePose(landmarks, videoSize);
+        if (!points) {
             this.loseTracking(now);
             return this.result(null);
         }
-        const shoulderWidth = Math.abs(landmarks[11].x - landmarks[12].x);
-        const hipWidth = Math.abs(landmarks[23].x - landmarks[24].x);
-        if (shoulderWidth < 0.02 || hipWidth < 0.015) {
+
+        const t = this.thresholds;
+        const minSeg = this.segmentFloor(scale);
+        const required = EXERCISE_LANDMARK_REQUIREMENTS["jumping-jacks"].any;
+        if (!visibleRequirement(points, required, t.visibility)) {
+            this.loseTracking(now);
+            return this.result(null);
+        }
+
+        const shoulderWidth = distance2d(points[11], points[12]);
+        const hipWidth = distance2d(points[23], points[24]);
+        if (shoulderWidth < minSeg || hipWidth < minSeg) {
             this.loseTracking(now);
             return this.result(null);
         }
 
         this.resumeTracking(now);
-        const armHeight =
-            (landmarks[11].y -
-                landmarks[15].y +
-                (landmarks[12].y - landmarks[16].y)) /
-            (2 * shoulderWidth);
-        const legWidth = Math.abs(landmarks[27].x - landmarks[28].x) / hipWidth;
+        const nose = points[HEAD_LANDMARKS.nose];
+        const ankleGap = Math.abs(points[27].x - points[28].x);
+        const legRatio = ankleGap / hipWidth;
 
-        const armsOpen = armHeight >= t.armsUpMin;
-        const legsOpen = legWidth >= t.feetOpenMin;
-        const jumping = armsOpen || legsOpen;
-        const closed =
-            armHeight <= t.armsDownMax && legWidth <= t.feetClosedMax;
+        const wristsBelowShoulders =
+            points[15].y > points[11].y && points[16].y > points[12].y;
+        const wristsAboveNose = points[15].y < nose.y && points[16].y < nose.y;
+
+        const jumping = wristsAboveNose && legRatio >= t.feetOpenMin;
+        const closed = wristsBelowShoulders && legRatio <= t.feetClosedMax;
 
         if (this.state === "unknown") {
             this.feedback = "Get set.";
@@ -84,19 +83,10 @@ export class JumpingJackDetector extends RepDetector {
                 this.clearPending();
             }
         }
+
         return this.result(jumping ? "open" : closed ? "closed" : this.state);
     }
 }
-
-export const SKIPPING_ROPE_THRESHOLDS = Object.freeze({
-    visibility: 0.35,
-    minFootClearance: 0.04,
-    landingTolerance: 0.018,
-    settleMs: 0,
-    establishMs: 120,
-    returnMs: 0,
-    minRepIntervalMs: 240
-});
 
 export class SkippingRopeDetector extends RepDetector {
     constructor(thresholds = SKIPPING_ROPE_THRESHOLDS, options = {}) {
@@ -104,39 +94,69 @@ export class SkippingRopeDetector extends RepDetector {
         super(
             detectionThresholds(thresholds, mode),
             "Get set.",
-            "Can't see legs."
+            "Can't see legs.",
+            options
         );
         this.baselineHipY = null;
+        this.baselineLeftAnkleY = null;
+        this.baselineRightAnkleY = null;
     }
 
     resetMovement() {
         super.resetMovement();
         this.baselineHipY = null;
+        this.baselineLeftAnkleY = null;
+        this.baselineRightAnkleY = null;
     }
 
-    update(landmarks, now = performance.now()) {
-        const t = this.thresholds;
-        const required = EXERCISE_LANDMARK_REQUIREMENTS["skipping-rope"].any;
-        if (!visibleRequirement(landmarks, required, t.visibility)) {
+    estimateBodyHeight(points, minSeg) {
+        const shoulderMidY = (points[11].y + points[12].y) / 2;
+        const ankleMidY = (points[27].y + points[28].y) / 2;
+        const nose = points[HEAD_LANDMARKS.nose];
+        if (
+            visible(nose, this.thresholds.visibility) &&
+            nose.y < shoulderMidY
+        ) {
+            const noseToAnkle = ankleMidY - nose.y;
+            return noseToAnkle >= minSeg ? noseToAnkle * 1.1 : null;
+        }
+        const shoulderToAnkle = ankleMidY - shoulderMidY;
+        return shoulderToAnkle >= minSeg ? shoulderToAnkle * 1.22 : null;
+    }
+
+    update(landmarks, now = performance.now(), videoSize = null) {
+        const { points, scale } = this.scalePose(landmarks, videoSize);
+        if (!points) {
             this.loseTracking(now);
             return this.result(null);
         }
-        const leftLeg = angleAt(landmarks[23], landmarks[25], landmarks[27]);
-        const rightLeg = angleAt(landmarks[24], landmarks[26], landmarks[28]);
-        const hipY = (landmarks[23].y + landmarks[24].y) / 2;
-        const torsoLength =
-            (distance2d(landmarks[11], landmarks[23]) +
-                distance2d(landmarks[12], landmarks[24])) /
-            2;
+
+        const t = this.thresholds;
+        const minSeg = this.segmentFloor(scale);
+        const required = EXERCISE_LANDMARK_REQUIREMENTS["skipping-rope"].any;
+        if (!visibleRequirement(points, required, t.visibility)) {
+            this.loseTracking(now);
+            return this.result(null);
+        }
+
+        const leftLeg = angleAt(points[23], points[25], points[27], minSeg);
+        const rightLeg = angleAt(points[24], points[26], points[28], minSeg);
+        const bodyHeight = this.estimateBodyHeight(points, minSeg);
+        const hipY = (points[23].y + points[24].y) / 2;
+        const leftAnkleY = points[27].y;
+        const rightAnkleY = points[28].y;
+
+        if (leftLeg == null || rightLeg == null || bodyHeight == null) {
+            this.loseTracking(now);
+            return this.result(null);
+        }
 
         if (
-            leftLeg == null ||
-            rightLeg == null ||
             Math.abs(leftLeg - rightLeg) > 90 ||
-            Math.abs(landmarks[27].x - landmarks[28].x) > 0.45 ||
-            torsoLength < MIN_SEGMENT_LENGTH
+            Math.abs(points[27].x - points[28].x) >
+                bodyHeight * t.maxAnkleSpreadBodyRatio
         ) {
-            this.loseTracking(now);
+            this.failFormCheck(now);
             return this.result(null);
         }
 
@@ -147,31 +167,76 @@ export class SkippingRopeDetector extends RepDetector {
                 this.baselineHipY == null
                     ? hipY
                     : this.baselineHipY * 0.8 + hipY * 0.2;
-            if (leftLeg > 140 && rightLeg > 140) {
+            this.baselineLeftAnkleY =
+                this.baselineLeftAnkleY == null
+                    ? leftAnkleY
+                    : this.baselineLeftAnkleY * 0.8 + leftAnkleY * 0.2;
+            this.baselineRightAnkleY =
+                this.baselineRightAnkleY == null
+                    ? rightAnkleY
+                    : this.baselineRightAnkleY * 0.8 + rightAnkleY * 0.2;
+
+            if (
+                leftLeg > t.minStandingKneeAngle &&
+                rightLeg > t.minStandingKneeAngle
+            ) {
                 this.holdTransition("grounded", now, t.establishMs, () => {
                     this.state = "grounded";
                     this.baselineHipY = hipY;
+                    this.baselineLeftAnkleY = leftAnkleY;
+                    this.baselineRightAnkleY = rightAnkleY;
                 });
             } else {
                 this.clearPending();
             }
         } else {
-            const rise = (this.baselineHipY - hipY) / torsoLength;
+            const hipRise = (this.baselineHipY - hipY) / bodyHeight;
+            const leftAnkleRise =
+                (this.baselineLeftAnkleY - leftAnkleY) / bodyHeight;
+            const rightAnkleRise =
+                (this.baselineRightAnkleY - rightAnkleY) / bodyHeight;
+
             if (this.state === "grounded") {
-                if (rise >= t.minFootClearance) {
+                const allRose =
+                    hipRise >= t.minRiseRatio &&
+                    leftAnkleRise >= t.minRiseRatio &&
+                    rightAnkleRise >= t.minRiseRatio;
+
+                if (allRose) {
                     this.holdTransition("airborne", now, t.settleMs, () => {
                         this.state = "airborne";
                     });
                 } else {
                     this.clearPending();
-                    this.baselineHipY = this.baselineHipY * 0.96 + hipY * 0.04;
+                    if (
+                        leftAnkleRise <= t.landingToleranceRatio &&
+                        rightAnkleRise <= t.landingToleranceRatio
+                    ) {
+                        this.baselineHipY =
+                            this.baselineHipY * 0.96 + hipY * 0.04;
+                        this.baselineLeftAnkleY =
+                            this.baselineLeftAnkleY * 0.96 + leftAnkleY * 0.04;
+                        this.baselineRightAnkleY =
+                            this.baselineRightAnkleY * 0.96 +
+                            rightAnkleY * 0.04;
+                    }
                 }
             } else if (this.state === "airborne") {
-                if (rise <= t.landingTolerance) {
+                const allLanded =
+                    hipRise <= t.landingToleranceRatio &&
+                    leftAnkleRise <= t.landingToleranceRatio &&
+                    rightAnkleRise <= t.landingToleranceRatio;
+
+                if (allLanded) {
                     this.holdTransition("grounded", now, t.returnMs, () => {
                         this.state = "grounded";
                         this.baselineHipY =
                             this.baselineHipY * 0.85 + hipY * 0.15;
+                        this.baselineLeftAnkleY =
+                            this.baselineLeftAnkleY * 0.85 + leftAnkleY * 0.15;
+                        this.baselineRightAnkleY =
+                            this.baselineRightAnkleY * 0.85 +
+                            rightAnkleY * 0.15;
                         this.completeRep(now);
                     });
                 } else {
@@ -179,6 +244,7 @@ export class SkippingRopeDetector extends RepDetector {
                 }
             }
         }
+
         return this.result(hipY);
     }
 }

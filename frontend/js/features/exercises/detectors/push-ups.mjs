@@ -8,65 +8,152 @@ import {
 } from "./base.mjs";
 import {
     LANDMARKS,
-    MIN_SEGMENT_LENGTH,
     angleAt,
     angleAt3d,
-    armLengths,
+    angleFromHorizontal,
     average,
-    smoothedAngle
+    clonePoint,
+    distance2d,
+    smoothedAngle,
+    visible,
+    withinStillLimit
 } from "./geometry.mjs";
 
 export class PushUpDetector extends RepDetector {
     constructor(thresholds = PUSH_UP_THRESHOLDS, options = {}) {
         const mode = getDetectionMode(options);
         super(
-            detectionThresholds(thresholds, mode, "starting"),
+            detectionThresholds(thresholds, mode),
             "Get set.",
-            "Can't see arm."
+            "Can't see arm.",
+            options
         );
         this.frontView = Boolean(options.frontView);
-        this.startShoulderWristY = null;
-        this.startArmLength = null;
+        this.startShoulderY = null;
+        this.startUpperArm = null;
+        this.startWrists = null;
+        this.expectedSideCount = null;
     }
 
     resetMovement() {
         super.resetMovement();
-        this.startShoulderWristY = null;
-        this.startArmLength = null;
+        this.startShoulderY = null;
+        this.startUpperArm = null;
+        this.startWrists = null;
         this.expectedSideCount = null;
     }
 
-    update(landmarks, now = performance.now()) {
-        if (this.frontView) return this.updateFrontView(landmarks, now);
+    sideBodyIsValid(points, minSeg) {
+        const t = this.thresholds;
+        for (const side of Object.values(LANDMARKS)) {
+            const shoulder = points[side.shoulder];
+            const hip = points[side.hip];
+            const knee = points[side.knee];
+            if (
+                !visible(shoulder, t.visibility) ||
+                !visible(hip, t.visibility)
+            ) {
+                continue;
+            }
+
+            const torsoAngle = angleFromHorizontal(shoulder, hip, minSeg);
+            if (torsoAngle == null || torsoAngle > t.maxTorsoHorizontalAngle) {
+                return false;
+            }
+
+            if (visible(knee, t.visibility)) {
+                const kneeLineAngle = angleAt(shoulder, hip, knee, minSeg);
+                if (
+                    kneeLineAngle == null ||
+                    kneeLineAngle < t.minKneeLineAngle
+                ) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    handsStayStill(currentWrists, referenceUpperArm) {
+        if (!this.startWrists) return true;
+        const maxDrift = this.thresholds.maxHandDriftRatio;
+        for (const [sideName, wrist] of Object.entries(currentWrists)) {
+            const anchor = this.startWrists[sideName];
+            if (!anchor) continue;
+            if (!withinStillLimit(wrist, anchor, referenceUpperArm, maxDrift)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    captureStartAnchors(
+        currentWrists,
+        currentShoulderY,
+        currentUpperArm,
+        sideCount
+    ) {
+        this.startWrists = {
+            ...(currentWrists.left
+                ? { left: clonePoint(currentWrists.left) }
+                : {}),
+            ...(currentWrists.right
+                ? { right: clonePoint(currentWrists.right) }
+                : {})
+        };
+        this.startShoulderY = currentShoulderY;
+        this.startUpperArm = currentUpperArm;
+        this.expectedSideCount = sideCount;
+    }
+
+    update(landmarks, now = performance.now(), videoSize = null) {
+        const { points, scale } = this.scalePose(landmarks, videoSize);
+        if (!points) {
+            if (this.loseTracking(now)) {
+                this.resetMovement();
+                this.feedback = this.lostTrackingLabel;
+            }
+            return this.result(this.filteredAngle);
+        }
+
+        if (this.frontView) {
+            return this.updateFrontView(points, scale, now);
+        }
 
         const t = this.thresholds;
+        const minSeg = this.segmentFloor(scale);
+        const minArm = this.upperArmFloor(scale);
         const validSides = [];
+        let hasVisibleArm = false;
+        let hasFormFailure = false;
 
-        for (const side of Object.values(LANDMARKS)) {
-            const shoulder = landmarks?.[side.shoulder];
-            const elbow = landmarks?.[side.elbow];
-            const wrist = landmarks?.[side.wrist];
+        for (const [name, side] of Object.entries(LANDMARKS)) {
+            const shoulder = points[side.shoulder];
+            const elbow = points[side.elbow];
+            const wrist = points[side.wrist];
 
             const required =
-                side === LANDMARKS.left
-                    ? EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].side[0]
-                    : EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].side[1];
-            if (!visibleRequirement(landmarks, [required], t.visibility))
+                EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].side[
+                    name === "left" ? 0 : 1
+                ];
+            if (!visibleRequirement(points, [required], t.visibility)) continue;
+
+            const armAngle = angleAt3d(shoulder, elbow, wrist, minSeg);
+            const upperArm = distance2d(shoulder, elbow);
+            if (armAngle == null || upperArm < minArm) continue;
+
+            hasVisibleArm = true;
+            if (wrist.y <= shoulder.y) {
+                hasFormFailure = true;
                 continue;
-
-            const armAngle = angleAt3d(shoulder, elbow, wrist);
-            if (armAngle == null) continue;
-
-            const lengths = armLengths(shoulder, elbow, wrist);
-            if (lengths.upperArm < 0.02) continue;
-
-            const armLength = lengths.total;
-            const shoulderWristY =
-                (wrist.y - shoulder.y) / Math.max(armLength, 0.1);
+            }
 
             validSides.push({
+                name,
                 angle: armAngle,
-                shoulderWristY,
+                shoulderY: shoulder.y,
+                upperArm,
+                wrist,
                 confidence:
                     (shoulder.visibility +
                         elbow.visibility +
@@ -75,11 +162,17 @@ export class PushUpDetector extends RepDetector {
             });
         }
 
+        if (hasVisibleArm && !this.sideBodyIsValid(points, minSeg)) {
+            this.failFormCheck(now);
+            return this.result(this.filteredAngle);
+        }
+
         if (!validSides.length) {
-            if (this.loseTracking(now)) {
-                this.startShoulderWristY = null;
-                this.startArmLength = null;
-                this.expectedSideCount = null;
+            if (hasVisibleArm && hasFormFailure) {
+                this.failFormCheck(now);
+            } else if (this.loseTracking(now)) {
+                this.resetMovement();
+                this.feedback = this.lostTrackingLabel;
             }
             return this.result(this.filteredAngle);
         }
@@ -100,27 +193,103 @@ export class PushUpDetector extends RepDetector {
                   0
               ) / totalConfidence
             : bestSide.angle;
-        const currentShoulderWristY = averageSides
+        const currentShoulderY = averageSides
             ? validSides.reduce(
-                  (sum, side) => sum + side.shoulderWristY * side.confidence,
+                  (sum, side) => sum + side.shoulderY * side.confidence,
                   0
               ) / totalConfidence
-            : bestSide.shoulderWristY;
+            : bestSide.shoulderY;
+        const currentUpperArm = averageSides
+            ? average(validSides.map(side => side.upperArm))
+            : bestSide.upperArm;
+        const currentWrists = {};
+        for (const side of validSides) {
+            if (averageSides || side === bestSide) {
+                currentWrists[side.name] = side.wrist;
+            }
+        }
 
         return this.updateCycle(
             rawAngle,
-            currentShoulderWristY,
+            currentShoulderY,
+            currentUpperArm,
+            currentWrists,
             validSides.length,
+            now
+        );
+    }
+
+    updateFrontView(points, scale, now) {
+        const t = this.thresholds;
+        const minSeg = this.segmentFloor(scale);
+        const minArm = this.upperArmFloor(scale);
+        const required = EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].front;
+        if (!visibleRequirement(points, required, t.visibility)) {
+            if (this.loseTracking(now)) {
+                this.resetMovement();
+                this.feedback = this.lostTrackingLabel;
+            }
+            return this.result(this.filteredAngle);
+        }
+
+        const sides = [LANDMARKS.left, LANDMARKS.right].map(side => {
+            const shoulder = points[side.shoulder];
+            const elbow = points[side.elbow];
+            const wrist = points[side.wrist];
+            const angle = angleAt3d(shoulder, elbow, wrist, minSeg);
+            const upperArm = distance2d(shoulder, elbow);
+            if (angle == null || upperArm < minArm) return null;
+
+            return {
+                angle,
+                shoulderY: shoulder.y,
+                upperArm,
+                wrist,
+                belowShoulder: wrist.y > shoulder.y
+            };
+        });
+
+        if (
+            sides.some(side => !side) ||
+            Math.abs(sides[0].angle - sides[1].angle) > t.maxSideAngleDifference
+        ) {
+            if (this.loseTracking(now)) {
+                this.resetMovement();
+                this.feedback = this.lostTrackingLabel;
+            }
+            return this.result(this.filteredAngle);
+        }
+
+        if (sides.some(side => !side.belowShoulder)) {
+            this.failFormCheck(now);
+            return this.result(this.filteredAngle);
+        }
+
+        const rawAngle = average(sides.map(side => side.angle));
+        const currentShoulderY = average(sides.map(side => side.shoulderY));
+        const currentUpperArm = average(sides.map(side => side.upperArm));
+        const currentWrists = {
+            left: sides[0].wrist,
+            right: sides[1].wrist
+        };
+
+        return this.updateCycle(
+            rawAngle,
+            currentShoulderY,
+            currentUpperArm,
+            currentWrists,
+            2,
             now
         );
     }
 
     updateCycle(
         rawAngle,
-        currentShoulderWristY,
+        currentShoulderY,
+        currentUpperArm,
+        currentWrists,
         sideCount,
-        now,
-        armLength = null
+        now
     ) {
         const t = this.thresholds;
         this.resumeTracking(now);
@@ -128,41 +297,59 @@ export class PushUpDetector extends RepDetector {
             this.filteredAngle,
             rawAngle
         ));
-        const hasRealChestDrop =
-            this.startShoulderWristY == null ||
-            (this.startShoulderWristY - currentShoulderWristY) /
-                Math.max(
-                    this.startArmLength || armLength || 1,
-                    MIN_SEGMENT_LENGTH
-                ) >=
-                t.minShoulderDropRatio * t.movementScale;
+        const refUpperArm = this.startUpperArm || currentUpperArm;
+        const stillHands = this.handsStayStill(currentWrists, refUpperArm);
+
+        if (
+            this.state !== "unknown" &&
+            this.state !== "starting" &&
+            !stillHands
+        ) {
+            this.failFormCheck(now);
+            return this.result(angle);
+        }
+
+        const shoulderDrop =
+            this.startShoulderY != null
+                ? currentShoulderY - this.startShoulderY
+                : 0;
+        const hasShoulderDrop =
+            shoulderDrop >= t.minShoulderDropRatio * refUpperArm;
 
         if (this.state === "unknown") {
             this.feedback = "Get set.";
             if (angle >= t.starting) {
                 this.holdTransition("starting", now, t.establishMs, () => {
                     this.state = "starting";
-                    this.startShoulderWristY = currentShoulderWristY;
-                    this.startArmLength = armLength;
-                    this.expectedSideCount = sideCount;
+                    this.captureStartAnchors(
+                        currentWrists,
+                        currentShoulderY,
+                        currentUpperArm,
+                        sideCount
+                    );
                 });
             } else {
                 this.clearPending();
             }
         } else if (this.state === "starting" || this.state === "lowering") {
             if (angle >= t.starting) {
-                this.startShoulderWristY =
-                    this.startShoulderWristY == null
-                        ? currentShoulderWristY
-                        : Math.max(
-                              this.startShoulderWristY * 0.9 +
-                                  currentShoulderWristY * 0.1,
-                              currentShoulderWristY
-                          );
-                this.startArmLength = armLength;
+                if (!stillHands || this.startShoulderY == null) {
+                    this.captureStartAnchors(
+                        currentWrists,
+                        currentShoulderY,
+                        currentUpperArm,
+                        sideCount
+                    );
+                } else {
+                    this.startShoulderY = Math.min(
+                        this.startShoulderY,
+                        currentShoulderY
+                    );
+                    this.startUpperArm = currentUpperArm;
+                }
                 this.state = "starting";
                 this.clearPending();
-            } else if (angle <= t.bottom && hasRealChestDrop) {
+            } else if (angle <= t.bottom && hasShoulderDrop) {
                 this.holdTransition("bottom", now, t.bottomHoldMs, () => {
                     this.state = "bottom";
                 });
@@ -181,8 +368,12 @@ export class PushUpDetector extends RepDetector {
                 } else {
                     this.holdTransition("starting", now, t.returnMs, () => {
                         this.state = "starting";
-                        this.startShoulderWristY = currentShoulderWristY;
-                        this.startArmLength = armLength;
+                        this.captureStartAnchors(
+                            currentWrists,
+                            currentShoulderY,
+                            currentUpperArm,
+                            sideCount
+                        );
                         this.completeRep(now);
                     });
                 }
@@ -197,58 +388,5 @@ export class PushUpDetector extends RepDetector {
         }
 
         return this.result(angle);
-    }
-
-    updateFrontView(landmarks, now) {
-        const t = this.thresholds;
-        const required = EXERCISE_LANDMARK_REQUIREMENTS["push-ups"].front;
-        if (!visibleRequirement(landmarks, required, t.visibility)) {
-            if (this.loseTracking(now)) {
-                this.startShoulderWristY = null;
-                this.startArmLength = null;
-                this.expectedSideCount = null;
-            }
-            return this.result(this.filteredAngle);
-        }
-
-        const sides = [LANDMARKS.left, LANDMARKS.right].map(side => {
-            const shoulder = landmarks[side.shoulder];
-            const elbow = landmarks[side.elbow];
-            const wrist = landmarks[side.wrist];
-            const angle = angleAt(shoulder, elbow, wrist);
-            const lengths = armLengths(shoulder, elbow, wrist);
-            if (angle == null || lengths.upperArm < 0.02) return null;
-
-            const armLength = lengths.total;
-            return {
-                angle,
-                shoulderWristY: wrist.y - shoulder.y,
-                armLength
-            };
-        });
-
-        if (
-            sides.some(side => !side) ||
-            Math.abs(sides[0].angle - sides[1].angle) > t.maxSideAngleDifference
-        ) {
-            if (this.loseTracking(now)) {
-                this.startShoulderWristY = null;
-                this.expectedSideCount = null;
-            }
-            return this.result(this.filteredAngle);
-        }
-
-        const rawAngle = average(sides.map(side => side.angle));
-        const currentShoulderWristY = average(
-            sides.map(side => side.shoulderWristY)
-        );
-        const currentArmLength = average(sides.map(side => side.armLength));
-        return this.updateCycle(
-            rawAngle,
-            currentShoulderWristY,
-            2,
-            now,
-            currentArmLength
-        );
     }
 }
