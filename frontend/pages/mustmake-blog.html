@@ -75,16 +75,12 @@
 
         <main class="about-page container">
             <header class="about-hero hero">
-                <h1>MUSTMAKE: Features, Security, and Engineering</h1>
-                <p>
-                    A practical overview of MUSTMAKE's workout tracking
-                    features, security safeguards, and the engineering decisions
-                    behind the application.
-                </p>
+                <h2>KNOW ABOUT THE DECISIONS I MADE</h2>
+            
                 <nav class="legal-nav" aria-label="Article contents">
                     <a href="#features">Features</a>
                     <a href="#security">Security</a>
-                    <a href="#engineering">Engineering decisions</a>
+                    <a href="#engineering">Decisions</a>
                 </nav>
             </header>
 
@@ -107,8 +103,20 @@
                             includes Today, Exercises, workout logging, History,
                             Login, Signup, profile and settings pages,
                             Competition, About and Privacy pages, plus generated
-                            exercise pages. Clean routes and legacy redirects
-                            are configured for the frontend.
+                            exercise pages, Google sign-in callback, profile
+                            setup and account deletion. Clean routes include
+                            <code>/today</code>, <code>/exercises</code>,
+                            <code>/doit</code>, <code>/history</code>,
+                            <code>/login</code>, <code>/signup</code>,
+                            <code>/google-callback</code>,
+                            <code>/first-details</code>,
+                            <code>/edit-profile</code>, <code>/profile</code>,
+                            <code>/user-profile</code>,
+                            <code>/competition</code>, <code>/settings</code>,
+                            <code>/settings/delete-account</code>,
+                            <code>/about</code> and <code>/privacy</code>.
+                            Exercise pages use <code>/exercises/:slug</code>;
+                            legacy page URLs redirect to clean routes.
                         </li>
                         <li>
                             <strong>Exercise catalog and tracking:</strong>
@@ -142,49 +150,68 @@
                         </li>
                         <li>
                             <strong>Profiles and sharing:</strong> Users can
-                            edit profile details, social links and photos, share
-                            profile links, and search for users. Public profiles
-                            include paginated workout history when privacy
-                            settings allow it.
+                            edit their name, age, height, weight, social links
+                            and photo; username is read-only in the edit form.
+                            They can share profile links through WhatsApp,
+                            Messages, email or clipboard. Signed-in users can
+                            search for users and view public profiles with
+                            paginated workout history when privacy settings
+                            allow it.
                         </li>
                         <li>
                             <strong>Competition:</strong> Users can find
                             competitors, view today's records and remove
                             competitors. Each account can add up to 50
-                            competitors; results are paginated.
+                            competitors; results are paginated and each
+                            competitor's displayed Today records are capped at
+                            20.
                         </li>
                         <li>
                             <strong>Settings and account deletion:</strong>
-                            Settings include camera and exercise preferences,
-                            sound, reminders and profile privacy. Account
-                            deletion requires a verification step using a
-                            password or one-time password.
+                            Settings include local camera mirror, smart-camera,
+                            front-view, Strict AI and sound preferences,
+                            server-backed daily reminders and profile privacy.
+                            Account deletion requires a non-empty exit comment
+                            and password or one-time-password verification.
                         </li>
                         <li>
                             <strong>API:</strong> The API provides
                             authentication, workout, profile, user search,
                             competition, email preference, exercise catalog,
-                            notification job and health endpoints. Auth includes
-                            OTP send and verification, signup completion,
-                            password login, session lookup, logout and Google
-                            OAuth. Workout endpoints create, retrieve, update
-                            and delete records, with dashboard, today, streak
-                            and history views.
+                            notification job and health endpoints:
+                            <code>POST /api/auth/send-otp</code>,
+                            <code>POST /api/auth/verify-otp</code>,
+                            <code>PUT /api/auth/complete-signup</code>,
+                            <code>POST /api/auth/login</code>,
+                            <code>GET /api/auth/login-rate-limit</code>,
+                            <code>GET /api/auth/session</code>,
+                            <code>POST /api/auth/logout</code>,
+                            <code>GET /api/auth/google</code> and its callback;
+                            workout create, dashboard, today, streak, history,
+                            update and delete routes; profile, upload-signature,
+                            first-details, privacy and email-preference routes;
+                            user search and profile lookup; competition add,
+                            remove and list; exercise catalog; scheduled jobs;
+                            and <code>GET /health</code>.
                         </li>
                         <li>
                             <strong>Background jobs:</strong> Vercel schedules
                             exercise reminders and profile-photo cleanup.
-                            Reminder processing batches users, uses leases and
-                            retries, and sends through Resend with an
-                            idempotency key. Cleanup retries failed Cloudinary
-                            deletions.
+                            Reminder processing handles up to 50 users per
+                            invocation and up to 10 concurrently, logs each
+                            user/type/local-date delivery, uses leases and up to
+                            five retries, and sends through Resend with an
+                            idempotency key during the configured local 18:00
+                            hour. Cleanup retries failed Cloudinary deletions.
                         </li>
                         <li>
                             <strong>External services:</strong> OTP email uses
                             Resend or Gmail/Nodemailer, reminders use Resend,
                             and profile photos upload directly to Cloudinary
                             with a server-generated signature. AI loads
-                            MediaPipe and its pose model from external hosts.
+                            MediaPipe Tasks Vision 1.1.1 from jsDelivr and its
+                            pose model from Google Storage. The frontend also
+                            references Google Fonts and ui-avatars.com.
                         </li>
                     </ul>
                 </section>
@@ -193,11 +220,12 @@
                     <h2 id="security-heading">Security and privacy</h2>
                     <ul>
                         <li>
-                            <strong>Startup configuration:</strong> Required
-                            secrets and URLs are validated at startup.
-                            Production JWT secrets must be at least 32
-                            characters, production URLs must use HTTPS, and
-                            invalid proxy settings cause startup to fail.
+                            <strong>Startup configuration:</strong> MongoDB, JWT
+                            and Google OAuth credentials and production URLs are
+                            validated at startup. Production JWT secrets must be
+                            at least 32 characters, production URLs must use
+                            HTTPS, and invalid trusted-proxy settings cause
+                            startup to fail.
                         </li>
                         <li>
                             <strong
@@ -293,13 +321,14 @@
                         </li>
                         <li>
                             <strong>Account deletion and media:</strong>
-                            Password deletion rechecks recent authentication;
+                            Password deletion requires a session issued within
+                            15 minutes and a fresh password check;
                             one-time-password deletion uses the protected OTP
                             service. Confirmation tokens are hashed, expire
-                            quickly and can be used once. Database deletion runs
-                            in a transaction, with tracked Cloudinary photos
-                            queued for cleanup. The deletion form's exit comment
-                            is not sent to the server.
+                            after five minutes and can be used once. Database
+                            deletion runs in a transaction, with tracked
+                            Cloudinary photos queued for cleanup. The deletion
+                            form's exit comment is not sent to the server.
                         </li>
                         <li>
                             <strong>Photo upload validation:</strong> Uploads
@@ -320,9 +349,14 @@
                             60 workout modifications per 15 minutes, plus 20
                             competition additions, 30 removals, 15 upload
                             signatures and 20 profile, privacy or email
-                            preference changes per 15 minutes. Deletion
-                            verification and logout endpoints have their own
-                            limits.
+                            preference changes per 15 minutes. Signup completion
+                            is limited to 20 per IP per 15 minutes. Account
+                            deletion OTP, confirmation and deletion limits are
+                            5, 10 and 5 per 15 minutes; logout is limited to 60
+                            per 15 minutes. Login temporarily restricts a device
+                            after seven reserved attempts, or an IP after 100
+                            recorded failures in five minutes; the restriction
+                            lasts five minutes.
                         </li>
                         <li>
                             <strong>OTP abuse limits:</strong> Sending and
@@ -348,10 +382,10 @@
                             in the browser with video-only camera access;
                             inspected workout code does not send camera frames
                             to the workout API. The camera is released when a
-                            session ends or the page is backgrounded. The
-                            runtime library and model are loaded from external
-                            hosts without visible SRI or model checksum
-                            verification.
+                            session ends, the page is hidden or backgrounded, or
+                            the window loses focus. The runtime library and
+                            model are loaded from external hosts without visible
+                            SRI or model checksum verification.
                         </li>
                         <li>
                             <strong>Known limitations:</strong> The inspected
@@ -359,7 +393,9 @@
                             disposable-email blocking, password reset or
                             role-based permissions. Login and OTP-send responses
                             distinguish existing from non-existing email
-                            accounts.
+                            accounts. The mobile privacy page is scoped to the
+                            Android app and does not describe the web app's
+                            server-stored workout history.
                         </li>
                     </ul>
                 </section>
@@ -433,14 +469,8 @@
                             logs, expiring leases, retries and a Resend
                             idempotency key reduce duplicate messages when
                             scheduled runs overlap. Each invocation handles at
-                            most 50 users and runs only during the configured
-                            local 18:00 hour.
-                        </li>
-                        <li>
-                            <strong>Product scope:</strong> The mobile privacy
-                            page is explicitly for the Android app; it is
-                            separate from the web application's workout and
-                            profile data handling.
+                            most 50 users, runs up to 10 concurrently, and
+                            operates during the configured local 18:00 hour.
                         </li>
                     </ul>
                 </section>
