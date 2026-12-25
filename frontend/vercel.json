@@ -101,6 +101,7 @@
     { "source": "/google-callback", "destination": "/pages/google-callback" },
     { "source": "/first-details", "destination": "/pages/firstdetails" },
     { "source": "/about", "destination": "/pages/about-us" },
-    { "source": "/privacy", "destination": "/pages/mobile-privacy" }
+    { "source": "/privacy", "destination": "/pages/mobile-privacy" },
+    { "source": "/mustmake-blog", "destination": "/pages/mustmake-blog" }
   ]
 }
