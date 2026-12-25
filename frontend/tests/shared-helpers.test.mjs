@@ -247,7 +247,7 @@ test("Cloudinary image uploads validate files and submit the signed multipart fo
                 type: "image/png",
                 size: 2 * 1024 * 1024 + 1
             }),
-        /smaller than 2 MB/
+        /2 MB or smaller/
     );
 
     const file = {

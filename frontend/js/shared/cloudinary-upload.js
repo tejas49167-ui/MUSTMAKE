@@ -33,7 +33,7 @@
             throw new Error("Please select a valid image file.");
         }
         if (file.size > MAX_IMAGE_SIZE) {
-            throw new Error("Profile photo must be smaller than 2 MB.");
+            throw new Error("Profile photo must be 2 MB or smaller.");
         }
     }
 

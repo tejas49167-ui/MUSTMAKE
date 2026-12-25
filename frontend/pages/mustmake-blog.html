@@ -335,8 +335,9 @@
                             are signed for a per-user public ID and fixed
                             folder. The server checks the stored image format
                             and size against the accepted JPG/JPEG, PNG and WebP
-                            types and 2 MB limit; client file metadata is
-                            advisory, and enforcement partly depends on the
+                            types and 2 MiB (2,097,152 bytes) limit after
+                            upload; client file metadata is advisory, and
+                            pre-upload enforcement depends partly on the
                             Cloudinary upload preset.
                         </li>
                         <li>
@@ -370,12 +371,14 @@
                             client and 10 per challenge per 15 minutes.
                         </li>
                         <li>
-                            <strong>Errors and cached data:</strong> API error
-                            responses are generic, protected responses disable
-                            caching, and private browser caches are cleared when
-                            users change or sign out. The browser stores a
-                            cached user object in localStorage and workout,
-                            profile and competition data in sessionStorage.
+                            <strong>Errors and cached data:</strong> Unexpected
+                            server errors use generic messages, while
+                            validation and account-state responses can be
+                            specific. Protected responses disable caching, and
+                            private browser caches are cleared when users change
+                            or sign out. The browser stores a cached user object
+                            in localStorage and workout, profile and competition
+                            data in sessionStorage.
                         </li>
                         <li>
                             <strong>Camera privacy:</strong> AI processing runs
