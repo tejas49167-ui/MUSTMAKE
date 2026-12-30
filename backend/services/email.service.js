@@ -152,7 +152,7 @@ async function sendOTPEmail(email, otp, purpose) {
         "If you did not request this code, you can safely ignore this email."
     ].join("\n");
 
-    const html = `<!doctype html>
+ const html = `<!doctype html>
 <html lang="en" style="color-scheme:dark;">
 <head>
   <meta charset="utf-8">
@@ -170,6 +170,9 @@ async function sendOTPEmail(email, otp, purpose) {
             <td style="padding:32px 24px;background-color:#000000;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">
                 <tr>
+                  <td style="vertical-align:middle;padding-right:10px;">
+                    <img src="${logo.src}" alt="MUSTMAKE" width="28" height="28" style="display:block;width:28px;height:28px;border:0;">
+                  </td>
                   <td style="vertical-align:middle;">
                     <span style="display:block;color:#ffffff;font-size:15px;font-weight:700;letter-spacing:3px;line-height:1;text-transform:uppercase;">MUSTMAKE</span>
                   </td>
@@ -192,17 +195,9 @@ async function sendOTPEmail(email, otp, purpose) {
                 This code expires in <strong style="color:#ffffff;font-weight:600;">${safeExpiryLabel}</strong>.
               </p>
 
-              <p style="margin:0 0 28px;font-size:12px;line-height:1.6;color:#737373;">
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#737373;">
                 If you did not request this code, you can safely ignore this email.
               </p>
-
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;">
-                <tr>
-                  <td align="center" style="text-align:center;">
-                    <img src="${logo.src}" alt="MUSTMAKE" width="112" height="112" style="display:block;width:112px;height:112px;margin:0 auto;border:0;border-radius:24px;object-fit:contain;">
-                  </td>
-                </tr>
-              </table>
             </td>
           </tr>
         </table>
